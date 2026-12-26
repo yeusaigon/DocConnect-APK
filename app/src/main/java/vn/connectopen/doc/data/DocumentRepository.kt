@@ -1,0 +1,304 @@
+package vn.connectopen.doc.data
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.util.LruCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.UUID
+
+class DocumentRepository(private val context: Context) {
+
+    val prefsStore = AppPreferencesStore(context)
+    private val cacheDir = File(context.filesDir, "doc_cache").apply { mkdirs() }
+    private val unlockedDir = File(context.cacheDir, "unlocked_pdfs").apply { mkdirs() }
+
+    private val pdfMutex = Mutex()
+    private var openPdfPath: String? = null
+    private var openPfd: ParcelFileDescriptor? = null
+    private var openRenderer: PdfRenderer? = null
+
+    private val bitmapCache = object : LruCache<String, Bitmap>(28 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    suspend fun importAndOpenUri(
+        uri: Uri,
+        password: String? = null
+    ): Pair<RecentDocEntry, ParsedDocument> = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+
+        val (displayName, reportedSize) = queryDisplayNameAndSize(uri)
+        val mimeType = context.contentResolver.getType(uri)
+        var detectedFormat = TextNormalizeUtils.detectFormat(displayName, mimeType)
+
+        val id = UUID.nameUUIDFromBytes(uri.toString().toByteArray()).toString()
+        val safeName = displayName.replace(Regex("[^A-Za-z0-9._\\-\\p{L} ]"), "_").take(64)
+        val cacheFileName = "${id}_$safeName"
+        val cachedFile = File(cacheDir, cacheFileName)
+
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(cachedFile).use { out -> input.copyTo(out) }
+        } ?: throw IllegalStateException("Cannot read selected file")
+
+        val actualSize = cachedFile.length().takeIf { it > 0L } ?: reportedSize
+        detectedFormat = refineFormatByMagicBytes(cachedFile, detectedFormat)
+
+        val (parsed, wasEncrypted) = parseLocalFile(cachedFile, displayName, detectedFormat, actualSize, password)
+        val totalUnits = when (parsed) {
+            is ParsedDocument.PdfHandle -> parsed.pageCount
+            is ParsedDocument.PresentationDocument -> parsed.slides.size
+            is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
+            else -> 0
+        }
+
+        val entry = RecentDocEntry(
+            id = id,
+            uriString = uri.toString(),
+            cachedFileName = cacheFileName,
+            displayName = displayName,
+            format = parsed.format,
+            sizeBytes = actualSize,
+            lastOpenedMillis = System.currentTimeMillis(),
+            lastPageOrSlide = 0,
+            totalPagesOrSlides = totalUnits,
+            isPinned = false,
+            isPasswordProtected = wasEncrypted
+        )
+        entry to parsed
+    }
+
+    suspend fun openEntry(
+        entry: RecentDocEntry,
+        password: String? = null
+    ): Pair<RecentDocEntry, ParsedDocument> = withContext(Dispatchers.IO) {
+        val safeName = entry.displayName.replace(Regex("[^A-Za-z0-9._\\-\\p{L} ]"), "_").take(64)
+        val fileName = entry.cachedFileName.ifBlank { "${entry.id}_$safeName" }
+        val file = File(cacheDir, fileName)
+
+        if (!file.exists() && entry.uriString.isNotBlank()) {
+            val uri = Uri.parse(entry.uriString)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(file).use { out -> input.copyTo(out) }
+            }
+        }
+        if (!file.exists()) {
+            throw IllegalStateException("Document file is unavailable")
+        }
+
+        val actualSize = file.length()
+        val format = refineFormatByMagicBytes(file, entry.format)
+        val (parsed, wasEncrypted) = parseLocalFile(file, entry.displayName, format, actualSize, password)
+        val totalUnits = when (parsed) {
+            is ParsedDocument.PdfHandle -> parsed.pageCount
+            is ParsedDocument.PresentationDocument -> parsed.slides.size
+            is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
+            else -> entry.totalPagesOrSlides
+        }
+        val updated = entry.copy(
+            cachedFileName = fileName,
+            format = parsed.format,
+            sizeBytes = actualSize,
+            lastOpenedMillis = System.currentTimeMillis(),
+            totalPagesOrSlides = totalUnits,
+            isPasswordProtected = wasEncrypted || entry.isPasswordProtected
+        )
+        updated to parsed
+    }
+
+    suspend fun copyUrisToTempFiles(uris: List<Uri>, prefix: String): List<File> =
+        withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "tool_inputs").apply { mkdirs() }
+            uris.mapIndexedNotNull { idx, uri ->
+                val target = File(dir, "${prefix}_${idx}_${System.currentTimeMillis()}.pdf")
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(target).use { out -> input.copyTo(out) }
+                    }
+                    target.takeIf { it.exists() && it.length() > 0L }
+                }.getOrNull()
+            }
+        }
+
+    fun getCachedFileForEntry(entry: RecentDocEntry): File? {
+        if (entry.cachedFileName.isBlank()) return null
+        return File(cacheDir, entry.cachedFileName).takeIf { it.exists() }
+    }
+
+    fun deleteCachedFile(entry: RecentDocEntry) {
+        if (entry.cachedFileName.isNotBlank()) {
+            val f = File(cacheDir, entry.cachedFileName)
+            if (f.absolutePath == openPdfPath) {
+                closePdfRendererBlocking()
+            }
+            f.delete()
+        }
+    }
+
+    fun cacheStats(): Pair<Int, Long> {
+        val files = cacheDir.listFiles()?.filter { it.isFile }.orEmpty()
+        return files.size to files.sumOf { it.length() }
+    }
+
+    fun clearUnpinnedCache(pinnedFileNames: Set<String>) {
+        cacheDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name !in pinnedFileNames && file.absolutePath != openPdfPath) {
+                file.delete()
+            }
+        }
+        File(context.cacheDir, "exports").deleteRecursively()
+        unlockedDir.deleteRecursively()
+        File(context.cacheDir, "tool_inputs").deleteRecursively()
+    }
+
+    suspend fun renderPdfPage(pdfPath: String, pageIndex: Int, targetWidthPx: Int): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val safeWidth = targetWidthPx.coerceIn(480, 2200)
+            val cacheKey = "$pdfPath#$pageIndex#$safeWidth"
+            bitmapCache.get(cacheKey)?.let { return@withContext it }
+
+            pdfMutex.withLock {
+                bitmapCache.get(cacheKey)?.let { return@withLock it }
+                val renderer = ensurePdfRendererLocked(pdfPath) ?: return@withLock null
+                if (pageIndex !in 0 until renderer.pageCount) return@withLock null
+
+                renderer.openPage(pageIndex).use { page ->
+                    val ratio = safeWidth.toFloat() / page.width.coerceAtLeast(1)
+                    val targetHeight = (page.height * ratio).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(safeWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bitmapCache.put(cacheKey, bitmap)
+                    bitmap
+                }
+            }
+        }
+
+    suspend fun closePdfRenderer() {
+        pdfMutex.withLock {
+            closePdfRendererBlocking()
+        }
+        unlockedDir.listFiles()?.forEach { it.delete() }
+    }
+
+    private fun ensurePdfRendererLocked(pdfPath: String): PdfRenderer? {
+        if (openPdfPath == pdfPath && openRenderer != null) return openRenderer
+        closePdfRendererBlocking()
+        val file = File(pdfPath)
+        if (!file.exists()) return null
+        val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        val renderer = PdfRenderer(pfd)
+        openPdfPath = pdfPath
+        openPfd = pfd
+        openRenderer = renderer
+        return renderer
+    }
+
+    private fun closePdfRendererBlocking() {
+        runCatching { openRenderer?.close() }
+        runCatching { openPfd?.close() }
+        openRenderer = null
+        openPfd = null
+        openPdfPath = null
+    }
+
+    private suspend fun parseLocalFile(
+        file: File,
+        displayName: String,
+        format: DocFormat,
+        sizeBytes: Long,
+        password: String?
+    ): Pair<ParsedDocument, Boolean> = when (format) {
+        DocFormat.PDF -> {
+            val (renderFile, wasEncrypted) = PdfToolkit.prepareRenderablePdf(
+                context = context,
+                pdfFile = file,
+                displayName = displayName,
+                password = password,
+                outDir = unlockedDir
+            )
+            val pfd = ParcelFileDescriptor.open(renderFile, ParcelFileDescriptor.MODE_READ_ONLY)
+            val count = pfd.use { fd -> PdfRenderer(fd).use { it.pageCount } }
+            ParsedDocument.PdfHandle(
+                title = displayName,
+                sizeBytes = sizeBytes,
+                cacheFilePath = file.absolutePath,
+                renderFilePath = renderFile.absolutePath,
+                pageCount = count,
+                wasEncrypted = wasEncrypted
+            ) to wasEncrypted
+        }
+        DocFormat.DOCX -> FileInputStream(file).use { DocxParser.parse(it, displayName, sizeBytes) } to false
+        DocFormat.XLSX -> FileInputStream(file).use { SpreadsheetParser.parseXlsx(it, displayName, sizeBytes) } to false
+        DocFormat.CSV -> FileInputStream(file).use { SpreadsheetParser.parseCsv(it, displayName, sizeBytes) } to false
+        DocFormat.PPTX -> FileInputStream(file).use { PptxParser.parse(it, displayName, sizeBytes) } to false
+        DocFormat.MARKDOWN, DocFormat.TEXT -> FileInputStream(file).use {
+            PlainTextParser.parse(it, displayName, format, sizeBytes)
+        } to false
+        DocFormat.LEGACY_OFFICE -> FileInputStream(file).use {
+            LegacyOfficeExtractor.parse(it, displayName, sizeBytes)
+        } to false
+        DocFormat.UNKNOWN -> FileInputStream(file).use {
+            PlainTextParser.parse(it, displayName, DocFormat.TEXT, sizeBytes)
+        } to false
+    }
+
+    private fun refineFormatByMagicBytes(file: File, initial: DocFormat): DocFormat {
+        val header = ByteArray(8)
+        val read = runCatching { FileInputStream(file).use { it.read(header) } }.getOrDefault(0)
+        if (read >= 4) {
+            if (header[0] == '%'.code.toByte() &&
+                header[1] == 'P'.code.toByte() &&
+                header[2] == 'D'.code.toByte() &&
+                header[3] == 'F'.code.toByte()
+            ) {
+                return DocFormat.PDF
+            }
+            if (header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() && header[2] == 3.toByte()) {
+                if (initial == DocFormat.LEGACY_OFFICE) {
+                    val lower = file.name.lowercase()
+                    return when {
+                        lower.endsWith(".doc") -> DocFormat.DOCX
+                        lower.endsWith(".xls") -> DocFormat.XLSX
+                        lower.endsWith(".ppt") -> DocFormat.PPTX
+                        else -> DocFormat.DOCX
+                    }
+                }
+            }
+        }
+        return initial
+    }
+
+    fun queryDisplayNameAndSize(uri: Uri): Pair<String, Long> {
+        var name: String? = null
+        var size = 0L
+        runCatching {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0) size = cursor.getLong(sizeIdx)
+                }
+            }
+        }
+        val fallback = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "document" } ?: "document"
+        return (name?.takeIf { it.isNotBlank() } ?: fallback) to size
+    }
+}

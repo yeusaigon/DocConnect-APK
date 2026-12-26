@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Doc Connect</string>
+    <string name="app_tagline">Clean · Offline · Zero Ads</string>
+    <string name="app_tagline_full">Lightweight PDF &amp; Office reader, converter &amp; sharer</string>
+    <string name="author_name">Phan Minh Trí</string>
+
+    <!-- Navigation -->
+    <string name="nav_library">Library</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_guide">Guide</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Onboarding & Folder Permission -->
+    <string name="no_login_badge">100% Offline · Zero Login · Zero Ads</string>
+    <string name="onboarding_perm_title">Auto-list documents on your device</string>
+    <string name="onboarding_perm_desc">Pick folders like Downloads, Documents, or Zalo so Doc Connect can scan, organize, and open files offline safely per Google Play standards.</string>
+    <string name="onboarding_privacy_note">Your files stay strictly on your device.</string>
+    <string name="grant_folder_cta">Grant Document Folder Access</string>
+    <string name="pick_single_file_cta">Or pick a single file now</string>
+    <string name="skip_to_library">Go to Library</string>
+
+    <!-- Library -->
+    <string name="open_file">Open file</string>
+    <string name="refresh_folders">Rescan folders</string>
+    <string name="search_documents_hint">Quick search by document name...</string>
+    <string name="filter_all">All</string>
+    <string name="filter_pdf">PDF</string>
+    <string name="filter_word">Word</string>
+    <string name="filter_excel">Excel</string>
+    <string name="filter_slides">Slides</string>
+    <string name="filter_other">Other</string>
+
+    <string name="sync_summary_banner">✓ %1$d files from %2$d folders · Duplicates removed</string>
+    <string name="library_count_banner">%1$d offline files · Zero Ads</string>
+    <string name="resume_kicker">CONTINUE READING</string>
+    <string name="resume_cta">Resume →</string>
+    <string name="section_pinned">Pinned</string>
+    <string name="section_recent">Library documents</string>
+    <string name="locked_pdf_hint">Password protected</string>
+
+    <string name="empty_library_title">No documents yet</string>
+    <string name="empty_library_subtitle">Grant folder access (Downloads, Documents) to auto-list files or pick a single file anytime.</string>
+    <string name="empty_search_title">No matching documents</string>
+    <string name="empty_search_subtitle">Try another keyword or tap All.</string>
+    <string name="choose_file_cta">Choose file from device</string>
+
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_remove">Remove from list</string>
+    <string name="progress_page_format">Page %1$d / %2$d</string>
+    <string name="progress_slide_format">Slide %1$d / %2$d</string>
+    <string name="progress_sheets_format">%1$d sheets</string>
+
+    <!-- Tablet -->
+    <string name="tablet_workspace_subtitle">Offline workspace · Shortcuts (Ctrl+F, ←/→) · Zero Ads</string>
+    <string name="tablet_select_prompt_title">Select a document to read</string>
+    <string name="tablet_select_prompt_subtitle">Tap any document on the left or press Open file to start reading.</string>
+    <string name="expand_fullscreen">Fullscreen reader</string>
+    <string name="quick_export_label">Quick export</string>
+
+    <!-- Reader -->
+    <string name="back">Back</string>
+    <string name="loading_document">Opening document...</string>
+    <string name="error_open_document">Unable to read this file. Please check the format or access permission.</string>
+    <string name="search_in_doc">Find in document</string>
+    <string name="search_in_doc_hint">Type keyword to find...</string>
+    <string name="pdf_search_hits_title">Found on %1$d pages:</string>
+    <string name="pdf_search_page_chip">Page %1$d</string>
+    <string name="reader_options">Display options</string>
+    <string name="outline_toc">Outline</string>
+    <string name="no_outline_found">No headings found in this document.</string>
+    <string name="page_label">Page %1$d</string>
+    <string name="page_counter">%1$d/%2$d</string>
+    <string name="fit_width_label">Fit width</string>
+    <string name="night_mode_short">Night</string>
+    <string name="zoom_reset">Reset 100%</string>
+    <string name="gesture_hint_inline">Double-tap 2x · Pinch zoom · Swipe pages</string>
+    <string name="hide_label">Hide</string>
+
+    <!-- Password PDF Dialog -->
+    <string name="pdf_password_title">Unlock Password PDF (Offline)</string>
+    <string name="pdf_password_desc">%1$s is password-protected. Your password stays in memory only and is never saved.</string>
+    <string name="pdf_password_hint">Enter PDF password...</string>
+    <string name="pdf_password_wrong">Incorrect password, please try again.</string>
+    <string name="unlock_and_read">Unlock</string>
+
+    <!-- Reader Canvas & Options -->
+    <string name="canvas_theme_label">Reading surface</string>
+    <string name="canvas_follow_app">Match app</string>
+    <string name="canvas_paper">White paper</string>
+    <string name="canvas_sepia">Warm sepia</string>
+    <string name="canvas_oled">OLED night</string>
+    <string name="font_size_label">Font size</string>
+    <string name="pdf_night_invert">Invert PDF colors at night</string>
+    <string name="freeze_header_row">Freeze Excel header row</string>
+    <string name="fit_width_default">Lock Fit-Width by default</string>
+
+    <!-- Tools Hub -->
+    <string name="tools_title">Convert &amp; Share Tools</string>
+    <string name="tool_office_img_pdf_title">Office / Images → PDF</string>
+    <string name="tool_office_img_pdf_sub">DOCX, XLSX, PPTX, JPG/PNG to A4 PDF</string>
+    <string name="tool_merge_pdf_title">Merge PDFs</string>
+    <string name="tool_merge_pdf_sub">Combine 2+ PDF files into one</string>
+    <string name="tool_split_pdf_title">Split PDF Pages</string>
+    <string name="tool_split_pdf_sub">Extract page range (e.g. 1-3, 5)</string>
+    <string name="tool_pdf_png_txt_title">PDF → PNG / TXT</string>
+    <string name="tool_pdf_png_txt_sub">Export crisp page image or text</string>
+    <string name="tool_excel_csv_title">Excel → CSV / PDF</string>
+    <string name="tool_excel_csv_sub">UTF-8 BOM export for clean diacritics</string>
+    <string name="tool_tts_print_title">Read Aloud &amp; Print A4</string>
+    <string name="tool_tts_print_sub">Offline TTS voice or wireless Print</string>
+    <string name="oss_engine_footer">Play-safe open-source core: Android PdfRenderer · PDFBox-Android (Apache 2.0) · OpenXML Kotlin</string>
+
+    <string name="split_dialog_title">Split PDF Pages</string>
+    <string name="split_dialog_hint">Enter page or range (e.g. 1-3 or 2,4)</string>
+    <string name="split_dialog_range_info">Total pages: %1$d</string>
+    <string name="split_action">Split &amp; Open / Share</string>
+    <string name="invalid_page_range">Invalid page range.</string>
+    <string name="pick_at_least_two_pdfs">Please select at least 2 PDF files to merge.</string>
+    <string name="pdf_locked_for_tool_error">This PDF is password-protected — open it first to unlock.</string>
+    <string name="tool_done_banner">✓ Done: %1$s</string>
+
+    <string name="choose_convert_mode_title">Choose quick action</string>
+    <string name="convert_images_to_pdf_option">Pick images (JPG / PNG) → A4 PDF</string>
+    <string name="convert_office_to_pdf_option">Pick Office / Text file → A4 PDF</string>
+    <string name="extract_pdf_txt_option">Extract full PDF text (.TXT)</string>
+    <string name="open_pdf_export_png_option">Open PDF page to export (.PNG)</string>
+    <string name="export_excel_csv_option">Convert sheet to .CSV (UTF-8)</string>
+    <string name="export_excel_pdf_option">Convert sheet to A4 .PDF</string>
+    <string name="open_for_tts_option">Open document for Read Aloud (TTS)</string>
+    <string name="print_file_option">Pick document to Print (A4)</string>
+
+    <!-- Convert / Share / Print / TTS -->
+    <string name="convert_and_share">Convert &amp; Share</string>
+    <string name="share_original">Share original file</string>
+    <string name="convert_to_pdf">Export &amp; share A4 PDF</string>
+    <string name="export_to_txt">Export plain text (.txt)</string>
+    <string name="export_sheet_csv">Export active sheet (.csv)</string>
+    <string name="export_pdf_page_png">Export current page as image (.png)</string>
+    <string name="print_document">Print / Save via Android Print</string>
+    <string name="converting_status">Processing file...</string>
+    <string name="export_error">Unable to process this file.</string>
+    <string name="tts_read_aloud">Read aloud</string>
+    <string name="tts_stop">Stop reading</string>
+    <string name="tts_speed_label">Reading speed</string>
+    <string name="tts_playing_banner">Reading aloud · Tap speaker to stop</string>
+
+    <!-- Spreadsheet / Presentation / Legacy -->
+    <string name="cell_detail_title">Cell %1$s</string>
+    <string name="copy_text">Copy</string>
+    <string name="copied_toast">✓ Copied to clipboard</string>
+    <string name="close">Close</string>
+    <string name="slide_mode_pager">Slide view</string>
+    <string name="slide_mode_list">Scroll all</string>
+    <string name="speaker_notes">Speaker notes</string>
+    <string name="prev_slide">Prev</string>
+    <string name="next_slide">Next</string>
+    <string name="legacy_notice_title">Legacy Office Format (97–2003)</string>
+    <string name="legacy_notice_body">File %1$s uses a legacy binary format. Extracted readable text is shown below; convert to .docx / .xlsx / .pptx or .pdf for full layout.</string>
+    <string name="empty_doc_content">No displayable text content found.</string>
+
+    <!-- Guide Tab -->
+    <string name="guide_title">Guide &amp; About</string>
+    <string name="guide_gestures_section">4 Smart Reading Gestures</string>
+    <string name="gesture_1_title">Double-tap to zoom 200%</string>
+    <string name="gesture_1_desc">Double-tap again to reset to 100%.</string>
+    <string name="gesture_2_title">Pinch to zoom freely</string>
+    <string name="gesture_2_desc">Smooth zooming up to 400% on PDF pages.</string>
+    <string name="gesture_3_title">Swipe left/right for pages &amp; slides</string>
+    <string name="gesture_3_desc">Or drag the bottom slider to jump straight to any page.</string>
+    <string name="gesture_4_title">Fit-Width lock &amp; Long-press Pin</string>
+    <string name="gesture_4_desc">One-finger vertical scroll without drift; offline encrypted PDF unlock.</string>
+
+    <string name="authorized_folders_section">Authorized Folders (%1$d)</string>
+    <string name="add_folder_button">+ Add folder</string>
+    <string name="no_folder_granted">No folder connected yet. Grant access to Downloads / Documents anytime.</string>
+    <string name="remove_folder">Remove folder</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance &amp; Colors</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">OLED Dark</string>
+    <string name="brand_color_label">Color theme</string>
+    <string name="color_brand_cobalt">Doc Connect</string>
+    <string name="color_material_you">Wallpaper</string>
+
+    <string name="settings_reading_defaults">Reader defaults</string>
+    <string name="settings_storage">Storage &amp; Cache</string>
+    <string name="cache_summary_format">%1$d cached offline files (%2$s)</string>
+    <string name="clear_cache">Clear cache</string>
+    <string name="cache_cleared_toast">✓ Cache cleared</string>
+
+    <!-- Manifesto & Author Card -->
+    <string name="manifesto_title">Doc Connect · Connect Open</string>
+    <string name="manifesto_commitment">100% Free · Zero Ads · Zero Login</string>
+    <string name="manifesto_offline_note">Runs completely offline on phones and tablets with zero user tracking.</string>
+
+    <string name="check_button">Check</string>
+    <string name="update_button_tag">Update %1$s</string>
+    <string name="checking_updates">Checking...</string>
+    <string name="update_status_latest">✓ Up to date (%1$s)</string>
+    <string name="update_available_title">New update available %1$s</string>
+    <string name="update_available_default_notes">A new release is available on GitHub Releases. Download the APK to update quickly.</string>
+    <string name="download_update">Download</string>
+    <string name="skip_update">Skip</string>
+    <string name="update_check_failed">Unable to check updates (%1$s)</string>
+</resources>

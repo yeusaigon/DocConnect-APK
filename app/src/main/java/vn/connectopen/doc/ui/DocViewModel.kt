@@ -1,0 +1,947 @@
+package vn.connectopen.doc.ui
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import vn.connectopen.doc.BuildConfig
+import vn.connectopen.doc.R
+import vn.connectopen.doc.data.AuthorizedFolder
+import vn.connectopen.doc.data.DocFormat
+import vn.connectopen.doc.data.DocumentExporter
+import vn.connectopen.doc.data.DocumentRepository
+import vn.connectopen.doc.data.FolderScanner
+import vn.connectopen.doc.data.GitHubReleaseInfo
+import vn.connectopen.doc.data.GitHubUpdateChecker
+import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.ParsedDocument
+import vn.connectopen.doc.data.PdfInvalidPasswordException
+import vn.connectopen.doc.data.PdfPasswordRequiredException
+import vn.connectopen.doc.data.PdfSearchHit
+import vn.connectopen.doc.data.PdfToolkit
+import vn.connectopen.doc.data.ReaderCanvasTheme
+import vn.connectopen.doc.data.ReaderTtsController
+import vn.connectopen.doc.data.RecentDocEntry
+import vn.connectopen.doc.data.TextNormalizeUtils
+import vn.connectopen.doc.data.ThemeMode
+import java.io.File
+
+enum class MainTab {
+    LIBRARY,
+    TOOLS,
+    GUIDE,
+    SETTINGS
+}
+
+sealed interface PendingPasswordRequest {
+    data class FromUri(val uri: Uri, val fileName: String, val enterFullscreen: Boolean, val wrongAttempt: Boolean = false) : PendingPasswordRequest
+    data class FromEntry(val entry: RecentDocEntry, val enterFullscreen: Boolean, val wrongAttempt: Boolean = false) : PendingPasswordRequest
+}
+
+data class PendingSplitPdfRequest(
+    val sourceUri: Uri,
+    val sourceFile: File,
+    val displayName: String,
+    val totalPages: Int
+)
+
+data class DocUiState(
+    val isPrefsLoaded: Boolean = false,
+    val onboardingCompleted: Boolean = true,
+    val selectedTab: MainTab = MainTab.LIBRARY,
+    val recentDocs: List<RecentDocEntry> = emptyList(),
+    val authorizedFolders: List<AuthorizedFolder> = emptyList(),
+    val searchQuery: String = "",
+    val selectedFilter: LibraryFilter = LibraryFilter.ALL,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = false,
+    val readerCanvasTheme: ReaderCanvasTheme = ReaderCanvasTheme.FOLLOW_APP,
+    val fontSizeSp: Float = 16f,
+    val pdfNightInvert: Boolean = true,
+    val freezeHeaderRow: Boolean = true,
+    val fitWidthLocked: Boolean = true,
+    val gestureHintsHidden: Boolean = false,
+    val activeEntry: RecentDocEntry? = null,
+    val activeDocument: ParsedDocument? = null,
+    val isReaderFullscreen: Boolean = false,
+    val isLoadingDocument: Boolean = false,
+    val isScanningFolders: Boolean = false,
+    val isProcessingTool: Boolean = false,
+    val syncSummaryBanner: String? = null,
+    val readerStatusBanner: String? = null,
+    val errorMessage: String? = null,
+    val statusMessage: String? = null,
+    val pdfSearchHits: List<PdfSearchHit> = emptyList(),
+    val pdfJumpRequestPage: Int? = null,
+    val pendingPasswordRequest: PendingPasswordRequest? = null,
+    val pendingSplitRequest: PendingSplitPdfRequest? = null,
+    val cacheFileCount: Int = 0,
+    val cacheSizeBytes: Long = 0L,
+    val isCheckingUpdate: Boolean = false,
+    val latestFoundUpdate: GitHubReleaseInfo? = null,
+    val pendingUpdateDialog: GitHubReleaseInfo? = null
+)
+
+class DocViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repo = DocumentRepository(application.applicationContext)
+    val ttsController = ReaderTtsController(application.applicationContext)
+
+    private val _uiState = MutableStateFlow(DocUiState())
+    val uiState: StateFlow<DocUiState> = _uiState.asStateFlow()
+
+    init {
+        loadPersistedState()
+    }
+
+    private fun loadPersistedState() {
+        viewModelScope.launch {
+            val saved = repo.prefsStore.snapshot()
+            val (count, bytes) = repo.cacheStats()
+            _uiState.update {
+                it.copy(
+                    isPrefsLoaded = true,
+                    onboardingCompleted = saved.onboardingCompleted,
+                    recentDocs = saved.docs,
+                    authorizedFolders = saved.authorizedFolders,
+                    themeMode = saved.themeMode,
+                    dynamicColorEnabled = saved.dynamicColorEnabled,
+                    readerCanvasTheme = saved.readerCanvasTheme,
+                    fontSizeSp = saved.fontSizeSp,
+                    pdfNightInvert = saved.pdfNightInvert,
+                    freezeHeaderRow = saved.freezeHeaderRow,
+                    fitWidthLocked = saved.fitWidthLocked,
+                    gestureHintsHidden = saved.gestureHintsHidden,
+                    cacheFileCount = count,
+                    cacheSizeBytes = bytes
+                )
+            }
+            if (saved.authorizedFolders.isNotEmpty()) {
+                rescanAuthorizedFolders(silent = true)
+            }
+        }
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch { repo.prefsStore.setOnboardingCompleted(true) }
+        _uiState.update { it.copy(onboardingCompleted = true) }
+    }
+
+    fun selectTab(tab: MainTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+        if (tab == MainTab.SETTINGS || tab == MainTab.GUIDE) {
+            refreshCacheStats()
+            checkUpdates(manual = false)
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun updateFilter(filter: LibraryFilter) {
+        _uiState.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { repo.prefsStore.setThemeMode(mode) }
+        _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun setDynamicColorEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setDynamicColorEnabled(enabled) }
+        _uiState.update { it.copy(dynamicColorEnabled = enabled) }
+    }
+
+    fun setReaderCanvasTheme(theme: ReaderCanvasTheme) {
+        viewModelScope.launch { repo.prefsStore.setReaderCanvasTheme(theme) }
+        _uiState.update { it.copy(readerCanvasTheme = theme) }
+    }
+
+    fun setFontSizeSp(size: Float) {
+        val clamped = size.coerceIn(13f, 24f)
+        viewModelScope.launch { repo.prefsStore.setFontSizeSp(clamped) }
+        _uiState.update { it.copy(fontSizeSp = clamped) }
+    }
+
+    fun setPdfNightInvert(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setPdfNightInvert(enabled) }
+        _uiState.update { it.copy(pdfNightInvert = enabled) }
+    }
+
+    fun setFreezeHeaderRow(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setFreezeHeaderRow(enabled) }
+        _uiState.update { it.copy(freezeHeaderRow = enabled) }
+    }
+
+    fun setFitWidthLocked(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setFitWidthLocked(enabled) }
+        _uiState.update { it.copy(fitWidthLocked = enabled) }
+    }
+
+    fun hideGestureHints() {
+        viewModelScope.launch { repo.prefsStore.setGestureHintsHidden(true) }
+        _uiState.update { it.copy(gestureHintsHidden = true) }
+    }
+
+    fun addAuthorizedFolder(treeUri: Uri) {
+        val ctx = getApplication<Application>()
+        runCatching {
+            ctx.contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val name = FolderScanner.resolveFolderName(ctx, treeUri)
+        val newFolder = AuthorizedFolder(
+            treeUriString = treeUri.toString(),
+            displayName = name,
+            addedAtMillis = System.currentTimeMillis()
+        )
+        val updatedFolders = (_uiState.value.authorizedFolders + newFolder).distinctBy { it.treeUriString }
+        viewModelScope.launch {
+            repo.prefsStore.setOnboardingCompleted(true)
+            repo.prefsStore.saveAuthorizedFolders(updatedFolders)
+        }
+        _uiState.update {
+            it.copy(
+                onboardingCompleted = true,
+                authorizedFolders = updatedFolders
+            )
+        }
+        rescanAuthorizedFolders(silent = false)
+    }
+
+    fun removeAuthorizedFolder(folder: AuthorizedFolder) {
+        val updated = _uiState.value.authorizedFolders.filterNot { it.treeUriString == folder.treeUriString }
+        viewModelScope.launch { repo.prefsStore.saveAuthorizedFolders(updated) }
+        _uiState.update { it.copy(authorizedFolders = updated) }
+    }
+
+    fun rescanAuthorizedFolders(silent: Boolean) {
+        val folders = _uiState.value.authorizedFolders
+        if (folders.isEmpty()) return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isScanningFolders = true) }
+        viewModelScope.launch {
+            val scanned = FolderScanner.scanFolders(ctx, folders)
+            val merged = TextNormalizeUtils.deduplicateEntries(_uiState.value.recentDocs + scanned)
+            repo.prefsStore.saveDocs(merged)
+            val banner = ctx.getString(R.string.sync_summary_banner, scanned.size, folders.size)
+            _uiState.update {
+                it.copy(
+                    recentDocs = merged,
+                    isScanningFolders = false,
+                    syncSummaryBanner = banner,
+                    statusMessage = if (silent) it.statusMessage else banner
+                )
+            }
+        }
+    }
+
+    fun openUri(uri: Uri, enterFullscreen: Boolean = true, password: String? = null) {
+        ttsController.stop()
+        _uiState.update {
+            it.copy(
+                onboardingCompleted = true,
+                isLoadingDocument = true,
+                errorMessage = null,
+                pdfSearchHits = emptyList()
+            )
+        }
+        viewModelScope.launch {
+            repo.prefsStore.setOnboardingCompleted(true)
+            runCatching {
+                repo.importAndOpenUri(uri, password)
+            }.onSuccess { (entry, parsed) ->
+                val merged = TextNormalizeUtils.deduplicateEntries(listOf(entry) + _uiState.value.recentDocs)
+                repo.prefsStore.saveDocs(merged)
+                val (count, bytes) = repo.cacheStats()
+                _uiState.update {
+                    it.copy(
+                        recentDocs = merged,
+                        activeEntry = entry,
+                        activeDocument = parsed,
+                        isReaderFullscreen = enterFullscreen,
+                        isLoadingDocument = false,
+                        pendingPasswordRequest = null,
+                        cacheFileCount = count,
+                        cacheSizeBytes = bytes
+                    )
+                }
+            }.onFailure { err ->
+                when (err) {
+                    is PdfPasswordRequiredException -> _uiState.update {
+                        it.copy(
+                            isLoadingDocument = false,
+                            pendingPasswordRequest = PendingPasswordRequest.FromUri(uri, err.fileName, enterFullscreen, wrongAttempt = false)
+                        )
+                    }
+                    is PdfInvalidPasswordException -> _uiState.update {
+                        it.copy(
+                            isLoadingDocument = false,
+                            pendingPasswordRequest = PendingPasswordRequest.FromUri(uri, err.fileName, enterFullscreen, wrongAttempt = true)
+                        )
+                    }
+                    else -> _uiState.update {
+                        it.copy(
+                            isLoadingDocument = false,
+                            errorMessage = err.localizedMessage
+                                ?: getApplication<Application>().getString(R.string.error_open_document)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun openEntry(entry: RecentDocEntry, enterFullscreen: Boolean = true, password: String? = null) {
+        ttsController.stop()
+        _uiState.update { it.copy(isLoadingDocument = true, errorMessage = null, pdfSearchHits = emptyList()) }
+        viewModelScope.launch {
+            runCatching {
+                repo.openEntry(entry, password)
+            }.onSuccess { (updatedEntry, parsed) ->
+                val merged = TextNormalizeUtils.deduplicateEntries(listOf(updatedEntry) + _uiState.value.recentDocs)
+                repo.prefsStore.saveDocs(merged)
+                _uiState.update {
+                    it.copy(
+                        recentDocs = merged,
+                        activeEntry = updatedEntry,
+                        activeDocument = parsed,
+                        isReaderFullscreen = enterFullscreen,
+                        isLoadingDocument = false,
+                        pendingPasswordRequest = null
+                    )
+                }
+            }.onFailure { err ->
+                when (err) {
+                    is PdfPasswordRequiredException -> _uiState.update {
+                        it.copy(
+                            isLoadingDocument = false,
+                            pendingPasswordRequest = PendingPasswordRequest.FromEntry(entry, enterFullscreen, wrongAttempt = false)
+                        )
+                    }
+                    is PdfInvalidPasswordException -> _uiState.update {
+                        it.copy(
+                            isLoadingDocument = false,
+                            pendingPasswordRequest = PendingPasswordRequest.FromEntry(entry, enterFullscreen, wrongAttempt = true)
+                        )
+                    }
+                    else -> _uiState.update {
+                        it.copy(
+                            isLoadingDocument = false,
+                            errorMessage = getApplication<Application>().getString(R.string.error_open_document)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun submitPdfPassword(password: String) {
+        val req = _uiState.value.pendingPasswordRequest ?: return
+        when (req) {
+            is PendingPasswordRequest.FromUri -> openUri(req.uri, req.enterFullscreen, password)
+            is PendingPasswordRequest.FromEntry -> openEntry(req.entry, req.enterFullscreen, password)
+        }
+    }
+
+    fun dismissPasswordPrompt() {
+        _uiState.update { it.copy(pendingPasswordRequest = null) }
+    }
+
+    fun searchActivePdf(query: String) {
+        val pdf = _uiState.value.activeDocument as? ParsedDocument.PdfHandle ?: return
+        if (query.isBlank()) {
+            _uiState.update { it.copy(pdfSearchHits = emptyList()) }
+            return
+        }
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val hits = runCatching {
+                PdfToolkit.searchTextInPdf(ctx, File(pdf.renderFilePath), query)
+            }.getOrDefault(emptyList())
+            _uiState.update { it.copy(pdfSearchHits = hits) }
+        }
+    }
+
+    fun requestJumpToPdfPage(pageIndex: Int) {
+        _uiState.update { it.copy(pdfJumpRequestPage = pageIndex) }
+    }
+
+    fun clearPdfJumpRequest() {
+        _uiState.update { it.copy(pdfJumpRequestPage = null) }
+    }
+
+    fun setReaderFullscreen(fullscreen: Boolean) {
+        _uiState.update { it.copy(isReaderFullscreen = fullscreen) }
+    }
+
+    fun closeReader() {
+        ttsController.stop()
+        viewModelScope.launch { repo.closePdfRenderer() }
+        _uiState.update {
+            it.copy(
+                activeDocument = null,
+                activeEntry = null,
+                isReaderFullscreen = false,
+                pdfSearchHits = emptyList(),
+                readerStatusBanner = null
+            )
+        }
+    }
+
+    fun updateReadingProgress(pageOrSlide: Int, total: Int) {
+        val current = _uiState.value.activeEntry ?: return
+        if (current.lastPageOrSlide == pageOrSlide && current.totalPagesOrSlides == total) return
+        val updated = current.copy(lastPageOrSlide = pageOrSlide, totalPagesOrSlides = total)
+        val newList = _uiState.value.recentDocs.map { if (it.id == updated.id) updated else it }
+        viewModelScope.launch { repo.prefsStore.saveDocs(newList) }
+        _uiState.update { it.copy(activeEntry = updated, recentDocs = newList) }
+    }
+
+    fun togglePin(entry: RecentDocEntry) {
+        val updated = entry.copy(isPinned = !entry.isPinned)
+        val newList = TextNormalizeUtils.deduplicateEntries(
+            _uiState.value.recentDocs.map { if (it.id == entry.id) updated else it }
+        )
+        viewModelScope.launch { repo.prefsStore.saveDocs(newList) }
+        _uiState.update { state ->
+            state.copy(
+                recentDocs = newList,
+                activeEntry = if (state.activeEntry?.id == entry.id) updated else state.activeEntry
+            )
+        }
+    }
+
+    fun removeRecent(entry: RecentDocEntry) {
+        repo.deleteCachedFile(entry)
+        val newList = _uiState.value.recentDocs.filterNot { it.id == entry.id }
+        viewModelScope.launch { repo.prefsStore.saveDocs(newList) }
+        val (count, bytes) = repo.cacheStats()
+        _uiState.update { state ->
+            val closedActive = state.activeEntry?.id == entry.id
+            state.copy(
+                recentDocs = newList,
+                activeEntry = if (closedActive) null else state.activeEntry,
+                activeDocument = if (closedActive) null else state.activeDocument,
+                isReaderFullscreen = if (closedActive) false else state.isReaderFullscreen,
+                cacheFileCount = count,
+                cacheSizeBytes = bytes
+            )
+        }
+    }
+
+    fun clearUnpinnedCache() {
+        val pinnedNames = _uiState.value.recentDocs.filter { it.isPinned }.map { it.cachedFileName }.toSet()
+        repo.clearUnpinnedCache(pinnedNames)
+        val remaining = _uiState.value.recentDocs.filter { it.isPinned }
+        viewModelScope.launch { repo.prefsStore.saveDocs(remaining) }
+        val (count, bytes) = repo.cacheStats()
+        _uiState.update {
+            it.copy(
+                recentDocs = remaining,
+                cacheFileCount = count,
+                cacheSizeBytes = bytes,
+                statusMessage = getApplication<Application>().getString(R.string.cache_cleared_toast)
+            )
+        }
+    }
+
+    fun clearTransientMessages() {
+        _uiState.update { it.copy(errorMessage = null, statusMessage = null, readerStatusBanner = null) }
+    }
+
+    // ---------- Open-Source Tools & Converters ----------
+
+    fun convertImagesToPdf(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                DocumentExporter.exportImagesToPdf(ctx, uris, "Images_${System.currentTimeMillis() % 10000}")
+            }.onSuccess { pdfFile ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)
+                    )
+                }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
+                }
+            }
+        }
+    }
+
+    fun mergeSelectedPdfs(uris: List<Uri>) {
+        val ctx = getApplication<Application>()
+        if (uris.size < 2) {
+            _uiState.update { it.copy(errorMessage = ctx.getString(R.string.pick_at_least_two_pdfs)) }
+            return
+        }
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val files = repo.copyUrisToTempFiles(uris, "merge")
+                val outDir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+                val outFile = File(outDir, "DocConnect_Merged_${System.currentTimeMillis() % 10000}.pdf")
+                PdfToolkit.mergePdfs(ctx, files, outFile)
+            }.onSuccess { mergedFile ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, mergedFile.name)
+                    )
+                }
+                launchShareIntent(mergedFile, "application/pdf")
+            }.onFailure { err ->
+                val msg = if (err is com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException ||
+                    err is PdfPasswordRequiredException
+                ) {
+                    ctx.getString(R.string.pdf_locked_for_tool_error)
+                } else {
+                    ctx.getString(R.string.export_error)
+                }
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    fun convertOfficeUriToPdf(uri: Uri) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (_, parsed) = repo.importAndOpenUri(uri)
+                DocumentExporter.exportToPdf(ctx, parsed)
+            }.onSuccess { pdfFile ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)
+                    )
+                }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure { err ->
+                val msg = if (err is PdfPasswordRequiredException) {
+                    ctx.getString(R.string.pdf_locked_for_tool_error)
+                } else {
+                    ctx.getString(R.string.export_error)
+                }
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    fun extractPdfUriToTxt(uri: Uri) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (_, parsed) = repo.importAndOpenUri(uri)
+                DocumentExporter.exportToTxt(ctx, parsed)
+            }.onSuccess { txtFile ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, txtFile.name)
+                    )
+                }
+                launchShareIntent(txtFile, "text/plain")
+            }.onFailure { err ->
+                val msg = if (err is PdfPasswordRequiredException) {
+                    ctx.getString(R.string.pdf_locked_for_tool_error)
+                } else {
+                    ctx.getString(R.string.export_error)
+                }
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    fun convertExcelUri(uri: Uri, toCsv: Boolean) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (_, parsed) = repo.importAndOpenUri(uri)
+                if (toCsv && parsed is ParsedDocument.SpreadsheetDocument) {
+                    DocumentExporter.exportToCsv(ctx, parsed, 0) to "text/csv"
+                } else {
+                    DocumentExporter.exportToPdf(ctx, parsed) to "application/pdf"
+                }
+            }.onSuccess { (outFile, mime) ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, outFile.name)
+                    )
+                }
+                launchShareIntent(outFile, mime)
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun printUriDirectly(uri: Uri, activityContext: android.content.Context) {
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (_, parsed) = repo.importAndOpenUri(uri)
+                val pdfFile = if (parsed is ParsedDocument.PdfHandle) {
+                    File(parsed.renderFilePath)
+                } else {
+                    DocumentExporter.exportToPdf(activityContext, parsed)
+                }
+                parsed.title to pdfFile
+            }.onSuccess { (title, pdfFile) ->
+                _uiState.update { it.copy(isProcessingTool = false) }
+                DocumentExporter.printPdfFile(activityContext, pdfFile, title)
+            }.onFailure { err ->
+                val msg = if (err is PdfPasswordRequiredException) {
+                    activityContext.getString(R.string.pdf_locked_for_tool_error)
+                } else {
+                    activityContext.getString(R.string.export_error)
+                }
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    fun prepareSplitPdf(uri: Uri) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (name, _) = repo.queryDisplayNameAndSize(uri)
+                val files = repo.copyUrisToTempFiles(listOf(uri), "split")
+                val srcFile = files.firstOrNull() ?: throw IllegalStateException("Cannot copy PDF")
+                val count = PdfToolkit.getPageCount(ctx, srcFile)
+                PendingSplitPdfRequest(uri, srcFile, name, count)
+            }.onSuccess { req ->
+                _uiState.update { it.copy(isProcessingTool = false, pendingSplitRequest = req) }
+            }.onFailure { err ->
+                val msg = if (err is com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) {
+                    ctx.getString(R.string.pdf_locked_for_tool_error)
+                } else {
+                    ctx.getString(R.string.export_error)
+                }
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    fun executeSplitPdf(rangeSpec: String) {
+        val req = _uiState.value.pendingSplitRequest ?: return
+        val ctx = getApplication<Application>()
+        val pages = TextNormalizeUtils.parsePageRangeSpec(rangeSpec, req.totalPages)
+        if (pages.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = ctx.getString(R.string.invalid_page_range)) }
+            return
+        }
+        _uiState.update { it.copy(pendingSplitRequest = null, isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val outDir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+                val stem = req.displayName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_").take(36)
+                val outFile = File(outDir, "${stem}_split.pdf")
+                PdfToolkit.splitPdfPages(ctx, req.sourceFile, pages, outFile)
+            }.onSuccess { outFile ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, outFile.name)
+                    )
+                }
+                launchShareIntent(outFile, "application/pdf")
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
+                }
+            }
+        }
+    }
+
+    fun dismissSplitDialog() {
+        _uiState.update { it.copy(pendingSplitRequest = null) }
+    }
+
+    suspend fun renderPdfPage(pdfPath: String, pageIndex: Int, targetWidthPx: Int): Bitmap? =
+        repo.renderPdfPage(pdfPath, pageIndex, targetWidthPx)
+
+    fun shareOriginalActiveDocument() {
+        val entry = _uiState.value.activeEntry ?: return
+        val cached = repo.getCachedFileForEntry(entry) ?: return
+        val mime = when (entry.format) {
+            DocFormat.PDF -> "application/pdf"
+            DocFormat.DOCX -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            DocFormat.XLSX -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            DocFormat.CSV -> "text/csv"
+            DocFormat.PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            DocFormat.MARKDOWN -> "text/markdown"
+            else -> "text/plain"
+        }
+        launchShareIntent(cached, mime)
+    }
+
+    fun convertAndShareActiveAsPdf() {
+        val doc = _uiState.value.activeDocument ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                DocumentExporter.exportToPdf(ctx, doc)
+            }.onSuccess { file ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        readerStatusBanner = ctx.getString(R.string.tool_done_banner, file.name)
+                    )
+                }
+                launchShareIntent(file, "application/pdf")
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
+                }
+            }
+        }
+    }
+
+    fun exportAndShareActiveAsTxt() {
+        val doc = _uiState.value.activeDocument ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                DocumentExporter.exportToTxt(ctx, doc)
+            }.onSuccess { file ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        readerStatusBanner = ctx.getString(R.string.tool_done_banner, file.name)
+                    )
+                }
+                launchShareIntent(file, "text/plain")
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
+                }
+            }
+        }
+    }
+
+    fun exportAndShareActiveSheetCsv(sheetIndex: Int) {
+        val doc = _uiState.value.activeDocument as? ParsedDocument.SpreadsheetDocument ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                DocumentExporter.exportToCsv(ctx, doc, sheetIndex)
+            }.onSuccess { file ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        readerStatusBanner = ctx.getString(R.string.tool_done_banner, file.name)
+                    )
+                }
+                launchShareIntent(file, "text/csv")
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
+                }
+            }
+        }
+    }
+
+    fun exportAndSharePdfPagePng(pageIndex: Int) {
+        val doc = _uiState.value.activeDocument as? ParsedDocument.PdfHandle ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                DocumentExporter.exportPdfPageAsPng(ctx, doc.renderFilePath, doc.title, pageIndex)
+            }.onSuccess { file ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        readerStatusBanner = ctx.getString(R.string.tool_done_banner, file.name)
+                    )
+                }
+                launchShareIntent(file, "image/png")
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
+                }
+            }
+        }
+    }
+
+    fun printActiveDocument(activityContext: android.content.Context) {
+        val doc = _uiState.value.activeDocument ?: return
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val pdfFile = if (doc is ParsedDocument.PdfHandle) {
+                    File(doc.renderFilePath)
+                } else {
+                    DocumentExporter.exportToPdf(activityContext, doc)
+                }
+                pdfFile
+            }.onSuccess { pdfFile ->
+                _uiState.update { it.copy(isProcessingTool = false) }
+                DocumentExporter.printPdfFile(activityContext, pdfFile, doc.title)
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        errorMessage = activityContext.getString(R.string.export_error)
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleReadAloud() {
+        if (ttsController.isSpeaking.value) {
+            ttsController.stop()
+            return
+        }
+        val doc = _uiState.value.activeDocument ?: return
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val text = if (doc is ParsedDocument.PdfHandle) {
+                runCatching { PdfToolkit.extractAllText(ctx, File(doc.renderFilePath)) }.getOrDefault("")
+            } else {
+                DocumentExporter.extractPlainText(doc)
+            }
+            if (text.isNotBlank()) {
+                ttsController.speakText(text)
+            }
+        }
+    }
+
+    fun checkUpdates(manual: Boolean) {
+        val ctx = getApplication<Application>()
+        if (!BuildConfig.ENABLE_GITHUB_UPDATES) {
+            if (manual) {
+                _uiState.update {
+                    it.copy(statusMessage = ctx.getString(R.string.update_status_latest, "v${BuildConfig.VERSION_NAME}"))
+                }
+            }
+            return
+        }
+        val existing = _uiState.value.latestFoundUpdate
+        if (manual && existing != null) {
+            _uiState.update { it.copy(pendingUpdateDialog = existing) }
+            return
+        }
+        if (_uiState.value.isCheckingUpdate) return
+
+        _uiState.update { it.copy(isCheckingUpdate = true) }
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                GitHubUpdateChecker.checkLatestRelease(
+                    context = ctx,
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                    manual = manual,
+                    minIntervalMs = if (manual) 0L else 60_000L
+                )
+            }
+            when (res) {
+                is GitHubUpdateChecker.CheckResult.UpdateAvailable -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            latestFoundUpdate = res.release,
+                            pendingUpdateDialog = res.release
+                        )
+                    }
+                }
+                is GitHubUpdateChecker.CheckResult.UpToDate -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            latestFoundUpdate = null,
+                            statusMessage = if (manual) {
+                                ctx.getString(R.string.update_status_latest, "v${BuildConfig.VERSION_NAME}")
+                            } else {
+                                it.statusMessage
+                            }
+                        )
+                    }
+                }
+                is GitHubUpdateChecker.CheckResult.SkippedOrThrottled -> {
+                    _uiState.update { it.copy(isCheckingUpdate = false) }
+                }
+                is GitHubUpdateChecker.CheckResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            statusMessage = if (manual) {
+                                ctx.getString(R.string.update_check_failed, res.reason)
+                            } else {
+                                it.statusMessage
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog(skipTag: Boolean = false) {
+        val release = _uiState.value.pendingUpdateDialog
+        if (skipTag && release != null) {
+            GitHubUpdateChecker.markTagSkipped(getApplication(), release.tagName)
+        }
+        _uiState.update { it.copy(pendingUpdateDialog = null) }
+    }
+
+    fun filteredDocs(): List<RecentDocEntry> {
+        val state = _uiState.value
+        val normQuery = TextNormalizeUtils.normalizeForSearch(state.searchQuery)
+        return state.recentDocs.filter { doc ->
+            val filterOk = TextNormalizeUtils.matchesFilter(doc.format, state.selectedFilter)
+            val queryOk = normQuery.isEmpty() ||
+                TextNormalizeUtils.normalizeForSearch(doc.displayName).contains(normQuery)
+            filterOk && queryOk
+        }
+    }
+
+    private fun refreshCacheStats() {
+        val (count, bytes) = repo.cacheStats()
+        _uiState.update { it.copy(cacheFileCount = count, cacheSizeBytes = bytes) }
+    }
+
+    private fun launchShareIntent(file: File, mimeType: String) {
+        val ctx = getApplication<Application>()
+        val intent = DocumentExporter.buildShareIntent(
+            context = ctx,
+            file = file,
+            mimeType = mimeType,
+            chooserTitle = ctx.getString(R.string.convert_and_share)
+        )
+        ctx.startActivity(intent)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        ttsController.release()
+    }
+}

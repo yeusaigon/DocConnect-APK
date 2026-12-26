@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Doc Connect</string>
+    <string name="app_tagline">Sạch · Offline · 0 Quảng cáo</string>
+    <string name="app_tagline_full">Đọc PDF &amp; Office siêu nhẹ, chuyển đổi &amp; chia sẻ tức thì</string>
+    <string name="author_name">Phan Minh Trí</string>
+
+    <!-- Navigation (4 clean tabs) -->
+    <string name="nav_library">Thư viện</string>
+    <string name="nav_tools">Công cụ</string>
+    <string name="nav_guide">Hướng dẫn</string>
+    <string name="nav_settings">Cài đặt</string>
+
+    <!-- Onboarding & Folder Permission (No Login) -->
+    <string name="no_login_badge">100% Offline · Không cần đăng nhập · 0 Quảng cáo</string>
+    <string name="onboarding_perm_title">Tự động liệt kê tài liệu trên máy</string>
+    <string name="onboarding_perm_desc">Chọn thư mục lưu file (Tải về, Tài liệu, Zalo) để ứng dụng quét, phân loại và đọc offline an toàn theo chuẩn Google Play.</string>
+    <string name="onboarding_privacy_note">Dữ liệu chỉ nằm trên máy bạn, không gửi ra ngoài.</string>
+    <string name="grant_folder_cta">Cấp quyền Thư mục Tài liệu</string>
+    <string name="pick_single_file_cta">Hoặc chọn từng tệp ngay</string>
+    <string name="skip_to_library">Vào thẳng Thư viện</string>
+
+    <!-- Library -->
+    <string name="open_file">Mở tệp</string>
+    <string name="refresh_folders">Quét lại thư mục</string>
+    <string name="search_documents_hint">Tìm nhanh tên tài liệu...</string>
+    <string name="filter_all">Tất cả</string>
+    <string name="filter_pdf">PDF</string>
+    <string name="filter_word">Word</string>
+    <string name="filter_excel">Excel</string>
+    <string name="filter_slides">Slide</string>
+    <string name="filter_other">Khác</string>
+
+    <string name="sync_summary_banner">✓ %1$d tệp từ %2$d thư mục · Đã lọc bản trùng</string>
+    <string name="library_count_banner">%1$d tệp offline · 0 Quảng cáo</string>
+    <string name="resume_kicker">ĐỌC TIẾP GẦN NHẤT</string>
+    <string name="resume_cta">Đọc tiếp →</string>
+    <string name="section_pinned">Đã ghim</string>
+    <string name="section_recent">Tài liệu trong thư viện</string>
+    <string name="locked_pdf_hint">Có mật khẩu bảo vệ</string>
+
+    <string name="empty_library_title">Chưa có tài liệu nào</string>
+    <string name="empty_library_subtitle">Cấp quyền thư mục (Download, Documents, Zalo) để tự động liệt kê hoặc mở tệp lẻ ngay.</string>
+    <string name="empty_search_title">Không tìm thấy tài liệu</string>
+    <string name="empty_search_subtitle">Thử từ khóa khác hoặc bấm vào thẻ Tất cả.</string>
+    <string name="choose_file_cta">Chọn tệp từ thiết bị</string>
+
+    <string name="action_pin">Ghim</string>
+    <string name="action_unpin">Bỏ ghim</string>
+    <string name="action_remove">Xóa khỏi danh sách</string>
+    <string name="progress_page_format">Trang %1$d / %2$d</string>
+    <string name="progress_slide_format">Slide %1$d / %2$d</string>
+    <string name="progress_sheets_format">%1$d bảng tính</string>
+
+    <!-- Tablet -->
+    <string name="tablet_workspace_subtitle">Tài liệu offline · Phím tắt (Ctrl+F, ←/→) · Không quảng cáo</string>
+    <string name="tablet_select_prompt_title">Chọn tài liệu để đọc</string>
+    <string name="tablet_select_prompt_subtitle">Chạm một tài liệu bên trái hoặc bấm Mở tệp để bắt đầu đọc ngay.</string>
+    <string name="expand_fullscreen">Đọc toàn màn hình</string>
+    <string name="quick_export_label">Xuất nhanh</string>
+
+    <!-- Reader -->
+    <string name="back">Quay lại</string>
+    <string name="loading_document">Đang mở tài liệu...</string>
+    <string name="error_open_document">Không thể đọc tệp này. Vui lòng kiểm tra lại định dạng hoặc quyền truy cập.</string>
+    <string name="search_in_doc">Tìm trong tài liệu</string>
+    <string name="search_in_doc_hint">Nhập từ khóa cần tìm...</string>
+    <string name="pdf_search_hits_title">Tìm thấy ở %1$d trang:</string>
+    <string name="pdf_search_page_chip">Trang %1$d</string>
+    <string name="reader_options">Tùy chỉnh hiển thị</string>
+    <string name="outline_toc">Mục lục</string>
+    <string name="no_outline_found">Tài liệu này chưa có tiêu đề mục lục.</string>
+    <string name="page_label">Trang %1$d</string>
+    <string name="page_counter">%1$d/%2$d</string>
+    <string name="fit_width_label">Khóa lề</string>
+    <string name="night_mode_short">Đêm</string>
+    <string name="zoom_reset">Đặt lại 100%</string>
+    <string name="gesture_hint_inline">Chạm đúp 2x · Chụm phóng to · Vuốt đổi trang</string>
+    <string name="hide_label">Ẩn</string>
+
+    <!-- Password PDF Dialog -->
+    <string name="pdf_password_title">Mở khóa PDF có mật khẩu (Offline)</string>
+    <string name="pdf_password_desc">Tệp %1$s được bảo vệ bằng mật khẩu. Mật khẩu chỉ giải mã tạm trên máy và không lưu lại.</string>
+    <string name="pdf_password_hint">Nhập mật khẩu tệp PDF...</string>
+    <string name="pdf_password_wrong">Mật khẩu chưa đúng, vui lòng thử lại.</string>
+    <string name="unlock_and_read">Mở đọc</string>
+
+    <!-- Reader Canvas & Options -->
+    <string name="canvas_theme_label">Nền trang đọc</string>
+    <string name="canvas_follow_app">Theo app</string>
+    <string name="canvas_paper">Giấy trắng</string>
+    <string name="canvas_sepia">Giấy ấm</string>
+    <string name="canvas_oled">Tối OLED</string>
+    <string name="font_size_label">Cỡ chữ</string>
+    <string name="pdf_night_invert">Đảo màu PDF ban đêm (dịu mắt)</string>
+    <string name="freeze_header_row">Cố định dòng đầu bảng Excel</string>
+    <string name="fit_width_default">Mặc định Khóa lề ngang khi đọc</string>
+
+    <!-- Tools Hub (Full Open-Source Convert & Share) -->
+    <string name="tools_title">Công cụ Chuyển đổi</string>
+    <string name="tool_office_img_pdf_title">Office / Ảnh → PDF</string>
+    <string name="tool_office_img_pdf_sub">DOCX, XLSX, PPTX, JPG/PNG sang PDF A4</string>
+    <string name="tool_merge_pdf_title">Gộp nhiều PDF</string>
+    <string name="tool_merge_pdf_sub">Chọn 2+ file PDF nối thành 1 tệp</string>
+    <string name="tool_split_pdf_title">Tách trang PDF</string>
+    <string name="tool_split_pdf_sub">Trích riêng dải trang (vd: 1-3, 5)</string>
+    <string name="tool_pdf_png_txt_title">PDF → PNG / TXT</string>
+    <string name="tool_pdf_png_txt_sub">Xuất ảnh trang sắc nét hoặc lấy chữ</string>
+    <string name="tool_excel_csv_title">Excel → CSV / PDF</string>
+    <string name="tool_excel_csv_sub">Xuất bảng UTF-8 mở chuẩn tiếng Việt</string>
+    <string name="tool_tts_print_title">Đọc TTS &amp; In A4</string>
+    <string name="tool_tts_print_sub">Nghe offline tiếng Việt hoặc In máy in</string>
+    <string name="oss_engine_footer">Lõi mã nguồn mở chuẩn Play: Android PdfRenderer · PDFBox-Android (Apache 2.0) · OpenXML Kotlin</string>
+
+    <string name="split_dialog_title">Tách trang PDF</string>
+    <string name="split_dialog_hint">Nhập trang hoặc khoảng trang (vd: 1-3 hoặc 2,4)</string>
+    <string name="split_dialog_range_info">Tổng số trang của tệp: %1$d</string>
+    <string name="split_action">Tách &amp; Mở / Chia sẻ</string>
+    <string name="invalid_page_range">Khoảng trang không hợp lệ.</string>
+    <string name="pick_at_least_two_pdfs">Vui lòng chọn từ 2 tệp PDF trở lên để gộp.</string>
+    <string name="pdf_locked_for_tool_error">Tệp PDF đang khóa mật khẩu — hãy mở đọc để gỡ khóa trước.</string>
+    <string name="tool_done_banner">✓ Hoàn tất: %1$s</string>
+
+    <string name="choose_convert_mode_title">Chọn thao tác nhanh</string>
+    <string name="convert_images_to_pdf_option">Chọn ảnh (JPG / PNG) → PDF A4</string>
+    <string name="convert_office_to_pdf_option">Chọn tệp Office / Văn bản → PDF A4</string>
+    <string name="extract_pdf_txt_option">Trích xuất toàn bộ văn bản (.TXT)</string>
+    <string name="open_pdf_export_png_option">Mở trang PDF để xuất ảnh (.PNG)</string>
+    <string name="export_excel_csv_option">Chuyển bảng tính sang .CSV (UTF-8)</string>
+    <string name="export_excel_pdf_option">Chuyển bảng tính sang .PDF A4</string>
+    <string name="open_for_tts_option">Mở tài liệu để đọc thành tiếng (TTS)</string>
+    <string name="print_file_option">Chọn tệp để In không dây (A4)</string>
+
+    <!-- Convert / Share / Print / TTS -->
+    <string name="convert_and_share">Chuyển đổi &amp; Chia sẻ</string>
+    <string name="share_original">Chia sẻ tệp gốc</string>
+    <string name="convert_to_pdf">Xuất &amp; gửi PDF A4</string>
+    <string name="export_to_txt">Xuất văn bản (.txt)</string>
+    <string name="export_sheet_csv">Xuất bảng hiện tại (.csv)</string>
+    <string name="export_pdf_page_png">Xuất trang hiện tại dạng ảnh (.png)</string>
+    <string name="print_document">In tài liệu / Lưu PDF hệ thống</string>
+    <string name="converting_status">Đang xử lý tệp...</string>
+    <string name="export_error">Không thể xử lý tệp này.</string>
+    <string name="tts_read_aloud">Đọc thành tiếng</string>
+    <string name="tts_stop">Dừng đọc</string>
+    <string name="tts_speed_label">Tốc độ đọc</string>
+    <string name="tts_playing_banner">Đang đọc thành tiếng · Chạm nút loa để dừng</string>
+
+    <!-- Spreadsheet / Presentation / Legacy -->
+    <string name="cell_detail_title">Nội dung ô %1$s</string>
+    <string name="copy_text">Sao chép</string>
+    <string name="copied_toast">✓ Đã sao chép nội dung</string>
+    <string name="close">Đóng</string>
+    <string name="slide_mode_pager">Từng slide</string>
+    <string name="slide_mode_list">Cuộn dọc</string>
+    <string name="speaker_notes">Ghi chú diễn giả</string>
+    <string name="prev_slide">Trước</string>
+    <string name="next_slide">Tiếp</string>
+    <string name="legacy_notice_title">Định dạng Office cũ (97–2003)</string>
+    <string name="legacy_notice_body">Tệp %1$s dùng định dạng nhị phân đời cũ. Dưới đây là văn bản thô trích xuất nhanh; nên lưu sang .docx / .xlsx / .pptx hoặc .pdf để giữ đủ bố cục.</string>
+    <string name="empty_doc_content">Tài liệu không có nội dung văn bản hiển thị.</string>
+
+    <!-- Guide Tab (4 Smart Gestures + Folders + Brand Info) -->
+    <string name="guide_title">Hướng dẫn &amp; Thông tin</string>
+    <string name="guide_gestures_section">4 Cử chỉ thông minh khi đọc</string>
+    <string name="gesture_1_title">Chạm đúp phóng to 200%</string>
+    <string name="gesture_1_desc">Chạm đúp lần nữa để thu về 100%.</string>
+    <string name="gesture_2_title">Chụm 2 ngón thu phóng tự do</string>
+    <string name="gesture_2_desc">Hỗ trợ phóng to tới 400% mượt mà trên PDF.</string>
+    <string name="gesture_3_title">Vuốt trái/phải đổi trang &amp; slide</string>
+    <string name="gesture_3_desc">Hoặc kéo thanh trượt đáy để nhảy nhanh tới trang cần xem.</string>
+    <string name="gesture_4_title">Khóa lề ngang &amp; Giữ lâu Ghim</string>
+    <string name="gesture_4_desc">Cuộn dọc 1 ngón không lệch ngang; mở PDF mật khẩu offline.</string>
+
+    <string name="authorized_folders_section">Thư mục đã cấp quyền (%1$d)</string>
+    <string name="add_folder_button">+ Thêm thư mục</string>
+    <string name="no_folder_granted">Chưa gắn thư mục nào. Bạn có thể cấp quyền thư mục Download / Documents bất kỳ lúc nào.</string>
+    <string name="remove_folder">Gỡ thư mục</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Giao diện &amp; Màu sắc</string>
+    <string name="theme_system">Hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối OLED</string>
+    <string name="brand_color_label">Bảng màu</string>
+    <string name="color_brand_cobalt">Doc Connect</string>
+    <string name="color_material_you">Hình nền máy</string>
+
+    <string name="settings_reading_defaults">Trình đọc mặc định</string>
+    <string name="settings_storage">Lưu trữ &amp; Bộ nhớ đệm</string>
+    <string name="cache_summary_format">%1$d tệp lưu offline (%2$s)</string>
+    <string name="clear_cache">Dọn bộ nhớ đệm</string>
+    <string name="cache_cleared_toast">✓ Đã dọn sạch bộ nhớ đệm</string>
+
+    <!-- Manifesto & Author Card (2 lines · 1 button) -->
+    <string name="manifesto_title">Doc Connect · Connect Open</string>
+    <string name="manifesto_commitment">100% Miễn phí · 0 Quảng cáo · 0 Login</string>
+    <string name="manifesto_offline_note">Hoạt động offline trên điện thoại và tablet, không thu thập dữ liệu người dùng.</string>
+
+    <string name="check_button">Kiểm tra</string>
+    <string name="update_button_tag">Cập nhật %1$s</string>
+    <string name="checking_updates">Đang kiểm tra...</string>
+    <string name="update_status_latest">✓ Đang dùng bản mới nhất (%1$s)</string>
+    <string name="update_available_title">Có bản cập nhật mới %1$s</string>
+    <string name="update_available_default_notes">Đã có bản phát hành mới trên GitHub Releases. Tải APK để cập nhật nhanh.</string>
+    <string name="download_update">Tải về</string>
+    <string name="skip_update">Bỏ qua</string>
+    <string name="update_check_failed">Chưa kiểm tra được bản mới (%1$s)</string>
+</resources>

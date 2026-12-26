@@ -6,51 +6,28 @@ Thuộc hệ sinh thái **Connect Open** (`vn.connectopen.doc`) — Tác giả: 
 
 ---
 
-## Tính năng chính
+## Điểm mới nổi bật trong `v3.0.0`
 
-- **Chỉ đọc — An toàn tuyệt đối với file gốc:** Hỗ trợ đọc offline qua Storage Access Framework (`OpenDocumentTree` / `OpenDocument`) và `ACTION_VIEW` / `ACTION_SEND`, không xin quyền `MANAGE_EXTERNAL_STORAGE`.
-- **Định dạng hỗ trợ:**
-  - **PDF:** `PdfRenderer` + `Apache PDFBox-Android` (hỗ trợ mở PDF đặt mật khẩu cục bộ, tìm kiếm văn bản trong PDF, nhảy trang nhanh, chế độ đảo màu đêm, khóa lề vừa màn hình `Fit-Width`).
-  - **Word & Text:** `.docx`, `.doc`, `.txt`, `.md`, `.json`, `.xml`, `.csv` (mục lục heading, đọc bằng giọng nói TTS offline).
-  - **Bảng tính:** `.xlsx`, `.xls`, `.csv` (cuộn 2 chiều, tìm kiếm nhanh theo ô/dòng).
-  - **Trình chiếu:** `.pptx`, `.ppt` (xem theo trang slide + ghi chú diễn giả).
-- **Bộ công cụ chuyển đổi & chia sẻ offline (Công cụ):**
-  - Ảnh -> PDF (nhiều ảnh thành 1 file `.pdf`).
-  - Word / Text / Bảng tính / Slide -> PDF (in PDF offline).
-  - PDF -> Văn bản (`.txt`) hoặc Tách từng trang ảnh `.png`.
-  - Ghép nhiều file PDF & Tách trang PDF theo dải trang (ví dụ `1-3, 5`).
-  - Bảng tính `.xlsx` / `.xls` -> `.csv` (UTF-8 BOM chuẩn mở bằng Excel).
-  - In tài liệu hệ thống (`PrintManager`) & chia sẻ tức thì qua `FileProvider`.
-- **Giao diện Material 3 Adaptive:** Tối ưu cho cả điện thoại (thanh điều hướng dưới) và máy tính bảng / màn hình gập (`NavigationSuiteScaffold` + `ListDetailPaneScaffold` 2 cột).
+- **Biểu tượng thương hiệu mới `Doc Lens`:** Chữ **D** tài liệu kết hợp kính đọc cam san hô trên nền xanh Brand Cobalt & Sky (`#06ACFF → #002CCB`), tách biệt rõ ràng với các ứng dụng chia sẻ.
+- **Menu 3 gạch (`≡`) tối giản & Mở rộng tối đa không gian:** Loại bỏ Bottom Bar 4 tab, rút gọn TopBar 1 dòng, gộp bộ lọc thành 1 hàng chip có đếm số, gom menu từng tệp vào nút `⋮`.
+- **Quét thiết bị thông minh theo 2 nhánh phân phối:**
+  - Bản **`github`**: Hỗ trợ quyền *Tất cả tệp* (`MANAGE_EXTERNAL_STORAGE` trên Android 11+ / `READ_EXTERNAL_STORAGE` trên Android 8–10) tự động quét sạch PDF/Word/Excel/Slide trong Download, Documents, Zalo, Telegram chỉ 1 chạm.
+  - Bản **`play`**: **0 quyền `INTERNET`, 0 quyền `MANAGE_EXTERNAL_STORAGE`**; tự quét qua `READ_EXTERNAL_STORAGE` ở Android 8–10 và dùng SAF mở thẳng vào `Download` / `Documents` (`EXTRA_INITIAL_URI`) trên Android 11+.
+- **Trình đọc toàn màn hình (Immersive Tap-to-Toggle) & Chụm 2 ngón cả 5 định dạng:**
+  - Chạm giữa màn hình để ẩn/hiện thanh công cụ, gom nút phụ vào menu `⋮`.
+  - **PDF:** Pinch 2 ngón ngay từ `1x` đến `5x`, chạm đúp `2.4x` đúng tâm ngón tay chạm, cuộn dọc mượt khi đang zoom và tự tái render HD (tới `3000px`), chạm số trang góc dưới để nhảy trang nhanh.
+  - **Word & Text:** Chụm 2 ngón đổi cỡ chữ tức thì (`11sp–32sp`).
+  - **Excel & CSV:** Chụm 2 ngón thu phóng đồng bộ độ rộng cột & chữ (`65%–220%`), cố định dòng tiêu đề.
+  - **PowerPoint:** Vuốt ngang mượt (`HorizontalPager`) kết hợp pinch 2 ngón từng slide (`1x–4x`).
 
 ---
 
 ## Kiến trúc 2 nhánh phát hành (Dual-Flavor)
 
-| Flavor | Mục đích | Quyền Internet | Cập nhật |
+| Flavor | Mục đích | Quyền Internet | Quyền đọc bộ nhớ |
 |---|---|---|---|
-| `github` | Phát hành nhanh trên GitHub Releases | Có (`INTERNET`, `ACCESS_NETWORK_STATE`) | Tự kiểm tra bản mới tại `yeusaigon/DocConnect-APK` |
-| `play` | Nộp Google Play Console (`.aab`) | **Không** (0 quyền Internet, offline 100%) | Qua Google Play |
-
----
-
-## Hướng dẫn build từ mã nguồn
-
-Yêu cầu JDK 17+ và Android SDK (compileSdk 35, targetSdk 35, minSdk 26):
-
-```bash
-# Chạy kiểm thử đơn vị (Unit Test)
-./gradlew testGithubReleaseUnitTest
-
-# Kiểm tra Lint
-./gradlew lintGithubRelease
-
-# Build APK bản GitHub (Debug)
-./gradlew assembleGithubDebug
-
-# Build APK / AAB Release (khi đã cấu hình keystore)
-./gradlew assembleGithubRelease assemblePlayRelease bundlePlayRelease
-```
+| `github` | Phát hành nhanh trên GitHub Releases | Có (`INTERNET`, `ACCESS_NETWORK_STATE`) | `MANAGE_EXTERNAL_STORAGE` + `READ_EXTERNAL_STORAGE` (≤29) |
+| `play` | Nộp Google Play Console (`.aab`) | **Không** (0 quyền Internet) | `READ_EXTERNAL_STORAGE` (≤29) + SAF `EXTRA_INITIAL_URI` |
 
 ---
 

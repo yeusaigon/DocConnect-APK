@@ -1,12 +1,22 @@
 package vn.connectopen.doc.ui.screens.readers
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,39 +31,45 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PresentationSlide
+import vn.connectopen.doc.data.ReaderGestureMath
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun PresentationReaderPane(
@@ -62,46 +78,64 @@ fun PresentationReaderPane(
     surface: ReaderSurfaceColors,
     fontSizeSp: Float,
     showTabletSlideRail: Boolean,
+    chromeVisible: Boolean,
+    onToggleChrome: () -> Unit,
     onSlideChanged: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    var pagerMode by rememberSaveable { mutableStateOf(true) }
-    var currentSlideIdx by rememberSaveable {
-        mutableIntStateOf(initialSlideIndex.coerceIn(0, (doc.slides.size - 1).coerceAtLeast(0)))
-    }
 
     if (doc.slides.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize().background(surface.background), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(surface.background)
+                .pointerInput(Unit) { detectTapGestures(onTap = { onToggleChrome() }) },
+            contentAlignment = Alignment.Center
+        ) {
             Text(text = stringResource(R.string.empty_doc_content), color = surface.textSecondary, fontSize = 15.sp)
         }
         return
     }
 
+    val safeInit = initialSlideIndex.coerceIn(0, doc.slides.lastIndex)
+    val pagerState = rememberPagerState(initialPage = safeInit, pageCount = { doc.slides.size })
+    var zoomState by remember(pagerState.currentPage) { mutableStateOf(ReaderGestureMath.ZoomState(1f, 0f, 0f)) }
+    var showZoomPill by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        onSlideChanged(pagerState.currentPage)
+    }
+
+    LaunchedEffect(zoomState.scale) {
+        if (zoomState.scale > 1.03f) {
+            showZoomPill = true
+            delay(1100)
+            showZoomPill = false
+        } else {
+            showZoomPill = false
+        }
+    }
+
     Row(modifier = modifier.fillMaxSize().background(surface.background)) {
-        if (showTabletSlideRail && doc.slides.size > 1) {
+        if (showTabletSlideRail && doc.slides.size > 1 && chromeVisible) {
             Surface(
-                modifier = Modifier.width(210.dp).fillMaxHeight(),
+                modifier = Modifier.width(204.dp).fillMaxHeight(),
                 color = palette.surfaceLowest,
                 border = BorderStroke(1.dp, palette.surfaceStroke)
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(10.dp),
+                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 76.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     itemsIndexed(doc.slides) { idx, slide ->
-                        val active = idx == currentSlideIdx
+                        val active = idx == pagerState.currentPage
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .defaultMinSize(minHeight = 52.dp)
-                                .clickable {
-                                    currentSlideIdx = idx
-                                    onSlideChanged(idx)
-                                    if (!pagerMode) scope.launch { listState.animateScrollToItem(idx) }
-                                },
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { scope.launch { pagerState.animateScrollToPage(idx) } },
                             shape = RoundedCornerShape(12.dp),
                             color = if (active) palette.brandCobalt else palette.surface
                         ) {
@@ -127,129 +161,145 @@ fun PresentationReaderPane(
             }
         }
 
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.progress_slide_format, currentSlideIdx + 1, doc.slides.size),
-                    color = surface.textSecondary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModeChip(
-                        label = stringResource(R.string.slide_mode_pager),
-                        selected = pagerMode,
-                        onClick = { pagerMode = true }
-                    )
-                    ModeChip(
-                        label = stringResource(R.string.slide_mode_list),
-                        selected = !pagerMode,
-                        onClick = { pagerMode = false }
-                    )
-                }
-            }
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            val density = LocalDensity.current
+            val viewportW = with(density) { maxWidth.toPx().coerceAtLeast(320f) }
+            val viewportH = with(density) { maxHeight.toPx().coerceAtLeast(320f) }
 
-            if (pagerMode) {
-                val activeSlide = doc.slides.getOrElse(currentSlideIdx) { doc.slides.first() }
-                Column(
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = zoomState.scale <= 1.02f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(viewportW, viewportH) {
+                        detectTapGestures(
+                            onTap = { onToggleChrome() },
+                            onDoubleTap = { tap ->
+                                zoomState = if (zoomState.scale > 1.15f) {
+                                    ReaderGestureMath.ZoomState(1f, 0f, 0f)
+                                } else {
+                                    ReaderGestureMath.applyFocalZoom(
+                                        current = zoomState,
+                                        zoomFactor = 2.2f,
+                                        focusX = tap.x,
+                                        focusY = tap.y,
+                                        viewportW = viewportW,
+                                        viewportH = viewportH,
+                                        maxScale = 4f
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(viewportW, viewportH) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val count = event.changes.count { it.pressed }
+                                if (count >= 2) {
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    val centroid = event.calculateCentroid(useCurrent = false)
+                                    if (abs(zoom - 1f) > 0.002f) {
+                                        zoomState = ReaderGestureMath.applyFocalZoom(
+                                            current = zoomState,
+                                            zoomFactor = zoom,
+                                            panX = pan.x,
+                                            panY = pan.y,
+                                            focusX = centroid.x,
+                                            focusY = centroid.y,
+                                            viewportW = viewportW,
+                                            viewportH = viewportH,
+                                            minScale = 1f,
+                                            maxScale = 4f
+                                        )
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } else if (count == 1 && zoomState.scale > 1.02f) {
+                                    val pan = event.calculatePan()
+                                    zoomState = zoomState.copy(
+                                        offsetX = ReaderGestureMath.clampHorizontalOffset(zoomState.offsetX + pan.x, zoomState.scale, viewportW),
+                                        offsetY = ReaderGestureMath.clampVerticalOffset(zoomState.offsetY + pan.y, zoomState.scale, viewportH)
+                                    )
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+            ) { pageIdx ->
+                val slide = doc.slides[pageIdx]
+                val isActive = pageIdx == pagerState.currentPage
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 14.dp, vertical = 18.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     SlideCard(
-                        slide = activeSlide,
+                        slide = slide,
                         media = doc.media,
                         surface = surface,
                         fontSizeSp = fontSizeSp,
-                        modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth()
+                        modifier = Modifier
+                            .widthIn(max = 860.dp)
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                if (isActive) {
+                                    scaleX = zoomState.scale
+                                    scaleY = zoomState.scale
+                                    translationX = zoomState.offsetX
+                                    translationY = zoomState.offsetY
+                                }
+                            }
                     )
                 }
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showZoomPill,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 74.dp, end = 14.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.brandDeep.copy(alpha = 0.88f)
                 ) {
-                    FilledTonalButton(
-                        onClick = {
-                            if (currentSlideIdx > 0) {
-                                currentSlideIdx -= 1
-                                onSlideChanged(currentSlideIdx)
-                            }
-                        },
-                        enabled = currentSlideIdx > 0,
-                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = palette.tonalButtonBg,
-                            contentColor = palette.textPrimary
-                        )
-                    ) {
-                        Text(text = stringResource(R.string.prev_slide), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            if (currentSlideIdx < doc.slides.lastIndex) {
-                                currentSlideIdx += 1
-                                onSlideChanged(currentSlideIdx)
-                            }
-                        },
-                        enabled = currentSlideIdx < doc.slides.lastIndex,
-                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = palette.brandCobalt,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(text = stringResource(R.string.next_slide), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    itemsIndexed(doc.slides) { _, slide ->
-                        SlideCard(
-                            slide = slide,
-                            media = doc.media,
-                            surface = surface,
-                            fontSizeSp = fontSizeSp,
-                            modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth()
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.zoom_indicator_percent, (zoomState.scale * 100).roundToInt()),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .clickable { zoomState = ReaderGestureMath.ZoomState(1f, 0f, 0f) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalBrandPalette.current
-    Surface(
-        modifier = Modifier.defaultMinSize(minHeight = 38.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(11.dp),
-        color = if (selected) palette.brandContainer else palette.surfaceLowest,
-        border = BorderStroke(1.dp, if (selected) palette.brandCobalt else palette.surfaceStroke)
-    ) {
-        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                color = if (selected) palette.brandCobalt else palette.textSecondary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold
-            )
+            // Minimal slide counter pill bottom-right (no bulky Prev/Next buttons blocking screen!)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = chromeVisible || pagerState.isScrollInProgress,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 18.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.brandDeep.copy(alpha = 0.86f),
+                    shadowElevation = 4.dp
+                ) {
+                    Text(
+                        text = stringResource(R.string.page_counter, pagerState.currentPage + 1, doc.slides.size),
+                        color = Color.White,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+            }
         }
     }
 }

@@ -24,8 +24,8 @@ android {
         applicationId = "vn.connectopen.doc"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "3.0.0"
 
         val buildDate = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
@@ -38,10 +38,12 @@ android {
         create("github") {
             dimension = "distribution"
             buildConfigField("boolean", "ENABLE_GITHUB_UPDATES", "true")
+            buildConfigField("boolean", "ALLOW_ALL_FILES_ACCESS", "true")
         }
         create("play") {
             dimension = "distribution"
             buildConfigField("boolean", "ENABLE_GITHUB_UPDATES", "false")
+            buildConfigField("boolean", "ALLOW_ALL_FILES_ACCESS", "false")
         }
     }
 

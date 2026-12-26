@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import vn.connectopen.doc.BuildConfig
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.AuthorizedFolder
+import vn.connectopen.doc.data.DeviceDocumentScanner
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocumentExporter
 import vn.connectopen.doc.data.DocumentRepository
@@ -62,6 +63,8 @@ data class DocUiState(
     val authorizedFolders: List<AuthorizedFolder> = emptyList(),
     val searchQuery: String = "",
     val selectedFilter: LibraryFilter = LibraryFilter.ALL,
+    val pinnedOnly: Boolean = false,
+    val hasDeviceScanAccess: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val readerCanvasTheme: ReaderCanvasTheme = ReaderCanvasTheme.FOLLOW_APP,
@@ -107,12 +110,14 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val saved = repo.prefsStore.snapshot()
             val (count, bytes) = repo.cacheStats()
+            val hasFullAccess = DeviceDocumentScanner.hasDeviceScanPermission(getApplication())
             _uiState.update {
                 it.copy(
                     isPrefsLoaded = true,
                     onboardingCompleted = saved.onboardingCompleted,
                     recentDocs = saved.docs,
                     authorizedFolders = saved.authorizedFolders,
+                    hasDeviceScanAccess = hasFullAccess,
                     themeMode = saved.themeMode,
                     dynamicColorEnabled = saved.dynamicColorEnabled,
                     readerCanvasTheme = saved.readerCanvasTheme,
@@ -125,8 +130,8 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     cacheSizeBytes = bytes
                 )
             }
-            if (saved.authorizedFolders.isNotEmpty()) {
-                rescanAuthorizedFolders(silent = true)
+            if (hasFullAccess || saved.authorizedFolders.isNotEmpty()) {
+                rescanAllSources(silent = true)
             }
         }
     }
@@ -148,8 +153,35 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(searchQuery = query) }
     }
 
-    fun updateFilter(filter: LibraryFilter) {
-        _uiState.update { it.copy(selectedFilter = filter) }
+    fun updateFilter(filter: LibraryFilter, pinnedOnly: Boolean = false) {
+        _uiState.update { it.copy(selectedFilter = filter, pinnedOnly = pinnedOnly) }
+    }
+
+    fun setPinnedOnly(pinnedOnly: Boolean) {
+        _uiState.update {
+            it.copy(
+                pinnedOnly = pinnedOnly,
+                selectedFilter = if (pinnedOnly) LibraryFilter.ALL else it.selectedFilter
+            )
+        }
+    }
+
+    fun refreshDeviceScanPermission(autoScanIfNewlyGranted: Boolean) {
+        val ctx = getApplication<Application>()
+        val granted = DeviceDocumentScanner.hasDeviceScanPermission(ctx)
+        val wasGranted = _uiState.value.hasDeviceScanAccess
+        _uiState.update {
+            it.copy(
+                hasDeviceScanAccess = granted,
+                onboardingCompleted = if (granted) true else it.onboardingCompleted
+            )
+        }
+        if (granted) {
+            viewModelScope.launch { repo.prefsStore.setOnboardingCompleted(true) }
+            if (autoScanIfNewlyGranted && !wasGranted) {
+                rescanAllSources(silent = false)
+            }
+        }
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -227,16 +259,25 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(authorizedFolders = updated) }
     }
 
-    fun rescanAuthorizedFolders(silent: Boolean) {
-        val folders = _uiState.value.authorizedFolders
-        if (folders.isEmpty()) return
+    fun rescanAuthorizedFolders(silent: Boolean) = rescanAllSources(silent)
+
+    fun rescanAllSources(silent: Boolean) {
         val ctx = getApplication<Application>()
-        _uiState.update { it.copy(isScanningFolders = true) }
+        val folders = _uiState.value.authorizedFolders
+        val hasDeviceAccess = DeviceDocumentScanner.hasDeviceScanPermission(ctx)
+        if (!hasDeviceAccess && folders.isEmpty()) return
+        _uiState.update { it.copy(isScanningFolders = true, hasDeviceScanAccess = hasDeviceAccess) }
         viewModelScope.launch {
-            val scanned = FolderScanner.scanFolders(ctx, folders)
-            val merged = TextNormalizeUtils.deduplicateEntries(_uiState.value.recentDocs + scanned)
+            val deviceDocs = if (hasDeviceAccess) DeviceDocumentScanner.scanEntireDevice(ctx) else emptyList()
+            val folderDocs = if (folders.isNotEmpty()) FolderScanner.scanFolders(ctx, folders) else emptyList()
+            val combinedNew = deviceDocs + folderDocs
+            val merged = TextNormalizeUtils.deduplicateEntries(_uiState.value.recentDocs + combinedNew)
             repo.prefsStore.saveDocs(merged)
-            val banner = ctx.getString(R.string.sync_summary_banner, scanned.size, folders.size)
+            val banner = when {
+                hasDeviceAccess -> ctx.getString(R.string.device_scan_banner, deviceDocs.size + folderDocs.size)
+                combinedNew.isNotEmpty() -> ctx.getString(R.string.sync_summary_banner, combinedNew.size, folders.size)
+                else -> ctx.getString(R.string.device_scan_done_empty)
+            }
             _uiState.update {
                 it.copy(
                     recentDocs = merged,
@@ -913,14 +954,52 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(pendingUpdateDialog = null) }
     }
 
+    fun shareEntry(entry: RecentDocEntry) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            runCatching {
+                val cached = repo.getCachedFileForEntry(entry)
+                val targetFile = if (cached != null) {
+                    cached
+                } else {
+                    val uri = Uri.parse(entry.uriString)
+                    val outDir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+                    val safeName = entry.displayName.replace(Regex("[^A-Za-z0-9._\\-\\p{L} ]"), "_")
+                    val temp = File(outDir, safeName)
+                    if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                        File(uri.path!!).copyTo(temp, overwrite = true)
+                    } else {
+                        ctx.contentResolver.openInputStream(uri)?.use { input ->
+                            temp.outputStream().use { out -> input.copyTo(out) }
+                        } ?: throw IllegalStateException("File unavailable")
+                    }
+                    temp
+                }
+                val mime = when (entry.format) {
+                    DocFormat.PDF -> "application/pdf"
+                    DocFormat.DOCX -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    DocFormat.XLSX -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    DocFormat.CSV -> "text/csv"
+                    DocFormat.PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                    DocFormat.MARKDOWN -> "text/markdown"
+                    else -> "*/*"
+                }
+                launchShareIntent(targetFile, mime)
+            }.onFailure {
+                _uiState.update { it.copy(errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
     fun filteredDocs(): List<RecentDocEntry> {
         val state = _uiState.value
         val normQuery = TextNormalizeUtils.normalizeForSearch(state.searchQuery)
         return state.recentDocs.filter { doc ->
+            val pinOk = !state.pinnedOnly || doc.isPinned
             val filterOk = TextNormalizeUtils.matchesFilter(doc.format, state.selectedFilter)
             val queryOk = normQuery.isEmpty() ||
                 TextNormalizeUtils.normalizeForSearch(doc.displayName).contains(normQuery)
-            filterOk && queryOk
+            pinOk && filterOk && queryOk
         }
     }
 

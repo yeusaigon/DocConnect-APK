@@ -21,16 +21,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -41,10 +47,12 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -60,7 +68,6 @@ import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.RecentDocEntry
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.ui.DocUiState
-import vn.connectopen.doc.ui.components.ConciseBanner
 import vn.connectopen.doc.ui.components.FormatBadgePill
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import java.text.SimpleDateFormat
@@ -71,22 +78,30 @@ import java.util.Locale
 fun LibraryScreen(
     state: DocUiState,
     filteredDocs: List<RecentDocEntry>,
+    showSearchBar: Boolean,
+    supportsFullDeviceScan: Boolean,
     onSearchChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
     onFilterChange: (LibraryFilter) -> Unit,
     onOpenPicker: () -> Unit,
-    onGrantFolder: () -> Unit,
+    onRequestFullDeviceScan: () -> Unit,
+    onQuickScanDownload: () -> Unit,
+    onQuickScanDocuments: () -> Unit,
     onSelectDoc: (RecentDocEntry) -> Unit,
     onTogglePin: (RecentDocEntry) -> Unit,
+    onShareDoc: (RecentDocEntry) -> Unit,
     onRemoveDoc: (RecentDocEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
     val haptic = LocalHapticFeedback.current
 
+    val allCount = state.recentDocs.size
     val pdfCount = state.recentDocs.count { it.format == DocFormat.PDF }
     val wordCount = state.recentDocs.count { it.format == DocFormat.DOCX }
     val excelCount = state.recentDocs.count { it.format == DocFormat.XLSX || it.format == DocFormat.CSV }
     val slideCount = state.recentDocs.count { it.format == DocFormat.PPTX }
+    val otherCount = (allCount - pdfCount - wordCount - excelCount - slideCount).coerceAtLeast(0)
 
     val resumeCandidate = state.recentDocs
         .filter { it.lastOpenedMillis > 0L && it.totalPagesOrSlides > 1 }
@@ -97,187 +112,150 @@ fun LibraryScreen(
             .fillMaxSize()
             .background(palette.bgPrimary)
     ) {
-        // Search Bar
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = onSearchChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            placeholder = {
-                Text(
-                    text = stringResource(R.string.search_documents_hint),
-                    color = palette.textSecondary,
-                    fontSize = 14.sp
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = palette.textSecondary
-                )
-            },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = null,
-                            tint = palette.textSecondary
-                        )
+        if (showSearchBar) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = onSearchChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.search_documents_hint),
+                        color = palette.textSecondary,
+                        fontSize = 14.sp
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Outlined.Search, contentDescription = null, tint = palette.textSecondary)
+                },
+                trailingIcon = {
+                    IconButton(onClick = {
+                        onSearchChange("")
+                        onCloseSearch()
+                    }) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close), tint = palette.textSecondary)
                     }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = palette.surfaceLowest,
-                unfocusedContainerColor = palette.surfaceLowest,
-                focusedBorderColor = palette.brandCobalt,
-                unfocusedBorderColor = palette.surfaceStroke,
-                focusedTextColor = palette.textPrimary,
-                unfocusedTextColor = palette.textPrimary
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = palette.surfaceLowest,
+                    unfocusedContainerColor = palette.surfaceLowest,
+                    focusedBorderColor = palette.brandCobalt,
+                    unfocusedBorderColor = palette.surfaceStroke,
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary
+                )
             )
-        )
+        }
 
         if (state.isScanningFolders) {
             LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 color = palette.brandCobalt
             )
+        }
+
+        if (state.recentDocs.isNotEmpty() && !state.pinnedOnly) {
+            // Single compact chip row with inline counts (replaces duplicate 4-tile grid + chip row)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val chipItems = listOf(
+                    Triple(LibraryFilter.ALL, stringResource(R.string.all_docs_count, allCount), palette.brandCobalt),
+                    Triple(LibraryFilter.PDF, stringResource(R.string.format_count_chip, stringResource(R.string.filter_pdf), pdfCount), palette.badgePdf),
+                    Triple(LibraryFilter.WORD, stringResource(R.string.format_count_chip, stringResource(R.string.filter_word), wordCount), palette.badgeWord),
+                    Triple(LibraryFilter.EXCEL, stringResource(R.string.format_count_chip, stringResource(R.string.filter_excel), excelCount), palette.badgeExcel),
+                    Triple(LibraryFilter.SLIDES, stringResource(R.string.format_count_chip, stringResource(R.string.filter_slides), slideCount), palette.badgeSlides),
+                    Triple(LibraryFilter.OTHER, stringResource(R.string.format_count_chip, stringResource(R.string.filter_other), otherCount), palette.badgeOther)
+                )
+                chipItems.forEach { (filter, label, accent) ->
+                    val selected = state.selectedFilter == filter
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onFilterChange(filter)
+                        },
+                        label = {
+                            Text(
+                                text = label,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent.copy(alpha = 0.14f),
+                            selectedLabelColor = accent,
+                            containerColor = palette.surfaceLowest,
+                            labelColor = palette.textSecondary
+                        )
+                    )
+                }
+            }
         }
 
         if (filteredDocs.isEmpty() && state.recentDocs.isEmpty()) {
             LibraryEmptyState(
                 hasFilterOrSearch = false,
-                onGrantFolder = onGrantFolder,
+                supportsFullDeviceScan = supportsFullDeviceScan,
+                onRequestFullDeviceScan = onRequestFullDeviceScan,
+                onQuickScanDownload = onQuickScanDownload,
+                onQuickScanDocuments = onQuickScanDocuments,
                 onOpenPicker = onOpenPicker,
                 modifier = Modifier.fillMaxWidth().weight(1f)
             )
         } else {
-            val pinned = filteredDocs.filter { it.isPinned }
-            val recent = filteredDocs.filterNot { it.isPinned }
-
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 84.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                state.syncSummaryBanner?.let { banner ->
-                    item(key = "sync_banner") {
-                        ConciseBanner(text = banner)
-                    }
-                }
-
-                // Colorful Category Counter Strip (1-tap filter)
-                item(key = "cat_strip") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CategoryTile(
-                            count = pdfCount,
-                            label = stringResource(R.string.filter_pdf),
-                            fg = palette.badgePdf,
-                            bg = palette.badgePdfBg,
-                            selected = state.selectedFilter == LibraryFilter.PDF,
-                            onClick = {
-                                onFilterChange(
-                                    if (state.selectedFilter == LibraryFilter.PDF) LibraryFilter.ALL else LibraryFilter.PDF
+                // Ultra-compact 1-line resume strip (replaces tall Hero card)
+                if (resumeCandidate != null && !state.pinnedOnly && state.searchQuery.isBlank() && state.selectedFilter == LibraryFilter.ALL) {
+                    item(key = "resume_strip") {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectDoc(resumeCandidate) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.brandContainer.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.25f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.resume_strip_format, resumeCandidate.displayName),
+                                    color = palette.onBrandContainer,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CategoryTile(
-                            count = wordCount,
-                            label = stringResource(R.string.filter_word),
-                            fg = palette.badgeWord,
-                            bg = palette.badgeWordBg,
-                            selected = state.selectedFilter == LibraryFilter.WORD,
-                            onClick = {
-                                onFilterChange(
-                                    if (state.selectedFilter == LibraryFilter.WORD) LibraryFilter.ALL else LibraryFilter.WORD
+                                val progressText = when (resumeCandidate.format) {
+                                    DocFormat.PDF -> "${resumeCandidate.lastPageOrSlide + 1}/${resumeCandidate.totalPagesOrSlides}"
+                                    DocFormat.PPTX -> "S${resumeCandidate.lastPageOrSlide + 1}/${resumeCandidate.totalPagesOrSlides}"
+                                    else -> "→"
+                                }
+                                Text(
+                                    text = progressText,
+                                    color = palette.brandCobalt,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CategoryTile(
-                            count = excelCount,
-                            label = stringResource(R.string.filter_excel),
-                            fg = palette.badgeExcel,
-                            bg = palette.badgeExcelBg,
-                            selected = state.selectedFilter == LibraryFilter.EXCEL,
-                            onClick = {
-                                onFilterChange(
-                                    if (state.selectedFilter == LibraryFilter.EXCEL) LibraryFilter.ALL else LibraryFilter.EXCEL
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CategoryTile(
-                            count = slideCount,
-                            label = stringResource(R.string.filter_slides),
-                            fg = palette.badgeSlides,
-                            bg = palette.badgeSlidesBg,
-                            selected = state.selectedFilter == LibraryFilter.SLIDES,
-                            onClick = {
-                                onFilterChange(
-                                    if (state.selectedFilter == LibraryFilter.SLIDES) LibraryFilter.ALL else LibraryFilter.SLIDES
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Filter Chips (including All & Other)
-                item(key = "filter_chips") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            LibraryFilter.ALL to R.string.filter_all,
-                            LibraryFilter.PDF to R.string.filter_pdf,
-                            LibraryFilter.WORD to R.string.filter_word,
-                            LibraryFilter.EXCEL to R.string.filter_excel,
-                            LibraryFilter.SLIDES to R.string.filter_slides,
-                            LibraryFilter.OTHER to R.string.filter_other
-                        ).forEach { (filter, resId) ->
-                            val selected = state.selectedFilter == filter
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onFilterChange(filter)
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(resId),
-                                        fontSize = 12.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.brandContainer,
-                                    selectedLabelColor = palette.brandCobalt,
-                                    containerColor = palette.surfaceLowest,
-                                    labelColor = palette.textSecondary
-                                )
-                            )
+                            }
                         }
-                    }
-                }
-
-                // Hero Resume Card (only when filter is ALL and search empty)
-                if (resumeCandidate != null && state.searchQuery.isBlank() && state.selectedFilter == LibraryFilter.ALL) {
-                    item(key = "hero_resume") {
-                        HeroResumeCard(
-                            doc = resumeCandidate,
-                            onClick = { onSelectDoc(resumeCandidate) }
-                        )
                     }
                 }
 
@@ -285,206 +263,32 @@ fun LibraryScreen(
                     item(key = "empty_search") {
                         LibraryEmptyState(
                             hasFilterOrSearch = true,
-                            onGrantFolder = onGrantFolder,
+                            supportsFullDeviceScan = supportsFullDeviceScan,
+                            onRequestFullDeviceScan = onRequestFullDeviceScan,
+                            onQuickScanDownload = onQuickScanDownload,
+                            onQuickScanDocuments = onQuickScanDocuments,
                             onOpenPicker = onOpenPicker,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
                         )
                     }
                 } else {
-                    if (pinned.isNotEmpty()) {
-                        item(key = "hdr_pinned") {
-                            SectionLabel(text = stringResource(R.string.section_pinned))
-                        }
-                        items(pinned, key = { "pin_${it.id}" }) { doc ->
-                            DocumentRowCard(
-                                doc = doc,
-                                isSelected = state.activeEntry?.id == doc.id,
-                                onClick = { onSelectDoc(doc) },
-                                onTogglePin = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onTogglePin(doc)
-                                },
-                                onRemove = { onRemoveDoc(doc) }
-                            )
-                        }
-                    }
-
-                    if (recent.isNotEmpty()) {
-                        item(key = "hdr_recent") {
-                            SectionLabel(text = stringResource(R.string.section_recent))
-                        }
-                        items(recent, key = { "rec_${it.id}" }) { doc ->
-                            DocumentRowCard(
-                                doc = doc,
-                                isSelected = state.activeEntry?.id == doc.id,
-                                onClick = { onSelectDoc(doc) },
-                                onTogglePin = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onTogglePin(doc)
-                                },
-                                onRemove = { onRemoveDoc(doc) }
-                            )
-                        }
+                    items(filteredDocs, key = { it.id }) { doc ->
+                        DocumentRowCard(
+                            doc = doc,
+                            isSelected = state.activeEntry?.id == doc.id,
+                            onClick = { onSelectDoc(doc) },
+                            onTogglePin = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onTogglePin(doc)
+                            },
+                            onShare = { onShareDoc(doc) },
+                            onRemove = { onRemoveDoc(doc) }
+                        )
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun CategoryTile(
-    count: Int,
-    label: String,
-    fg: Color,
-    bg: Color,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .defaultMinSize(minHeight = 56.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = bg,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, fg.copy(alpha = if (selected) 0.9f else 0.25f))
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = count.toString(),
-                color = fg,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = label,
-                color = fg,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun HeroResumeCard(
-    doc: RecentDocEntry,
-    onClick: () -> Unit
-) {
-    val palette = LocalBrandPalette.current
-    val total = doc.totalPagesOrSlides.coerceAtLeast(1)
-    val current = (doc.lastPageOrSlide + 1).coerceIn(1, total)
-    val fraction = (current.toFloat() / total.toFloat()).coerceIn(0.05f, 1f)
-    val pct = ((current.toFloat() / total.toFloat()) * 100f).toInt()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
-                )
-            )
-            .clickable(onClick = onClick)
-            .padding(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.resume_kicker),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp
-                )
-                Text(
-                    text = "${doc.format.badge} · ${TextNormalizeUtils.formatFileSize(doc.sizeBytes)}",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Text(
-                text = doc.displayName,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.24f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color.White)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val unitText = if (doc.format == DocFormat.PPTX) {
-                    stringResource(R.string.progress_slide_format, current, total)
-                } else {
-                    stringResource(R.string.progress_page_format, current, total)
-                }
-                Text(
-                    text = "$unitText ($pct%)",
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White
-                ) {
-                    Text(
-                        text = stringResource(R.string.resume_cta),
-                        color = palette.brandDeep,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    val palette = LocalBrandPalette.current
-    Text(
-        text = text.uppercase(),
-        color = palette.textSecondary,
-        fontSize = 11.5.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(vertical = 2.dp, horizontal = 4.dp)
-    )
 }
 
 @Composable
@@ -493,101 +297,140 @@ private fun DocumentRowCard(
     isSelected: Boolean,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
+    onShare: () -> Unit,
     onRemove: () -> Unit
 ) {
     val palette = LocalBrandPalette.current
-    val dateFmt = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    val dateText = if (doc.lastOpenedMillis > 0L) dateFmt.format(Date(doc.lastOpenedMillis)) else ""
-    val sizeText = TextNormalizeUtils.formatFileSize(doc.sizeBytes)
+    var menuExpanded by remember { mutableStateOf(false) }
 
-    val progressOrSource = when {
-        doc.isPasswordProtected -> stringResource(R.string.locked_pdf_hint)
+    val dateText = remember(doc.lastOpenedMillis) {
+        if (doc.lastOpenedMillis > 0L) {
+            SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(doc.lastOpenedMillis))
+        } else {
+            ""
+        }
+    }
+    val progressLabel = when {
         doc.format == DocFormat.PDF && doc.totalPagesOrSlides > 0 ->
             stringResource(R.string.progress_page_format, doc.lastPageOrSlide + 1, doc.totalPagesOrSlides)
         doc.format == DocFormat.PPTX && doc.totalPagesOrSlides > 0 ->
             stringResource(R.string.progress_slide_format, doc.lastPageOrSlide + 1, doc.totalPagesOrSlides)
-        (doc.format == DocFormat.XLSX || doc.format == DocFormat.CSV) && doc.totalPagesOrSlides > 0 ->
-            stringResource(R.string.progress_sheets_format, doc.totalPagesOrSlides)
-        doc.sourceLabel.isNotBlank() -> doc.sourceLabel
-        else -> null
+        else -> ""
     }
-
-    val metaLine = listOfNotNull(sizeText, progressOrSource, dateText.takeIf { it.isNotEmpty() })
-        .joinToString(" · ")
+    val metaParts = listOfNotNull(
+        doc.sourceLabel.takeIf { it.isNotBlank() },
+        TextNormalizeUtils.formatFileSize(doc.sizeBytes),
+        progressLabel.takeIf { it.isNotBlank() },
+        dateText.takeIf { it.isNotBlank() }
+    ).joinToString(" · ")
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 68.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) palette.brandContainer else palette.surfaceLowest,
+        shape = RoundedCornerShape(14.dp),
+        color = if (isSelected) palette.brandContainer.copy(alpha = 0.72f) else palette.surfaceLowest,
         border = BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
+            width = if (isSelected) 1.5.dp else 1.dp,
             color = if (isSelected) palette.brandCobalt else palette.surfaceStroke
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             FormatBadgePill(format = doc.format)
-
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (doc.isPinned) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            tint = palette.brandCobalt,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    if (doc.isPasswordProtected) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = palette.badgePdf,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Text(
+                        text = doc.displayName,
+                        color = palette.textPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Text(
-                    text = doc.displayName,
-                    color = palette.textPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = metaLine,
+                    text = metaParts,
                     color = palette.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-
-            if (doc.isPasswordProtected) {
-                Icon(
-                    imageVector = Icons.Outlined.Lock,
-                    contentDescription = stringResource(R.string.locked_pdf_hint),
-                    tint = palette.badgePdf,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            IconButton(
-                onClick = onTogglePin,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = if (doc.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                    contentDescription = stringResource(
-                        if (doc.isPinned) R.string.action_unpin else R.string.action_pin
-                    ),
-                    tint = if (doc.isPinned) palette.brandCobalt else palette.textSecondary
-                )
-            }
-
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = stringResource(R.string.action_remove),
-                    tint = palette.textSecondary
-                )
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = stringResource(R.string.doc_more_actions),
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (doc.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = null
+                            )
+                        },
+                        text = { Text(stringResource(if (doc.isPinned) R.string.action_unpin else R.string.action_pin)) },
+                        onClick = {
+                            menuExpanded = false
+                            onTogglePin()
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                        text = { Text(stringResource(R.string.share_action)) },
+                        onClick = {
+                            menuExpanded = false
+                            onShare()
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_remove)) },
+                        onClick = {
+                            menuExpanded = false
+                            onRemove()
+                        }
+                    )
+                }
             }
         }
     }
@@ -596,64 +439,113 @@ private fun DocumentRowCard(
 @Composable
 private fun LibraryEmptyState(
     hasFilterOrSearch: Boolean,
-    onGrantFolder: () -> Unit,
+    supportsFullDeviceScan: Boolean,
+    onRequestFullDeviceScan: () -> Unit,
+    onQuickScanDownload: () -> Unit,
+    onQuickScanDocuments: () -> Unit,
     onOpenPicker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
-    Box(
+    Column(
         modifier = modifier.padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = palette.brandContainer,
+            modifier = Modifier.size(64.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = palette.brandContainer
-            ) {
-                Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = null,
-                        tint = palette.brandCobalt,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = null,
+                    tint = palette.brandCobalt,
+                    modifier = Modifier.size(32.dp)
+                )
             }
-            Text(
-                text = stringResource(if (hasFilterOrSearch) R.string.empty_search_title else R.string.empty_library_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = stringResource(if (hasFilterOrSearch) R.string.empty_search_subtitle else R.string.empty_library_subtitle),
-                color = palette.textSecondary,
-                fontSize = 13.5.sp,
-                textAlign = TextAlign.Center
-            )
-            if (!hasFilterOrSearch) {
-                Spacer(modifier = Modifier.height(4.dp))
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = stringResource(if (hasFilterOrSearch) R.string.empty_search_title else R.string.empty_library_title),
+            color = palette.textPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(
+                when {
+                    hasFilterOrSearch -> R.string.empty_search_subtitle
+                    supportsFullDeviceScan -> R.string.scan_all_device_desc
+                    else -> R.string.empty_library_subtitle
+                }
+            ),
+            color = palette.textSecondary,
+            fontSize = 13.5.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 19.sp
+        )
+        if (!hasFilterOrSearch) {
+            Spacer(modifier = Modifier.height(18.dp))
+            if (supportsFullDeviceScan) {
                 Button(
-                    onClick = onGrantFolder,
-                    modifier = Modifier.defaultMinSize(minHeight = 52.dp),
+                    onClick = onRequestFullDeviceScan,
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.brandCobalt,
                         contentColor = Color.White
                     )
                 ) {
-                    Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        text = stringResource(R.string.grant_folder_cta),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(stringResource(R.string.scan_all_device_cta), fontWeight = FontWeight.ExtraBold)
                 }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = onQuickScanDownload,
+                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.brandCobalt,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Download", fontWeight = FontWeight.Bold)
+                    }
+                    FilledTonalButton(
+                        onClick = onQuickScanDocuments,
+                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = palette.brandContainer,
+                            contentColor = palette.onBrandContainer
+                        )
+                    ) {
+                        Text("Documents", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = onOpenPicker,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = palette.tonalButtonBg,
+                    contentColor = palette.textPrimary
+                )
+            ) {
+                Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(stringResource(R.string.choose_file_cta), fontWeight = FontWeight.Bold)
             }
         }
     }

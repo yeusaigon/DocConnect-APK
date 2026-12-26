@@ -10,6 +10,39 @@
     <string name="nav_tools">Công cụ</string>
     <string name="nav_guide">Hướng dẫn</string>
     <string name="nav_settings">Cài đặt</string>
+    <string name="nav_menu">Mở menu</string>
+    <string name="nav_pinned">Đã ghim</string>
+    <string name="drawer_section_library">Tài liệu</string>
+    <string name="drawer_section_formats">Phân loại nhanh</string>
+    <string name="drawer_section_sources">Nguồn dữ liệu</string>
+    <string name="drawer_section_tools">Tiện ích &amp; Hệ thống</string>
+    <string name="source_full_device_on">✓ Đang quét toàn máy</string>
+    <string name="source_folder_count">%1$d thư mục đã chọn</string>
+    <string name="source_none">Chưa cấp quyền quét</string>
+
+    <!-- Full Device Scan & Quick Folders -->
+    <string name="scan_all_device_cta">Quét toàn bộ tài liệu trong máy</string>
+    <string name="scan_all_device_short">Quét toàn máy</string>
+    <string name="scan_all_device_desc">Cấp quyền 1 lần để tự động tìm toàn bộ PDF, Word, Excel, Slide trong Download, Documents, Zalo, Telegram.</string>
+    <string name="quick_folder_download">Quét thư mục Download</string>
+    <string name="quick_folder_documents">Quét thư mục Documents</string>
+    <string name="quick_folder_other">Thêm thư mục khác</string>
+    <string name="device_scan_banner">✓ Đã quét %1$d tài liệu trên thiết bị</string>
+    <string name="device_scan_done_empty">Chưa thấy tài liệu mới trong bộ nhớ.</string>
+    <string name="doc_more_actions">Thao tác tài liệu</string>
+    <string name="share_action">Chia sẻ</string>
+    <string name="resume_strip_format">Đọc tiếp: %1$s</string>
+    <string name="jump_page_title">Chuyển đến trang</string>
+    <string name="jump_page_hint">Nhập số trang (1–%1$d)</string>
+    <string name="jump_go">Đến</string>
+    <string name="reader_menu_more">Menu đọc</string>
+    <string name="reader_fullscreen_hint">Chạm giữa trang để ẩn/hiện thanh công cụ</string>
+    <string name="zoom_indicator_percent">%1$d%%</string>
+    <string name="font_indicator_sp">%1$dsp</string>
+    <string name="swipe_or_pinch_hint">Vuốt ngang đổi slide · Chụm 2 ngón phóng to</string>
+    <string name="all_docs_count">Tất cả (%1$d)</string>
+    <string name="format_count_chip">%1$s (%2$d)</string>
+    <string name="filter_pinned">Đã ghim</string>
 
     <!-- Onboarding & Folder Permission (No Login) -->
     <string name="no_login_badge">100% Offline · Không cần đăng nhập · 0 Quảng cáo</string>
@@ -163,14 +196,14 @@
     <!-- Guide Tab (4 Smart Gestures + Folders + Brand Info) -->
     <string name="guide_title">Hướng dẫn &amp; Thông tin</string>
     <string name="guide_gestures_section">4 Cử chỉ thông minh khi đọc</string>
-    <string name="gesture_1_title">Chạm đúp phóng to 200%</string>
-    <string name="gesture_1_desc">Chạm đúp lần nữa để thu về 100%.</string>
-    <string name="gesture_2_title">Chụm 2 ngón thu phóng tự do</string>
-    <string name="gesture_2_desc">Hỗ trợ phóng to tới 400% mượt mà trên PDF.</string>
-    <string name="gesture_3_title">Vuốt trái/phải đổi trang &amp; slide</string>
-    <string name="gesture_3_desc">Hoặc kéo thanh trượt đáy để nhảy nhanh tới trang cần xem.</string>
-    <string name="gesture_4_title">Khóa lề ngang &amp; Giữ lâu Ghim</string>
-    <string name="gesture_4_desc">Cuộn dọc 1 ngón không lệch ngang; mở PDF mật khẩu offline.</string>
+    <string name="gesture_1_title">Chạm giữa màn hình: Toàn màn hình</string>
+    <string name="gesture_1_desc">Ẩn hoặc hiện thanh công cụ mượt mà để đọc tối đa nội dung.</string>
+    <string name="gesture_2_title">Chụm 2 ngón thu phóng cả 5 định dạng</string>
+    <string name="gesture_2_desc" formatted="false">PDF tới 500% tự nét HD · Word/Text đổi cỡ chữ · Excel &amp; Slide thu phóng mượt.</string>
+    <string name="gesture_3_title">Chạm đúp đúng điểm &amp; Vuốt ngang Slide</string>
+    <string name="gesture_3_desc">Phóng to 240% đúng nơi chạm; vuốt ngang mượt giữa các trang slide.</string>
+    <string name="gesture_4_title">Nhảy trang nhanh &amp; Menu đọc ⋮</string>
+    <string name="gesture_4_desc">Chạm số trang góc dưới để nhảy trang; mở Menu ⋮ để nghe TTS, xuất PDF &amp; in.</string>
 
     <string name="authorized_folders_section">Thư mục đã cấp quyền (%1$d)</string>
     <string name="add_folder_button">+ Thêm thư mục</string>

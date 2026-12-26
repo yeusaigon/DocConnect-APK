@@ -10,6 +10,38 @@
     <string name="nav_tools">Tools</string>
     <string name="nav_guide">Guide</string>
     <string name="nav_settings">Settings</string>
+    <string name="nav_menu">Open menu</string>
+    <string name="nav_pinned">Pinned</string>
+    <string name="drawer_section_library">Documents</string>
+    <string name="drawer_section_formats">Quick Filters</string>
+    <string name="drawer_section_sources">Sources</string>
+    <string name="drawer_section_tools">Tools &amp; System</string>
+    <string name="source_full_device_on">✓ Full device scan active</string>
+    <string name="source_folder_count">%1$d folders connected</string>
+    <string name="source_none">No scan source yet</string>
+
+    <string name="scan_all_device_cta">Scan all documents on device</string>
+    <string name="scan_all_device_short">Full device scan</string>
+    <string name="scan_all_device_desc">Grant permission once to list every PDF, Word, Excel, and Slide file in Download, Documents, Zalo, and Telegram.</string>
+    <string name="quick_folder_download">Scan Download folder</string>
+    <string name="quick_folder_documents">Scan Documents folder</string>
+    <string name="quick_folder_other">Add another folder</string>
+    <string name="device_scan_banner">✓ Scanned %1$d documents on device</string>
+    <string name="device_scan_done_empty">No new documents found on device.</string>
+    <string name="doc_more_actions">Document actions</string>
+    <string name="share_action">Share</string>
+    <string name="resume_strip_format">Resume: %1$s</string>
+    <string name="jump_page_title">Jump to page</string>
+    <string name="jump_page_hint">Enter page (1–%1$d)</string>
+    <string name="jump_go">Go</string>
+    <string name="reader_menu_more">Reader menu</string>
+    <string name="reader_fullscreen_hint">Tap center to toggle toolbars</string>
+    <string name="zoom_indicator_percent">%1$d%%</string>
+    <string name="font_indicator_sp">%1$dsp</string>
+    <string name="swipe_or_pinch_hint">Swipe to switch slides · Pinch to zoom</string>
+    <string name="all_docs_count">All (%1$d)</string>
+    <string name="format_count_chip">%1$s (%2$d)</string>
+    <string name="filter_pinned">Pinned</string>
 
     <!-- Onboarding & Folder Permission -->
     <string name="no_login_badge">100% Offline · Zero Login · Zero Ads</string>
@@ -163,14 +195,14 @@
     <!-- Guide Tab -->
     <string name="guide_title">Guide &amp; About</string>
     <string name="guide_gestures_section">4 Smart Reading Gestures</string>
-    <string name="gesture_1_title">Double-tap to zoom 200%</string>
-    <string name="gesture_1_desc">Double-tap again to reset to 100%.</string>
-    <string name="gesture_2_title">Pinch to zoom freely</string>
-    <string name="gesture_2_desc">Smooth zooming up to 400% on PDF pages.</string>
-    <string name="gesture_3_title">Swipe left/right for pages &amp; slides</string>
-    <string name="gesture_3_desc">Or drag the bottom slider to jump straight to any page.</string>
-    <string name="gesture_4_title">Fit-Width lock &amp; Long-press Pin</string>
-    <string name="gesture_4_desc">One-finger vertical scroll without drift; offline encrypted PDF unlock.</string>
+    <string name="gesture_1_title">Tap center: Immersive fullscreen</string>
+    <string name="gesture_1_desc">Toggle toolbars smoothly for maximum reading space.</string>
+    <string name="gesture_2_title">Pinch to zoom on all 5 formats</string>
+    <string name="gesture_2_desc" formatted="false">PDF up to 500% HD · Word/Text font resize · Excel &amp; Slides pinch zoom.</string>
+    <string name="gesture_3_title">Focal double-tap &amp; Swipe slides</string>
+    <string name="gesture_3_desc">Zoom 240% right where you tap; swipe smoothly across slides.</string>
+    <string name="gesture_4_title">Quick page jump &amp; ⋮ Reader menu</string>
+    <string name="gesture_4_desc">Tap page counter to jump; open ⋮ for TTS, PDF export &amp; print.</string>
 
     <string name="authorized_folders_section">Authorized Folders (%1$d)</string>
     <string name="add_folder_button">+ Add folder</string>

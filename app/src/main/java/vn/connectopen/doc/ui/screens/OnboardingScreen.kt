@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.Button
@@ -46,7 +47,10 @@ import vn.connectopen.doc.ui.theme.LocalBrandPalette
 
 @Composable
 fun OnboardingScreen(
-    onGrantFolderAccess: () -> Unit,
+    supportsFullDeviceScan: Boolean,
+    onRequestFullDeviceScan: () -> Unit,
+    onQuickScanDownload: () -> Unit,
+    onQuickScanDocuments: () -> Unit,
     onPickSingleFile: () -> Unit,
     onSkipToLibrary: () -> Unit,
     modifier: Modifier = Modifier
@@ -60,7 +64,6 @@ fun OnboardingScreen(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Brand Cobalt Hero Banner
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,7 +84,7 @@ fun OnboardingScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = Color.White.copy(alpha = 0.22f)
+                    color = Color.White.copy(alpha = 0.2f)
                 ) {
                     DocConnectLogoImage(
                         size = 86.dp,
@@ -122,7 +125,7 @@ fun OnboardingScreen(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -140,7 +143,10 @@ fun OnboardingScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = stringResource(R.string.onboarding_perm_desc),
+                        text = stringResource(
+                            if (supportsFullDeviceScan) R.string.scan_all_device_desc
+                            else R.string.onboarding_perm_desc
+                        ),
                         color = palette.textSecondary,
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp
@@ -149,14 +155,14 @@ fun OnboardingScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        listOf("Download", "Documents", "Zalo / Telegram").forEach { folder ->
+                        listOf("PDF", "Word", "Excel", "Slide").forEach { fmt ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = palette.surface,
                                 border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.2f))
                             ) {
                                 Text(
-                                    text = folder,
+                                    text = fmt,
                                     color = palette.brandCobalt,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -170,48 +176,85 @@ fun OnboardingScreen(
 
             ConciseBanner(text = stringResource(R.string.onboarding_privacy_note))
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            Button(
-                onClick = onGrantFolderAccess,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 56.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.brandCobalt,
-                    contentColor = Color.White
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.FolderOpen,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.size(10.dp))
-                Text(
-                    text = stringResource(R.string.grant_folder_cta),
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+            if (supportsFullDeviceScan) {
+                Button(
+                    onClick = onRequestFullDeviceScan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.brandCobalt,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ManageSearch,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.size(10.dp))
+                    Text(
+                        text = stringResource(R.string.scan_all_device_cta),
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onQuickScanDownload,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.brandCobalt,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(21.dp))
+                    Spacer(modifier = Modifier.size(10.dp))
+                    Text(
+                        text = stringResource(R.string.quick_folder_download),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onQuickScanDocuments,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = palette.brandContainer,
+                        contentColor = palette.onBrandContainer
+                    )
+                ) {
+                    Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.size(10.dp))
+                    Text(
+                        text = stringResource(R.string.quick_folder_documents),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             FilledTonalButton(
                 onClick = onPickSingleFile,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 52.dp),
+                    .defaultMinSize(minHeight = 50.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = palette.brandContainer,
-                    contentColor = palette.onBrandContainer
+                    containerColor = palette.tonalButtonBg,
+                    contentColor = palette.textPrimary
                 )
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Description,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(imageVector = Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.size(10.dp))
                 Text(
                     text = stringResource(R.string.pick_single_file_cta),
@@ -222,14 +265,12 @@ fun OnboardingScreen(
 
             TextButton(
                 onClick = onSkipToLibrary,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .defaultMinSize(minHeight = 48.dp)
+                modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Text(
                     text = stringResource(R.string.skip_to_library),
                     color = palette.textSecondary,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

@@ -29,7 +29,7 @@ class DocumentRepository(private val context: Context) {
     private var openPfd: ParcelFileDescriptor? = null
     private var openRenderer: PdfRenderer? = null
 
-    private val bitmapCache = object : LruCache<String, Bitmap>(28 * 1024 * 1024) {
+    private val bitmapCache = object : LruCache<String, Bitmap>(36 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
@@ -94,8 +94,17 @@ class DocumentRepository(private val context: Context) {
 
         if (!file.exists() && entry.uriString.isNotBlank()) {
             val uri = Uri.parse(entry.uriString)
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(file).use { out -> input.copyTo(out) }
+            if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                val localSource = File(uri.path!!)
+                if (localSource.exists() && localSource.canRead()) {
+                    FileInputStream(localSource).use { input ->
+                        FileOutputStream(file).use { out -> input.copyTo(out) }
+                    }
+                }
+            } else {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(file).use { out -> input.copyTo(out) }
+                }
             }
         }
         if (!file.exists()) {
@@ -169,7 +178,7 @@ class DocumentRepository(private val context: Context) {
 
     suspend fun renderPdfPage(pdfPath: String, pageIndex: Int, targetWidthPx: Int): Bitmap? =
         withContext(Dispatchers.IO) {
-            val safeWidth = targetWidthPx.coerceIn(480, 2200)
+            val safeWidth = targetWidthPx.coerceIn(480, 3000)
             val cacheKey = "$pdfPath#$pageIndex#$safeWidth"
             bitmapCache.get(cacheKey)?.let { return@withContext it }
 

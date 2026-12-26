@@ -1,5 +1,6 @@
 package vn.connectopen.doc
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -21,31 +22,50 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.Help
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,30 +79,39 @@ import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
+import vn.connectopen.doc.data.DeviceDocumentScanner
+import vn.connectopen.doc.data.DocFormat
+import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.ScreenWidthTier
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.DocViewModel
@@ -177,13 +206,41 @@ private fun DocConnectAppShell(
 ) {
     val palette = LocalBrandPalette.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val config = LocalConfiguration.current
     val layoutDir = LocalLayoutDirection.current
     val tier = ScreenWidthTier.fromWidthDp(config.screenWidthDp)
     val isExpanded = tier == ScreenWidthTier.EXPANDED
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val listDetailNavigator = rememberListDetailPaneScaffoldNavigator<String>()
+
+    var showLibrarySearch by rememberSaveable { mutableStateOf(false) }
+
+    val supportsFullDeviceScan = remember {
+        DeviceDocumentScanner.canUseAllFilesToggle() || DeviceDocumentScanner.needsLegacyReadPermission()
+    }
+
+    // Auto-scan the moment user grants All Files Access in Settings and returns to the app
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshDeviceScanPermission(autoScanIfNewlyGranted = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val legacyReadPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.refreshDeviceScanPermission(autoScanIfNewlyGranted = true)
+        if (granted) {
+            viewModel.rescanAllSources(silent = false)
+        }
+    }
 
     val openDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -201,77 +258,63 @@ private fun DocConnectAppShell(
         }
     }
 
-    val imagesToPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            viewModel.convertImagesToPdf(uris)
+    val requestFullDeviceScan: () -> Unit = {
+        if (DeviceDocumentScanner.needsLegacyReadPermission()) {
+            legacyReadPermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        } else if (DeviceDocumentScanner.canUseAllFilesToggle()) {
+            if (DeviceDocumentScanner.hasDeviceScanPermission(context)) {
+                viewModel.rescanAllSources(silent = false)
+            } else {
+                val primaryIntent = DeviceDocumentScanner.buildAllFilesAccessIntent(context)
+                runCatching { context.startActivity(primaryIntent) }
+                    .onFailure {
+                        runCatching { context.startActivity(DeviceDocumentScanner.buildAllFilesAccessFallbackIntent()) }
+                    }
+            }
+        } else {
+            openFolderLauncher.launch(DeviceDocumentScanner.buildInitialFolderTreeUri("Download"))
         }
     }
+
+    val launchQuickFolder: (String) -> Unit = { folderName ->
+        openFolderLauncher.launch(DeviceDocumentScanner.buildInitialFolderTreeUri(folderName))
+    }
+
+    val imagesToPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> if (uris.isNotEmpty()) viewModel.convertImagesToPdf(uris) }
 
     val mergePdfsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            viewModel.mergeSelectedPdfs(uris)
-        }
-    }
+    ) { uris -> if (uris.isNotEmpty()) viewModel.mergeSelectedPdfs(uris) }
 
     val splitPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.prepareSplitPdf(uri)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.prepareSplitPdf(uri) }
 
     val openPdfOnlyLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.openUri(uri, enterFullscreen = true)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.openUri(uri, enterFullscreen = true) }
 
     val openExcelToCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.convertExcelUri(uri, toCsv = true)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.convertExcelUri(uri, toCsv = true) }
 
     val openExcelToPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.convertExcelUri(uri, toCsv = false)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.convertExcelUri(uri, toCsv = false) }
 
     val officeToPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.convertOfficeUriToPdf(uri)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.convertOfficeUriToPdf(uri) }
 
     val pdfToTxtLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.extractPdfUriToTxt(uri)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.extractPdfUriToTxt(uri) }
 
     val printDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.printUriDirectly(uri, context)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.printUriDirectly(uri, context) }
 
     LaunchedEffect(state.errorMessage, state.statusMessage) {
         val msg = state.errorMessage ?: state.statusMessage
@@ -292,7 +335,7 @@ private fun DocConnectAppShell(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            DocConnectLogoImage(size = 84.dp, cornerRadius = 20.dp)
+            DocConnectLogoImage(size = 88.dp, cornerRadius = 22.dp)
         }
     } else if (!state.onboardingCompleted && state.activeDocument == null) {
         Scaffold(
@@ -300,7 +343,10 @@ private fun DocConnectAppShell(
             containerColor = palette.bgPrimary
         ) { innerPadding ->
             OnboardingScreen(
-                onGrantFolderAccess = { openFolderLauncher.launch(null) },
+                supportsFullDeviceScan = supportsFullDeviceScan,
+                onRequestFullDeviceScan = requestFullDeviceScan,
+                onQuickScanDownload = { launchQuickFolder("Download") },
+                onQuickScanDocuments = { launchQuickFolder("Documents") },
                 onPickSingleFile = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                 onSkipToLibrary = viewModel::completeOnboarding,
                 modifier = Modifier.padding(
@@ -311,13 +357,9 @@ private fun DocConnectAppShell(
             )
         }
     } else if ((state.activeDocument != null || state.isLoadingDocument) && (!isExpanded || state.isReaderFullscreen)) {
-        // 2. Fullscreen Reader Mode (Phone or Expanded Tablet Fullscreen)
+        // Fullscreen Immersive Reader (Phone & Tablet Expanded)
         BackHandler {
-            if (isExpanded) {
-                viewModel.setReaderFullscreen(false)
-            } else {
-                viewModel.closeReader()
-            }
+            if (isExpanded) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
         }
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -329,15 +371,13 @@ private fun DocConnectAppShell(
                 isTabletExpanded = isExpanded,
                 showBackButton = true,
                 onBack = {
-                    if (isExpanded) viewModel.setReaderFullscreen(false)
-                    else viewModel.closeReader()
+                    if (isExpanded) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
                 },
                 onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
                 onToggleReadAloud = viewModel::toggleReadAloud,
                 onSearchPdf = viewModel::searchActivePdf,
                 onJumpPdfPage = viewModel::requestJumpToPdfPage,
                 onPdfJumpHandled = viewModel::clearPdfJumpRequest,
-                onHideGestureHints = viewModel::hideGestureHints,
                 onShareOriginal = viewModel::shareOriginalActiveDocument,
                 onConvertToPdf = viewModel::convertAndShareActiveAsPdf,
                 onExportToTxt = viewModel::exportAndShareActiveAsTxt,
@@ -359,44 +399,50 @@ private fun DocConnectAppShell(
             )
         }
     } else {
-        // 3. Main 4-Tab Adaptive Shell (NavigationSuiteScaffold + ListDetailPaneScaffold)
-        val filteredDocs = remember(state.recentDocs, state.searchQuery, state.selectedFilter) {
+        // Hamburger Menu (≡) Drawer Architecture — maximizes vertical screen space on phones & tablets!
+        val filteredDocs = remember(state.recentDocs, state.searchQuery, state.selectedFilter, state.pinnedOnly) {
             viewModel.filteredDocs()
         }
 
-        NavigationSuiteScaffold(
-            navigationSuiteColors = NavigationSuiteDefaults.colors(
-                navigationBarContainerColor = palette.navSurface,
-                navigationRailContainerColor = palette.surfaceLowest,
-                navigationDrawerContainerColor = palette.surfaceLowest
-            ),
-            navigationSuiteItems = {
-                listOf(
-                    Triple(MainTab.LIBRARY, R.string.nav_library, Icons.Rounded.Folder to Icons.Outlined.Folder),
-                    Triple(MainTab.TOOLS, R.string.nav_tools, Icons.Rounded.Build to Icons.Outlined.Build),
-                    Triple(MainTab.GUIDE, R.string.nav_guide, Icons.AutoMirrored.Rounded.Help to Icons.AutoMirrored.Outlined.HelpOutline),
-                    Triple(MainTab.SETTINGS, R.string.nav_settings, Icons.Rounded.Settings to Icons.Outlined.Settings)
-                ).forEach { (tab, labelRes, icons) ->
-                    val selected = state.selectedTab == tab
-                    item(
-                        selected = selected,
-                        onClick = { viewModel.selectTab(tab) },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) icons.first else icons.second,
-                                contentDescription = stringResource(labelRes)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(labelRes),
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    )
+        val drawerContent: @Composable () -> Unit = {
+            DocDrawerContent(
+                state = state,
+                supportsFullDeviceScan = supportsFullDeviceScan,
+                onSelectAllDocs = {
+                    viewModel.selectTab(MainTab.LIBRARY)
+                    viewModel.updateFilter(LibraryFilter.ALL, pinnedOnly = false)
+                    scope.launch { drawerState.close() }
+                },
+                onSelectPinned = {
+                    viewModel.selectTab(MainTab.LIBRARY)
+                    viewModel.setPinnedOnly(true)
+                    scope.launch { drawerState.close() }
+                },
+                onSelectFilter = { filter ->
+                    viewModel.selectTab(MainTab.LIBRARY)
+                    viewModel.updateFilter(filter, pinnedOnly = false)
+                    scope.launch { drawerState.close() }
+                },
+                onRequestFullScan = {
+                    scope.launch { drawerState.close() }
+                    requestFullDeviceScan()
+                },
+                onQuickFolder = { folder ->
+                    scope.launch { drawerState.close() }
+                    launchQuickFolder(folder)
+                },
+                onAddOtherFolder = {
+                    scope.launch { drawerState.close() }
+                    openFolderLauncher.launch(null)
+                },
+                onSelectTab = { tab ->
+                    viewModel.selectTab(tab)
+                    scope.launch { drawerState.close() }
                 }
-            }
-        ) {
+            )
+        }
+
+        val mainScaffoldContent: @Composable () -> Unit = {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 containerColor = palette.bgPrimary,
@@ -410,83 +456,73 @@ private fun DocConnectAppShell(
                                 )
                             )
                     ) {
+                        val headerTitle = when (state.selectedTab) {
+                            MainTab.LIBRARY -> when {
+                                state.pinnedOnly -> stringResource(R.string.filter_pinned)
+                                state.selectedFilter == LibraryFilter.PDF -> "PDF"
+                                state.selectedFilter == LibraryFilter.WORD -> "Word"
+                                state.selectedFilter == LibraryFilter.EXCEL -> "Excel / CSV"
+                                state.selectedFilter == LibraryFilter.SLIDES -> "Slide"
+                                state.selectedFilter == LibraryFilter.OTHER -> stringResource(R.string.filter_other)
+                                else -> stringResource(R.string.app_name)
+                            }
+                            MainTab.TOOLS -> stringResource(R.string.tools_title)
+                            MainTab.GUIDE -> stringResource(R.string.guide_title)
+                            MainTab.SETTINGS -> stringResource(R.string.nav_settings)
+                        }
                         TopAppBar(
                             colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = Color.Transparent,
                                 titleContentColor = Color.White,
+                                navigationIconContentColor = Color.White,
                                 actionIconContentColor = Color.White
                             ),
-                            title = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    DocConnectLogoImage(size = 36.dp, cornerRadius = 10.dp)
-                                    Column {
-                                        Text(
-                                            text = when (state.selectedTab) {
-                                                MainTab.LIBRARY -> stringResource(R.string.app_name)
-                                                MainTab.TOOLS -> stringResource(R.string.tools_title)
-                                                MainTab.GUIDE -> stringResource(R.string.guide_title)
-                                                MainTab.SETTINGS -> stringResource(R.string.nav_settings)
-                                            },
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Text(
-                                            text = if (isExpanded) {
-                                                stringResource(R.string.tablet_workspace_subtitle)
-                                            } else if (state.selectedTab == MainTab.LIBRARY) {
-                                                stringResource(R.string.library_count_banner, state.recentDocs.size)
-                                            } else {
-                                                stringResource(R.string.app_tagline)
-                                            },
-                                            fontSize = 11.sp,
-                                            color = Color.White.copy(alpha = 0.88f)
+                            navigationIcon = {
+                                if (!isExpanded) {
+                                    IconButton(
+                                        onClick = { scope.launch { drawerState.open() } },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Menu,
+                                            contentDescription = stringResource(R.string.nav_menu)
                                         )
                                     }
                                 }
                             },
+                            title = {
+                                Text(
+                                    text = headerTitle,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             actions = {
                                 if (state.selectedTab == MainTab.LIBRARY) {
-                                    if (state.authorizedFolders.isNotEmpty()) {
-                                        IconButton(
-                                            onClick = { viewModel.rescanAuthorizedFolders(silent = false) },
-                                            modifier = Modifier.size(44.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Refresh,
-                                                contentDescription = stringResource(R.string.refresh_folders)
-                                            )
-                                        }
-                                    }
                                     IconButton(
-                                        onClick = { viewModel.selectTab(MainTab.GUIDE) },
-                                        modifier = Modifier.size(44.dp)
+                                        onClick = { showLibrarySearch = !showLibrarySearch },
+                                        modifier = Modifier.size(46.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                            contentDescription = stringResource(R.string.nav_guide)
+                                            imageVector = Icons.Outlined.Search,
+                                            contentDescription = stringResource(R.string.search_documents_hint)
                                         )
                                     }
-                                }
-                                if (tier != ScreenWidthTier.COMPACT && state.selectedTab == MainTab.LIBRARY) {
-                                    Button(
-                                        onClick = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
-                                        modifier = Modifier
-                                            .padding(end = 10.dp)
-                                            .defaultMinSize(minHeight = 44.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.White,
-                                            contentColor = palette.brandDeep
-                                        )
+                                    IconButton(
+                                        onClick = {
+                                            if (state.hasDeviceScanAccess || state.authorizedFolders.isNotEmpty()) {
+                                                viewModel.rescanAllSources(silent = false)
+                                            } else {
+                                                requestFullDeviceScan()
+                                            }
+                                        },
+                                        modifier = Modifier.size(46.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Outlined.Add, contentDescription = null)
-                                        Spacer(modifier = Modifier.size(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.open_file),
-                                            fontWeight = FontWeight.ExtraBold
+                                        Icon(
+                                            imageVector = Icons.Outlined.Refresh,
+                                            contentDescription = stringResource(R.string.refresh_folders)
                                         )
                                     }
                                 }
@@ -495,21 +531,18 @@ private fun DocConnectAppShell(
                     }
                 },
                 floatingActionButton = {
-                    if (state.selectedTab == MainTab.LIBRARY && tier == ScreenWidthTier.COMPACT) {
-                        ExtendedFloatingActionButton(
+                    if (state.selectedTab == MainTab.LIBRARY) {
+                        FloatingActionButton(
                             onClick = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                             containerColor = palette.brandCobalt,
                             contentColor = Color.White,
-                            shape = RoundedCornerShape(18.dp),
-                            icon = { Icon(imageVector = Icons.Outlined.Add, contentDescription = null) },
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.open_file),
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        )
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = stringResource(R.string.open_file)
+                            )
+                        }
                     }
                 }
             ) { innerPadding ->
@@ -528,10 +561,15 @@ private fun DocConnectAppShell(
                                     LibraryScreen(
                                         state = state,
                                         filteredDocs = filteredDocs,
+                                        showSearchBar = showLibrarySearch,
+                                        supportsFullDeviceScan = supportsFullDeviceScan,
                                         onSearchChange = viewModel::updateSearchQuery,
-                                        onFilterChange = viewModel::updateFilter,
+                                        onCloseSearch = { showLibrarySearch = false },
+                                        onFilterChange = { viewModel.updateFilter(it, pinnedOnly = false) },
                                         onOpenPicker = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
-                                        onGrantFolder = { openFolderLauncher.launch(null) },
+                                        onRequestFullDeviceScan = requestFullDeviceScan,
+                                        onQuickScanDownload = { launchQuickFolder("Download") },
+                                        onQuickScanDocuments = { launchQuickFolder("Documents") },
                                         onSelectDoc = { doc ->
                                             viewModel.openEntry(doc, enterFullscreen = !isExpanded)
                                             if (isExpanded) {
@@ -541,6 +579,7 @@ private fun DocConnectAppShell(
                                             }
                                         },
                                         onTogglePin = viewModel::togglePin,
+                                        onShareDoc = viewModel::shareEntry,
                                         onRemoveDoc = viewModel::removeRecent
                                     )
                                 }
@@ -559,7 +598,6 @@ private fun DocConnectAppShell(
                                             onSearchPdf = viewModel::searchActivePdf,
                                             onJumpPdfPage = viewModel::requestJumpToPdfPage,
                                             onPdfJumpHandled = viewModel::clearPdfJumpRequest,
-                                            onHideGestureHints = viewModel::hideGestureHints,
                                             onShareOriginal = viewModel::shareOriginalActiveDocument,
                                             onConvertToPdf = viewModel::convertAndShareActiveAsPdf,
                                             onExportToTxt = viewModel::exportAndShareActiveAsTxt,
@@ -645,9 +683,39 @@ private fun DocConnectAppShell(
                 }
             }
         }
+
+        if (isExpanded) {
+            PermanentNavigationDrawer(
+                drawerContent = {
+                    PermanentDrawerSheet(
+                        modifier = Modifier.width(248.dp),
+                        drawerContainerColor = palette.surfaceLowest
+                    ) {
+                        drawerContent()
+                    }
+                },
+                content = mainScaffoldContent
+            )
+        } else {
+            BackHandler(enabled = drawerState.isOpen) {
+                scope.launch { drawerState.close() }
+            }
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                drawerContent = {
+                    ModalDrawerSheet(
+                        modifier = Modifier.width(292.dp),
+                        drawerContainerColor = palette.surfaceLowest
+                    ) {
+                        drawerContent()
+                    }
+                },
+                content = mainScaffoldContent
+            )
+        }
     }
 
-    // Password-Protected PDF Unlock Dialog (in-memory only, never persisted)
+    // Offline Password-Protected PDF Prompt Dialog
     state.pendingPasswordRequest?.let { req ->
         val fileName = when (req) {
             is PendingPasswordRequest.FromUri -> req.fileName
@@ -658,32 +726,30 @@ private fun DocConnectAppShell(
             is PendingPasswordRequest.FromEntry -> req.wrongAttempt
         }
         var passwordInput by remember(req) { mutableStateOf("") }
+
         AlertDialog(
             onDismissRequest = viewModel::dismissPasswordPrompt,
-            title = {
-                Text(
-                    text = stringResource(R.string.pdf_password_title),
-                    fontWeight = FontWeight.ExtraBold
-                )
-            },
+            title = { Text(stringResource(R.string.pdf_password_title), fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = stringResource(R.string.pdf_password_desc, fileName),
-                        fontSize = 13.5.sp
-                    )
+                    Text(stringResource(R.string.pdf_password_desc, fileName), fontSize = 13.5.sp)
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
+                        placeholder = { Text(stringResource(R.string.pdf_password_hint)) },
                         isError = wrongAttempt,
-                        label = { Text(text = stringResource(R.string.pdf_password_hint)) },
-                        supportingText = if (wrongAttempt) {
-                            { Text(text = stringResource(R.string.pdf_password_wrong)) }
-                        } else null,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (wrongAttempt) {
+                        Text(
+                            text = stringResource(R.string.pdf_password_wrong),
+                            color = palette.badgePdf,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -691,27 +757,22 @@ private fun DocConnectAppShell(
                     onClick = { viewModel.submitPdfPassword(passwordInput) },
                     enabled = passwordInput.isNotEmpty()
                 ) {
-                    Text(text = stringResource(R.string.unlock_and_read))
+                    Text(stringResource(R.string.unlock_and_read))
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissPasswordPrompt) {
-                    Text(text = stringResource(R.string.close))
+                    Text(stringResource(R.string.close))
                 }
             }
         )
     }
 
-    // GitHub Release Update Dialog (only active on github flavor)
+    // GitHub Flavor Update Dialog (never shown on Play flavor)
     state.pendingUpdateDialog?.let { release ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateDialog(skipTag = false) },
-            title = {
-                Text(
-                    text = stringResource(R.string.update_available_title, release.tagName),
-                    fontWeight = FontWeight.ExtraBold
-                )
-            },
+            title = { Text(stringResource(R.string.update_available_title, release.tagName), fontWeight = FontWeight.ExtraBold) },
             text = {
                 Text(
                     text = release.notes.ifBlank { stringResource(R.string.update_available_default_notes) },
@@ -721,23 +782,282 @@ private fun DocConnectAppShell(
             confirmButton = {
                 Button(
                     onClick = {
-                        val target = release.apkDownloadUrl ?: release.htmlUrl
                         viewModel.dismissUpdateDialog(skipTag = false)
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                        )
+                        val targetUrl = release.apkDownloadUrl ?: release.htmlUrl
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                        }
                     }
                 ) {
-                    Text(text = stringResource(R.string.download_update))
+                    Text(stringResource(R.string.download_update))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissUpdateDialog(skipTag = true) }) {
-                    Text(text = stringResource(R.string.skip_update))
+                    Text(stringResource(R.string.skip_update))
                 }
             }
         )
     }
+}
+
+@Composable
+private fun DocDrawerContent(
+    state: DocUiState,
+    supportsFullDeviceScan: Boolean,
+    onSelectAllDocs: () -> Unit,
+    onSelectPinned: () -> Unit,
+    onSelectFilter: (LibraryFilter) -> Unit,
+    onRequestFullScan: () -> Unit,
+    onQuickFolder: (String) -> Unit,
+    onAddOtherFolder: () -> Unit,
+    onSelectTab: (MainTab) -> Unit
+) {
+    val palette = LocalBrandPalette.current
+    val allCount = state.recentDocs.size
+    val pinnedCount = state.recentDocs.count { it.isPinned }
+    val pdfCount = state.recentDocs.count { it.format == DocFormat.PDF }
+    val wordCount = state.recentDocs.count { it.format == DocFormat.DOCX }
+    val excelCount = state.recentDocs.count { it.format == DocFormat.XLSX || it.format == DocFormat.CSV }
+    val slideCount = state.recentDocs.count { it.format == DocFormat.PPTX }
+
+    val sourceBadge = when {
+        state.hasDeviceScanAccess -> stringResource(R.string.source_full_device_on)
+        state.authorizedFolders.isNotEmpty() -> stringResource(R.string.source_folder_count, state.authorizedFolders.size)
+        else -> stringResource(R.string.source_none)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp)
+    ) {
+        // Brand Header inside Hamburger Drawer
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
+                    )
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 20.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DocConnectLogoImage(size = 48.dp, cornerRadius = 13.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color.White.copy(alpha = 0.22f)
+                        ) {
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                color = Color.White,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = sourceBadge,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        DrawerSectionTitle(stringResource(R.string.drawer_section_library))
+        DrawerRowItem(
+            icon = Icons.Outlined.Folder,
+            label = stringResource(R.string.filter_all),
+            trailing = allCount.toString(),
+            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.ALL,
+            onClick = onSelectAllDocs
+        )
+        DrawerRowItem(
+            icon = Icons.Outlined.PushPin,
+            label = stringResource(R.string.nav_pinned),
+            trailing = pinnedCount.toString(),
+            selected = state.selectedTab == MainTab.LIBRARY && state.pinnedOnly,
+            onClick = onSelectPinned
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        DrawerSectionTitle(stringResource(R.string.drawer_section_formats))
+        DrawerRowItem(
+            icon = Icons.Outlined.PictureAsPdf,
+            label = stringResource(R.string.filter_pdf),
+            trailing = pdfCount.toString(),
+            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.PDF,
+            onClick = { onSelectFilter(LibraryFilter.PDF) }
+        )
+        DrawerRowItem(
+            icon = Icons.Outlined.Description,
+            label = stringResource(R.string.filter_word),
+            trailing = wordCount.toString(),
+            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.WORD,
+            onClick = { onSelectFilter(LibraryFilter.WORD) }
+        )
+        DrawerRowItem(
+            icon = Icons.Outlined.TableView,
+            label = stringResource(R.string.filter_excel),
+            trailing = excelCount.toString(),
+            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.EXCEL,
+            onClick = { onSelectFilter(LibraryFilter.EXCEL) }
+        )
+        DrawerRowItem(
+            icon = Icons.Outlined.Slideshow,
+            label = stringResource(R.string.filter_slides),
+            trailing = slideCount.toString(),
+            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.SLIDES,
+            onClick = { onSelectFilter(LibraryFilter.SLIDES) }
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        DrawerSectionTitle(stringResource(R.string.drawer_section_sources))
+        if (supportsFullDeviceScan) {
+            DrawerRowItem(
+                icon = Icons.AutoMirrored.Outlined.ManageSearch,
+                label = stringResource(R.string.scan_all_device_short),
+                trailing = if (state.hasDeviceScanAccess) "✓" else "",
+                selected = false,
+                onClick = onRequestFullScan
+            )
+        } else {
+            DrawerRowItem(
+                icon = Icons.Outlined.CreateNewFolder,
+                label = stringResource(R.string.quick_folder_download),
+                trailing = "",
+                selected = false,
+                onClick = { onQuickFolder("Download") }
+            )
+            DrawerRowItem(
+                icon = Icons.Outlined.CreateNewFolder,
+                label = stringResource(R.string.quick_folder_documents),
+                trailing = "",
+                selected = false,
+                onClick = { onQuickFolder("Documents") }
+            )
+        }
+        DrawerRowItem(
+            icon = Icons.Outlined.CreateNewFolder,
+            label = stringResource(R.string.quick_folder_other),
+            trailing = if (state.authorizedFolders.isNotEmpty()) "${state.authorizedFolders.size}" else "",
+            selected = false,
+            onClick = onAddOtherFolder
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        DrawerSectionTitle(stringResource(R.string.drawer_section_tools))
+        DrawerRowItem(
+            icon = Icons.Outlined.Build,
+            label = stringResource(R.string.nav_tools),
+            trailing = "",
+            selected = state.selectedTab == MainTab.TOOLS,
+            onClick = { onSelectTab(MainTab.TOOLS) }
+        )
+        DrawerRowItem(
+            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            label = stringResource(R.string.nav_guide),
+            trailing = "",
+            selected = state.selectedTab == MainTab.GUIDE,
+            onClick = { onSelectTab(MainTab.GUIDE) }
+        )
+        DrawerRowItem(
+            icon = Icons.Outlined.Settings,
+            label = stringResource(R.string.nav_settings),
+            trailing = "",
+            selected = state.selectedTab == MainTab.SETTINGS,
+            onClick = { onSelectTab(MainTab.SETTINGS) }
+        )
+    }
+}
+
+@Composable
+private fun DrawerSectionTitle(text: String) {
+    val palette = LocalBrandPalette.current
+    Text(
+        text = text.uppercase(),
+        color = palette.textSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+private fun DrawerRowItem(
+    icon: ImageVector,
+    label: String,
+    trailing: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalBrandPalette.current
+    NavigationDrawerItem(
+        icon = { Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(21.dp)) },
+        label = {
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        badge = if (trailing.isNotBlank()) {
+            {
+                Text(
+                    text = trailing,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) palette.brandCobalt else palette.textSecondary
+                )
+            }
+        } else null,
+        selected = selected,
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = palette.brandContainer,
+            selectedIconColor = palette.brandCobalt,
+            selectedTextColor = palette.brandCobalt,
+            unselectedContainerColor = Color.Transparent,
+            unselectedIconColor = palette.textSecondary,
+            unselectedTextColor = palette.textPrimary
+        ),
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 1.dp)
+            .defaultMinSize(minHeight = 46.dp)
+    )
 }

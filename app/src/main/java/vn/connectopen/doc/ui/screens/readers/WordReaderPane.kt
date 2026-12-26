@@ -1,10 +1,17 @@
 package vn.connectopen.doc.ui.screens.readers
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +35,19 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -46,13 +60,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
+import vn.connectopen.doc.data.ReaderGestureMath
 import vn.connectopen.doc.data.WordAlign
 import vn.connectopen.doc.data.WordBlock
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun WordReaderPane(
@@ -61,21 +79,33 @@ fun WordReaderPane(
     fontSizeSp: Float,
     searchQuery: String,
     showTabletOutlineRail: Boolean,
+    chromeVisible: Boolean,
+    onToggleChrome: () -> Unit,
+    onFontSizeChange: (Float) -> Unit,
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
     val scope = rememberCoroutineScope()
+    var localFontSp by remember(fontSizeSp) { mutableFloatStateOf(fontSizeSp) }
+    var showSizePill by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showSizePill, localFontSp) {
+        if (showSizePill) {
+            delay(1100)
+            showSizePill = false
+        }
+    }
 
     Row(modifier = modifier.fillMaxSize().background(surface.background)) {
-        if (showTabletOutlineRail && doc.outline.isNotEmpty()) {
+        if (showTabletOutlineRail && doc.outline.isNotEmpty() && chromeVisible) {
             Surface(
-                modifier = Modifier.width(236.dp).fillMaxHeight(),
+                modifier = Modifier.width(232.dp).fillMaxHeight(),
                 color = palette.surfaceLowest,
                 border = BorderStroke(1.dp, palette.surfaceStroke)
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 76.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     item {
@@ -92,9 +122,7 @@ fun WordReaderPane(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 44.dp)
-                                .clickable {
-                                    scope.launch { listState.animateScrollToItem(item.blockIndex) }
-                                },
+                                .clickable { scope.launch { listState.animateScrollToItem(item.blockIndex) } },
                             shape = RoundedCornerShape(10.dp),
                             color = palette.surface
                         ) {
@@ -119,7 +147,13 @@ fun WordReaderPane(
         }
 
         if (doc.blocks.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) { detectTapGestures(onTap = { onToggleChrome() }) },
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = stringResource(R.string.empty_doc_content),
                     color = surface.textSecondary,
@@ -127,69 +161,115 @@ fun WordReaderPane(
                 )
             }
         } else {
-            SelectionContainer(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    itemsIndexed(doc.blocks) { _, block ->
-                        Box(modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth()) {
-                            when (block) {
-                                is WordBlock.Paragraph -> {
-                                    val size = when (block.headingLevel) {
-                                        1 -> (fontSizeSp + 7f).sp
-                                        2 -> (fontSizeSp + 4f).sp
-                                        3 -> (fontSizeSp + 2f).sp
-                                        else -> fontSizeSp.sp
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) { detectTapGestures(onTap = { onToggleChrome() }) }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var changed = false
+                            do {
+                                val event = awaitPointerEvent()
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    val zoom = event.calculateZoom()
+                                    if (abs(zoom - 1f) > 0.008f) {
+                                        localFontSp = ReaderGestureMath.computePinchedFontSizeSp(localFontSp, zoom)
+                                        showSizePill = true
+                                        changed = true
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
                                     }
-                                    val textAlign = when (block.align) {
-                                        WordAlign.CENTER -> TextAlign.Center
-                                        WordAlign.END -> TextAlign.End
-                                        WordAlign.START -> TextAlign.Start
-                                    }
-                                    val annotated = remember(block, searchQuery) {
-                                        buildHighlightedParagraph(block, searchQuery)
-                                    }
-                                    Text(
-                                        text = annotated,
-                                        color = surface.textPrimary,
-                                        fontSize = size,
-                                        lineHeight = (size.value * 1.48f).sp,
-                                        textAlign = textAlign,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                start = if (block.isListItem) 10.dp else 0.dp,
-                                                top = if (block.headingLevel > 0) 6.dp else 0.dp
-                                            )
-                                    )
                                 }
-                                is WordBlock.Table -> {
-                                    WordTableView(
-                                        rows = block.rows,
-                                        surface = surface,
-                                        fontSizeSp = (fontSizeSp - 1.5f).coerceAtLeast(12f)
-                                    )
-                                }
-                                is WordBlock.Image -> {
-                                    val bytes = doc.media[block.mediaKey]
-                                    val bmp = remember(block.mediaKey) {
-                                        bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                                    }
-                                    if (bmp != null) {
-                                        Image(
-                                            bitmap = bmp.asImageBitmap(),
-                                            contentDescription = block.contentDescription,
-                                            contentScale = ContentScale.FillWidth,
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                            } while (event.changes.any { it.pressed })
+                            if (changed) onFontSizeChange(localFontSp)
+                        }
+                    }
+            ) {
+                SelectionContainer(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        itemsIndexed(doc.blocks) { _, block ->
+                            Box(modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth()) {
+                                when (block) {
+                                    is WordBlock.Paragraph -> {
+                                        val size = when (block.headingLevel) {
+                                            1 -> (localFontSp + 7f).sp
+                                            2 -> (localFontSp + 4f).sp
+                                            3 -> (localFontSp + 2f).sp
+                                            else -> localFontSp.sp
+                                        }
+                                        val textAlign = when (block.align) {
+                                            WordAlign.CENTER -> TextAlign.Center
+                                            WordAlign.END -> TextAlign.End
+                                            WordAlign.START -> TextAlign.Start
+                                        }
+                                        val annotated = remember(block, searchQuery) {
+                                            buildHighlightedParagraph(block, searchQuery)
+                                        }
+                                        Text(
+                                            text = annotated,
+                                            color = surface.textPrimary,
+                                            fontSize = size,
+                                            lineHeight = (size.value * 1.48f).sp,
+                                            textAlign = textAlign,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    start = if (block.isListItem) 10.dp else 0.dp,
+                                                    top = if (block.headingLevel > 0) 6.dp else 0.dp
+                                                )
                                         )
+                                    }
+                                    is WordBlock.Table -> {
+                                        WordTableView(
+                                            rows = block.rows,
+                                            surface = surface,
+                                            fontSizeSp = (localFontSp - 1.5f).coerceAtLeast(11f)
+                                        )
+                                    }
+                                    is WordBlock.Image -> {
+                                        val bytes = doc.media[block.mediaKey]
+                                        val bmp = remember(block.mediaKey) {
+                                            bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                                        }
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = block.contentDescription,
+                                                contentScale = ContentScale.FillWidth,
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showSizePill,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 74.dp, end = 14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.brandDeep.copy(alpha = 0.88f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.font_indicator_sp, localFontSp.roundToInt()),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }

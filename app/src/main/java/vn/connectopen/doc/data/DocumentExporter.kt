@@ -37,18 +37,7 @@ object DocumentExporter {
     private const val CONTENT_WIDTH = (A4_WIDTH - MARGIN * 2).toInt()
 
     /**
-     * Primary WYSIWYG Office-to-PDF export (v5.2): preserves original fonts, tables, colors,
-     * images, and page layout via offscreen WebView + PdfDocument, with safe native fallback.
-     */
-    suspend fun exportToPdf(
-        context: Context,
-        doc: ParsedDocument,
-        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
-    ): File = WebViewPdfExporter.exportToPdfFile(context, doc, fontPreset)
-
-    /**
-     * Fast pure-Android Canvas fallback PDF writer for plain text, legacy 97-03 text dumps,
-     * and resilience when offscreen WebView rendering is unavailable.
+     * Pure-Android Canvas fallback PDF writer used only when Chromium Print/WebView is unavailable.
      */
     suspend fun exportFallbackPdf(context: Context, doc: ParsedDocument): File = withContext(Dispatchers.IO) {
         val outDir = File(context.cacheDir, "exports").apply { mkdirs() }

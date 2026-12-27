@@ -24,6 +24,7 @@ import vn.connectopen.doc.data.WebViewPdfExporter
 import vn.connectopen.doc.data.WordAlign
 import vn.connectopen.doc.data.WordBlock
 import vn.connectopen.doc.data.WordRun
+import vn.connectopen.doc.data.XmlHelper
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -587,36 +588,123 @@ class DocV5ProEngineTest {
     }
 
     @Test
-    fun webViewPdfExporter_parsesPageMetricsAndComputesExactAspectPageSizes() {
-        val rawJson = """
-            {"totalWidth":794,"totalHeight":2246,"pages":[
-              {"x":0,"y":0,"width":794,"height":1123},
-              {"x":0,"y":1123,"width":816,"height":1056}
-            ]}
-        """.trimIndent()
-        val metrics = WebViewPdfExporter.parsePageMetricsJson(rawJson, 794, 1123)
-        assertEquals(794, metrics.totalWidth)
-        assertEquals(2246, metrics.totalHeight)
-        assertEquals(2, metrics.pages.size)
-
-        val (a4W, a4H) = WebViewPdfExporter.computePdfPageSizePt(metrics.pages[0], forceLandscape = false)
-        assertEquals(595, a4W)
-        assertEquals(842, a4H)
-
-        val (letterW, letterH) = WebViewPdfExporter.computePdfPageSizePt(metrics.pages[1], forceLandscape = false)
-        assertEquals(595, letterW)
-        assertEquals(770, letterH)
-
-        val (slideW, slideH) = WebViewPdfExporter.computePdfPageSizePt(
-            WebViewPdfExporter.PrintPageRect(0, 0, 960, 540),
-            forceLandscape = true
+    fun spreadsheetV53_googleSheetsWidthsHyperlinksFrozenPanesAndExplicitTableWidth() {
+        val xlsxBytes = createZip(
+            mapOf(
+                "xl/workbook.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                      <sheets><sheet name="SuKien70" sheetId="1" r:id="rId1"/></sheets>
+                    </workbook>
+                """.trimIndent().toByteArray(),
+                "xl/_rels/workbook.xml.rels" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+                    </Relationships>
+                """.trimIndent().toByteArray(),
+                "xl/worksheets/_rels/sheet1.xml.rels" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rLink1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://iuh.edu.vn/bai-viet-70-nam" TargetMode="External"/>
+                    </Relationships>
+                """.trimIndent().toByteArray(),
+                "xl/styles.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <fonts count="2">
+                        <font><sz val="11"/><name val="Arial"/></font>
+                        <font><b/><sz val="13"/><name val="Arial"/></font>
+                      </fonts>
+                      <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+                      <borders count="1"><border><left/><right/><top/><bottom/></border></borders>
+                      <cellXfs count="3">
+                        <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+                        <xf numFmtId="0" fontId="1" fillId="0" borderId="0"/>
+                        <xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+                      </cellXfs>
+                    </styleSheet>
+                """.trimIndent().toByteArray(),
+                "xl/worksheets/sheet1.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                               xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                      <sheetViews>
+                        <sheetView workbookViewId="0">
+                          <pane ySplit="3" xSplit="1" topLeftCell="B4" activePane="bottomRight" state="frozen"/>
+                        </sheetView>
+                      </sheetViews>
+                      <sheetData>
+                        <row r="1">
+                          <c r="A1" t="inlineStr" s="1"><is><t>Phương án đề xuất: 7 nhóm hoạt động IUH 70 năm hướng tới hội nhập quốc tế</t></is></c>
+                        </row>
+                        <row r="3">
+                          <c r="A3" t="inlineStr" s="1"><is><t>Nhóm chủ đề</t></is></c>
+                          <c r="B3" t="inlineStr" s="1"><is><t>Nội dung tập hợp</t></is></c>
+                          <c r="C3" t="inlineStr" s="1"><is><t>Link bài</t></is></c>
+                          <c r="D3" t="inlineStr" s="1"><is><t>Link hình</t></is></c>
+                        </row>
+                        <row r="4">
+                          <c r="A4" t="inlineStr"><is><t>Nhóm 1</t></is></c>
+                          <c r="B4" t="inlineStr" s="2"><is><t>• Hoạt động tri ân, gặp mặt cựu giáo chức, cựu sinh viên tiêu biểu qua các thời kỳ.</t></is></c>
+                          <c r="C4" t="inlineStr"><is><t>Xem bài viết</t></is></c>
+                          <c r="D4" t="inlineStr"><is><t>https://iuh.edu.vn/gallery/anh1.jpg</t></is></c>
+                        </row>
+                      </sheetData>
+                      <hyperlinks>
+                        <hyperlink ref="C4" r:id="rLink1"/>
+                      </hyperlinks>
+                    </worksheet>
+                """.trimIndent().toByteArray()
+            )
         )
-        assertEquals(842, slideW)
-        assertEquals(474, slideH)
 
-        val fallback = WebViewPdfExporter.parsePageMetricsJson("invalid_json", 794, 1123)
-        assertEquals(1, fallback.pages.size)
-        assertEquals(794, fallback.pages[0].width)
+        val extRels = XmlHelper.parseExternalRelationships(null)
+        assertTrue(extRels.isEmpty())
+
+        val parsed = SpreadsheetParser.parseXlsx(ByteArrayInputStream(xlsxBytes), "SuKien70.xlsx", xlsxBytes.size.toLong())
+        val sheet = parsed.sheets.single()
+        assertEquals(3, sheet.frozenRows)
+        assertEquals(1, sheet.frozenCols)
+        assertEquals("https://iuh.edu.vn/bai-viet-70-nam", sheet.hyperlinks[SpreadsheetSheet.cellKey(3, 2)])
+
+        val widths = RichOfficeHtmlRenderer.computeColumnWidthsPx(sheet, listOf(0, 1, 2, 3), emptyMap(), emptySet())
+        // Banner in A1 must NOT bloat Col A past ~135px, while Col B prose gets generous readable width >= 220px!
+        assertTrue("Expected Col A <= 160px, was ${widths[0]}", (widths[0] ?: 999) <= 160)
+        assertTrue("Expected Col B >= 220px, was ${widths[1]}", (widths[1] ?: 0) >= 220)
+
+        val html = RichOfficeHtmlRenderer.renderSpreadsheetHtml(
+            sheet = sheet,
+            darkCanvas = false,
+            freezeHeader = true,
+            searchQuery = "",
+            topInsetDp = 104
+        )
+        assertTrue(html.contains("<table id=\"gsTable\" style=\"width:"))
+        assertTrue(html.contains("padding: 104px 0 36px 0"))
+        assertTrue(html.contains("word-break: normal"))
+        assertTrue(html.contains("link-cell"))
+        assertTrue(html.contains("onCellSelectedDetail"))
+        assertTrue(html.contains("frozen-row"))
+    }
+
+    @Test
+    fun vectorPdfExporter_buildsCleanPayloadsWithoutRasterFallback() {
+        val textDoc = ParsedDocument.PlainTextDocument(
+            title = "GhiChu.md",
+            format = DocFormat.MARKDOWN,
+            sizeBytes = 64L,
+            lines = listOf("# Tiêu đề", "Nội dung tiếng Việt"),
+            isMarkdown = true
+        )
+        val payload = WebViewPdfExporter.buildVectorPrintPayload(textDoc, ReaderFontPreset.DOCUMENT_DEFAULT)
+        assertTrue(payload is WebViewPdfExporter.VectorPrintPayload.InlineHtml)
+        val inline = payload as WebViewPdfExporter.VectorPrintPayload.InlineHtml
+        assertFalse(inline.isLandscape)
+        assertTrue(inline.html.contains("@page { size: A4 portrait"))
+        assertTrue(inline.html.contains("Nội dung tiếng Việt"))
+        assertTrue(inline.html.contains("onPrintReady"))
     }
 
     @Test

@@ -79,6 +79,26 @@ internal object XmlHelper {
         return rels
     }
 
+    fun parseExternalRelationships(bytes: ByteArray?): Map<String, String> {
+        if (bytes == null) return emptyMap()
+        val doc = runCatching { parseXml(bytes) }.getOrNull() ?: return emptyMap()
+        val rels = LinkedHashMap<String, String>()
+        val elements = doc.documentElement.childElements("Relationship")
+        for (el in elements) {
+            val id = el.getAttribute("Id")
+            val target = el.getAttribute("Target").trim()
+            val targetMode = el.getAttribute("TargetMode")
+            val lower = target.lowercase()
+            if (id.isNotBlank() &&
+                targetMode.equals("External", ignoreCase = true) &&
+                (lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("mailto:"))
+            ) {
+                rels[id] = target
+            }
+        }
+        return rels
+    }
+
     fun resolveZipTarget(baseFolder: String, target: String): String {
         val cleanTarget = target.replace('\\', '/')
         if (cleanTarget.startsWith("/")) {

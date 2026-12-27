@@ -8,36 +8,48 @@
   <style>
     :root {
       --bg: #FFFFFF;
-      --fg: #0F172A;
-      --hdr-bg: #F1F5F9;
-      --hdr-fg: #475569;
-      --grid: #CBD5E1;
-      --zebra: #F8FAFC;
-      --r0-bg: #ECFDF5;
-      --r0-fg: #065F46;
+      --fg: #1F2937;
+      --hdr-bg: #F8F9FA;
+      --hdr-fg: #5F6368;
+      --hdr-active-bg: #D2E3FC;
+      --hdr-active-fg: #1967D2;
+      --grid: #E0E3E7;
+      --frozen-sep: #9AA0A6;
+      --zebra: #FAFBFC;
+      --r0-bg: #E6F4EA;
+      --r0-fg: #137333;
+      --link: #1A73E8;
       --neg: #DC2626;
-      --sel: #059669;
+      --sel: #0F9D58;
     }
     body.dark {
       --bg: #0B0F19;
       --fg: #E5ECF6;
       --hdr-bg: #162033;
       --hdr-fg: #94A3B8;
+      --hdr-active-bg: #1E3A5F;
+      --hdr-active-fg: #93C5FD;
       --grid: #293548;
+      --frozen-sep: #475569;
       --zebra: #111827;
       --r0-bg: #0F2B6B;
       --r0-fg: #DBEAFE;
+      --link: #60A5FA;
       --neg: #F87171;
       --sel: #34D399;
     }
     * { box-sizing: border-box; }
-    html, body {
+    html { margin: 0; padding: 0; }
+    body {
       margin: 0;
-      padding: 120px 0 48px 0;
+      padding: 98px 0 36px 0;
+      width: max-content;
+      min-width: 100%;
       background: var(--bg);
       color: var(--fg);
       font-family: 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif;
-      font-size: 11pt;
+      font-size: 10.5pt;
+      -webkit-text-size-adjust: 100%;
       text-rendering: geometricPrecision;
       -webkit-font-smoothing: antialiased;
     }
@@ -52,12 +64,12 @@
     th, td {
       border-right: 1px solid var(--grid);
       border-bottom: 1px solid var(--grid);
-      padding: 4px 6px;
+      padding: 5px 8px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       vertical-align: middle;
-      line-height: 1.32;
+      line-height: 1.38;
     }
     td.spill {
       overflow: visible;
@@ -67,51 +79,57 @@
     }
     td.wrap {
       white-space: pre-wrap;
-      word-break: break-word;
+      word-break: normal;
       overflow-wrap: break-word;
+      vertical-align: top;
     }
-    body.mode-print {
-      background: #FFFFFF !important;
-      color: #0F172A !important;
-      padding: 16px !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    body.mode-print #moreBar, body.mode-print #status { display: none !important; }
-    body.mode-print thead th, body.mode-print .rn { position: static !important; }
-    @media print {
-      @page { size: A4 landscape; margin: 10mm; }
-      html, body { padding: 0 !important; background: #FFFFFF !important; }
-      #moreBar, #status { display: none !important; }
-      thead th, .rn { position: static !important; }
+    td.link-cell {
+      color: var(--link) !important;
+      text-decoration: underline;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
     thead th {
       position: sticky;
       top: 0;
-      z-index: 4;
+      z-index: 6;
       background: var(--hdr-bg);
       color: var(--hdr-fg);
       font-weight: 700;
-      font-size: 11.5px;
+      font-size: 11px;
       text-align: center;
-      height: 28px;
+      height: 26px;
+      border-top: 1px solid var(--grid);
+      border-bottom: 1px solid var(--frozen-sep);
+      user-select: none;
     }
     .rn {
       position: sticky;
       left: 0;
-      z-index: 3;
+      z-index: 5;
       background: var(--hdr-bg);
       color: var(--hdr-fg);
       font-weight: 700;
       font-size: 11px;
       text-align: center;
       width: 44px;
+      border-right: 1px solid var(--frozen-sep);
+      user-select: none;
     }
-    thead .rn { z-index: 5; }
+    thead .rn { z-index: 7; border-right: 1px solid var(--frozen-sep); }
+    th.hdr-active, td.rn.hdr-active {
+      background: var(--hdr-active-bg) !important;
+      color: var(--hdr-active-fg) !important;
+    }
     body.freeze tbody tr.r0 td:not(.rn) {
       position: sticky;
-      top: 28px;
+      top: 26px;
       z-index: 3;
+      background: var(--bg);
+      border-bottom: 2px solid var(--frozen-sep);
+    }
+    body.freeze tbody tr.r0 td.spill {
+      z-index: 4;
     }
     tr.zebra td:not(.rn) { background: var(--zebra); }
     tr.r0-auto td:not(.rn) { background: var(--r0-bg); color: var(--r0-fg); font-weight: 700; }
@@ -119,10 +137,15 @@
     td.neg { color: var(--neg) !important; font-weight: 700; }
     td.hit { background: rgba(250, 204, 21, 0.45) !important; color: #111827 !important; font-weight: 700; }
     td.hit.active { outline: 2px solid #EA580C !important; outline-offset: -2px; }
-    td.sel { outline: 2px solid var(--sel); outline-offset: -2px; }
+    td.sel {
+      outline: 2px solid var(--sel) !important;
+      outline-offset: -2px;
+      position: relative;
+      z-index: 2;
+    }
     #moreBar {
       padding: 14px 16px;
-      text-align: center;
+      text-align: left;
       display: none;
     }
     #moreBtn {
@@ -140,6 +163,21 @@
       color: var(--hdr-fg);
       font-size: 14px;
     }
+    body.mode-print {
+      background: #FFFFFF !important;
+      color: #0F172A !important;
+      padding: 16px !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body.mode-print #moreBar, body.mode-print #status { display: none !important; }
+    body.mode-print thead th, body.mode-print .rn { position: static !important; }
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      html, body { padding: 0 !important; background: #FFFFFF !important; width: auto !important; }
+      #moreBar, #status { display: none !important; }
+      thead th, .rn { position: static !important; }
+    }
   </style>
   <script src="https://offline.docconnect.local/assets/engines/xlsx.full.min.js"></script>
 </head>
@@ -150,8 +188,11 @@
   <script>
     (function () {
       const CHUNK_SIZE = 350;
+      const URL_RE = /https?:\/\/[^\s<>"')\]}]+/i;
       let workbook = null;
       let activeRows = [];
+      let activeLinks = {};
+      let activeWraps = {};
       let activeCols = 0;
       let activeMerges = [];
       let activeFormulas = {};
@@ -173,6 +214,15 @@
           n = Math.floor((n - 1) / 26);
         }
         return s;
+      }
+
+      function clearHdrHighlights() {
+        document.querySelectorAll('.hdr-active').forEach(el => el.classList.remove('hdr-active'));
+      }
+
+      function extractUrl(val) {
+        const m = URL_RE.exec(String(val || ''));
+        return m ? m[0].replace(/[.,;)\]]+$/, '') : '';
       }
 
       function reportSearch() {
@@ -205,6 +255,7 @@
 
           const rn = document.createElement('td');
           rn.className = 'rn';
+          rn.setAttribute('data-row', String(r));
           rn.textContent = String(r + 1);
           tr.appendChild(rn);
 
@@ -213,13 +264,15 @@
             if (coveredSet.has(key)) continue;
             const val = row[c] != null ? String(row[c]) : '';
             const td = document.createElement('td');
+            td.setAttribute('data-r', String(r));
+            td.setAttribute('data-c', String(c));
             const m = mergeAnchorMap[key];
             if (m) {
               if (m.cs > 1) td.colSpan = m.cs;
               if (m.rs > 1) td.rowSpan = m.rs;
             }
             const isNum = val !== '' && /^-?[\d,.\s]+%?$/.test(val.trim());
-            const isWrap = val.indexOf('\n') >= 0;
+            const isWrap = !!activeWraps[key] || val.indexOf('\n') >= 0;
             if (isNum) td.classList.add('num');
             if (isNum && val.trim().startsWith('-')) td.classList.add('neg');
             if (isWrap) td.classList.add('wrap');
@@ -230,6 +283,8 @@
                 td.classList.add('spill');
               }
             }
+            const url = activeLinks[key] || extractUrl(val);
+            if (url) td.classList.add('link-cell');
             if (q && val.toLowerCase().indexOf(q) >= 0) {
               td.classList.add('hit');
               searchHits.push(td);
@@ -240,9 +295,15 @@
             td.textContent = val;
             td.onclick = function () {
               if (lastSel) lastSel.classList.remove('sel');
+              clearHdrHighlights();
               td.classList.add('sel');
               lastSel = td;
-              if (window.DocBridge && window.DocBridge.onCellSelected) {
+              const th = document.querySelector('thead th[data-col="' + c + '"]');
+              if (th) th.classList.add('hdr-active');
+              rn.classList.add('hdr-active');
+              if (window.DocBridge && window.DocBridge.onCellSelectedDetail) {
+                window.DocBridge.onCellSelectedDetail(ref, displayFx, url || '');
+              } else if (window.DocBridge && window.DocBridge.onCellSelected) {
                 window.DocBridge.onCellSelected(ref, displayFx);
               }
             };
@@ -265,6 +326,12 @@
 
       document.getElementById('moreBtn').onclick = function () {
         appendRows(500);
+      };
+
+      window.setTopPad = function (topPx) {
+        const safe = Math.max(0, Math.min(180, Number(topPx) || 98));
+        document.documentElement.style.paddingTop = '0px';
+        document.body.style.paddingTop = safe + 'px';
       };
 
       window.setSheetTheme = function (dark) {
@@ -294,6 +361,8 @@
         renderedCount = 0;
         lastSel = null;
         activeFormulas = {};
+        activeLinks = {};
+        activeWraps = {};
         mergeAnchorMap = {};
         coveredSet = new Set();
 
@@ -316,6 +385,8 @@
             if (cell) {
               rowArr[c] = cell.w != null ? String(cell.w) : (cell.v != null ? String(cell.v) : '');
               if (cell.f) activeFormulas[r + ':' + c] = '=' + cell.f;
+              if (cell.l && cell.l.Target) activeLinks[r + ':' + c] = String(cell.l.Target);
+              if (cell.s && cell.s.alignment && cell.s.alignment.wrapText) activeWraps[r + ':' + c] = true;
             } else {
               rowArr[c] = '';
             }
@@ -338,31 +409,47 @@
 
         const colsMeta = ws['!cols'] || [];
         const table = document.createElement('table');
+        table.id = 'gsTable';
         const colgroup = document.createElement('colgroup');
         const rnCol = document.createElement('col');
         rnCol.style.width = '44px';
         colgroup.appendChild(rnCol);
 
+        let totalTablePx = 44;
         for (let c = 0; c < activeCols; c++) {
           const col = document.createElement('col');
           const explicitW = colsMeta[c] && (colsMeta[c].wch || colsMeta[c].width);
           const explicitPx = colsMeta[c] && colsMeta[c].wpx;
-          let px = 96;
-          if (explicitPx && explicitPx > 20) {
-            px = Math.max(48, Math.min(420, Math.round(explicitPx)));
-          } else if (explicitW && explicitW > 0.5) {
-            px = Math.max(48, Math.min(420, Math.round(explicitW * 7.2 + 12)));
+          let px = 110;
+          if (explicitW && explicitW > 0.5) {
+            px = Math.max(50, Math.min(640, Math.round(explicitW * 8.6 + 18)));
+          } else if (explicitPx && explicitPx > 20) {
+            px = Math.max(50, Math.min(640, Math.round(explicitPx * 1.18)));
           } else {
-            let maxLen = 4;
-            for (let r = 0; r < Math.min(activeRows.length, 40); r++) {
-              const l = (activeRows[r][c] || '').length;
-              if (l > maxLen) maxLen = l;
+            let maxLineLen = 4;
+            let maxProseLen = 0;
+            for (let r = 0; r < Math.min(activeRows.length, 80); r++) {
+              const key = r + ':' + c;
+              if (mergeAnchorMap[key] || coveredSet.has(key)) continue;
+              const val = String(activeRows[r][c] || '');
+              if (!val) continue;
+              if (r <= 1 && val.length > 28 && !activeRows[r][c + 1] && val.indexOf('\n') < 0) continue;
+              if (val.length > 50) maxProseLen = Math.max(maxProseLen, val.length);
+              const longest = val.split('\n').reduce((m, line) => Math.max(m, line.length), 0);
+              if (longest > maxLineLen) maxLineLen = longest;
             }
-            px = Math.max(64, Math.min(280, maxLen * 7 + 22));
+            if (maxProseLen > 100) {
+              px = Math.max(250, Math.min(400, Math.round(Math.max(maxLineLen, Math.min(maxProseLen / 3, 52)) * 8.0 + 28)));
+            } else {
+              px = Math.max(72, Math.min(310, Math.round(Math.min(maxLineLen, 42) * 8.0 + 26)));
+            }
           }
+          totalTablePx += px;
           col.style.width = px + 'px';
           colgroup.appendChild(col);
         }
+        table.style.width = totalTablePx + 'px';
+        table.style.minWidth = totalTablePx + 'px';
         table.appendChild(colgroup);
 
         const thead = document.createElement('thead');
@@ -373,6 +460,7 @@
         hdrTr.appendChild(corner);
         for (let c = 0; c < activeCols; c++) {
           const th = document.createElement('th');
+          th.setAttribute('data-col', String(c));
           th.textContent = colName(c);
           hdrTr.appendChild(th);
         }
@@ -436,6 +524,7 @@
             document.body.classList.add('mode-print');
             document.body.classList.remove('dark', 'freeze');
           } else if (opts) {
+            if (opts.topPad != null) window.setTopPad(opts.topPad);
             window.setSheetTheme(!!opts.dark);
             window.setFreezeHeader(!!opts.freeze);
             if (opts.fontPreset) window.setFontPreset(opts.fontPreset);

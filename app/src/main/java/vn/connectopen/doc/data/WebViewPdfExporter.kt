@@ -3,7 +3,6 @@ package vn.connectopen.doc.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
-import android.graphics.pdf.PdfDocument
 import android.os.Handler
 import android.os.Looper
 import android.print.PrintAttributes
@@ -23,31 +22,25 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.net.URLDecoder
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * 100% Public-SDK, Google Play compliant WYSIWYG & Vector PDF exporter (v5.2).
- *
- * Dual-mode architecture:
- * 1. [exportToPdfFile]: 1-tap direct `.pdf` file export via offscreen WebView + `PdfDocument`.
- *    Renders the exact original-fidelity Office engine (`docx-preview`, styled Excel, 16:9 PowerPoint)
- *    with bundled/custom Vietnamese fonts and clean `@media print` CSS, slicing along exact page bounds
- *    so lines and slides are never cut in half.
- * 2. [printDocumentWithVectorPdf]: True Chromium Skia Vector PDF / Wireless Print via
- *    `PrintManager` + `webView.createPrintDocumentAdapter()` (100% public Android SDK API,
- *    selectable & searchable embedded Vietnamese fonts).
- */
 internal class ExportPrintJsBridge(
     private val mainHandler: Handler,
-    private val readyDeferred: CompletableDeferred<String>
+    private val readyDeferred: CompletableDeferred<Unit>
 ) {
     @JavascriptInterface
     fun onPrintReady(metricsJson: String) {
         mainHandler.post {
-            if (!readyDeferred.isCompleted) readyDeferred.complete(metricsJson)
+            if (!readyDeferred.isCompleted) readyDeferred.complete(Unit)
+        }
+    }
+
+    @JavascriptInterface
+    fun onRenderReady() {
+        mainHandler.post {
+            if (!readyDeferred.isCompleted) readyDeferred.complete(Unit)
         }
     }
 
@@ -61,37 +54,26 @@ internal class ExportPrintJsBridge(
     }
 
     @JavascriptInterface
-    fun onRenderReady() = Unit
-
-    @JavascriptInterface
     fun onSheetNames(json: String) = Unit
 
     @JavascriptInterface
     fun onSearchMatches(c: Int, t: Int) = Unit
 }
 
+/**
+ * 100% Public-SDK, Google Play compliant Vector PDF & Wireless Print exporter (v5.3).
+ *
+ * Uses Chromium's native Skia Vector `PrintDocumentAdapter` via Android's `PrintManager` so every
+ * exported PDF (Word, Excel, PowerPoint, Text) preserves original Office fonts (bundled + custom),
+ * exact layouts, selectable/searchable Vietnamese text, and compact vector file size.
+ */
 object WebViewPdfExporter {
 
     private const val RENDER_TIMEOUT_MS = 22_000L
-    private const val MAX_EXPORT_PAGES = 45
-    private const val MAX_LAYOUT_HEIGHT_PX = 44_000
 
     private var activePrintWebView: WebView? = null
 
-    internal data class PrintPageRect(
-        val x: Int,
-        val y: Int,
-        val width: Int,
-        val height: Int
-    )
-
-    internal data class PrintPageMetrics(
-        val totalWidth: Int,
-        val totalHeight: Int,
-        val pages: List<PrintPageRect>
-    )
-
-    private sealed interface ExportPayload {
+    internal sealed interface VectorPrintPayload {
         val baseCssWidth: Int
         val baseCssHeight: Int
         val isLandscape: Boolean
@@ -106,7 +88,7 @@ object WebViewPdfExporter {
             override val isLandscape: Boolean,
             override val streamedDocPath: String? = null,
             override val mediaBytes: Map<String, ByteArray> = emptyMap()
-        ) : ExportPayload
+        ) : VectorPrintPayload
 
         data class InlineHtml(
             val html: String,
@@ -115,20 +97,9 @@ object WebViewPdfExporter {
             override val isLandscape: Boolean,
             override val streamedDocPath: String? = null,
             override val mediaBytes: Map<String, ByteArray> = emptyMap()
-        ) : ExportPayload
+        ) : VectorPrintPayload
     }
 
-    /**
-     * Must be invoked in MainActivity.onCreate() before any WebView is constructed so Android
-     * Chromium renders offscreen full-document pages without clipping.
-     */
-    fun enableWholeDocumentDrawing() {
-        runCatching { WebView.enableSlowWholeDocumentDraw() }
-    }
-
-    /**
-     * Releases any retained WebView used by an active Android system Print dialog.
-     */
     fun releasePrintSession() {
         val mainHandler = Handler(Looper.getMainLooper())
         mainHandler.post {
@@ -137,58 +108,10 @@ object WebViewPdfExporter {
         }
     }
 
-    internal fun parsePageMetricsJson(rawJson: String, fallbackW: Int, fallbackH: Int): PrintPageMetrics {
-        return runCatching {
-            val obj = JSONObject(rawJson)
-            val totalW = obj.optInt("totalWidth", fallbackW).coerceAtLeast(300)
-            val totalH = obj.optInt("totalHeight", fallbackH).coerceAtLeast(300)
-            val arr = obj.optJSONArray("pages")
-            val rects = ArrayList<PrintPageRect>()
-            if (arr != null) {
-                for (i in 0 until minOf(arr.length(), MAX_EXPORT_PAGES)) {
-                    val item = arr.optJSONObject(i) ?: continue
-                    val w = item.optInt("width", fallbackW).coerceAtLeast(100)
-                    val h = item.optInt("height", fallbackH).coerceAtLeast(100)
-                    rects.add(
-                        PrintPageRect(
-                            x = item.optInt("x", 0).coerceAtLeast(0),
-                            y = item.optInt("y", 0).coerceAtLeast(0),
-                            width = w,
-                            height = h
-                        )
-                    )
-                }
-            }
-            if (rects.isEmpty()) {
-                rects.add(PrintPageRect(0, 0, totalW, minOf(totalH, fallbackH)))
-            }
-            PrintPageMetrics(totalW, totalH, rects)
-        }.getOrElse {
-            PrintPageMetrics(fallbackW, fallbackH, listOf(PrintPageRect(0, 0, fallbackW, fallbackH)))
-        }
-    }
-
-    internal fun computePdfPageSizePt(rect: PrintPageRect, forceLandscape: Boolean): Pair<Int, Int> {
-        val isLand = forceLandscape || rect.width > rect.height
-        return if (isLand) {
-            val ptW = 842
-            val ptH = (ptW.toFloat() * rect.height / rect.width.coerceAtLeast(1))
-                .roundToInt()
-                .coerceIn(440, 640)
-            ptW to ptH
-        } else {
-            val ptW = 595
-            val ptH = (ptW.toFloat() * rect.height / rect.width.coerceAtLeast(1))
-                .roundToInt()
-                .coerceIn(720, 920)
-            ptW to ptH
-        }
-    }
-
-    private fun buildPayload(
+    internal fun buildVectorPrintPayload(
         doc: ParsedDocument,
-        fontPreset: ReaderFontPreset
-    ): ExportPayload? = when (doc) {
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
+    ): VectorPrintPayload? = when (doc) {
         is ParsedDocument.WordDocument -> {
             val canUseDocxEngine = doc.docFormat == DocFormat.DOCX &&
                 !doc.usedSafeFallback &&
@@ -201,7 +124,7 @@ object WebViewPdfExporter {
                     put("theme", "light")
                     put("fontPreset", fontPreset.jsKey)
                 }
-                ExportPayload.AssetEngine(
+                VectorPrintPayload.AssetEngine(
                     assetPath = "engines/docx_viewer.html",
                     bootScript = "window.bootFromStream('https://offline.docconnect.local/doc', $opts);",
                     baseCssWidth = 794,
@@ -210,7 +133,7 @@ object WebViewPdfExporter {
                     streamedDocPath = doc.sourceFilePath
                 )
             } else {
-                ExportPayload.InlineHtml(
+                VectorPrintPayload.InlineHtml(
                     html = RichOfficeHtmlRenderer.renderWordHtml(
                         doc = doc,
                         a4PageMode = true,
@@ -240,7 +163,7 @@ object WebViewPdfExporter {
                     put("fontPreset", fontPreset.jsKey)
                     put("sheetIndex", 0)
                 }
-                ExportPayload.AssetEngine(
+                VectorPrintPayload.AssetEngine(
                     assetPath = "engines/sheet_viewer.html",
                     bootScript = "window.bootSheetJsFromStream('https://offline.docconnect.local/doc', $opts);",
                     baseCssWidth = 1122,
@@ -249,7 +172,7 @@ object WebViewPdfExporter {
                     streamedDocPath = doc.sourceFilePath
                 )
             } else {
-                ExportPayload.InlineHtml(
+                VectorPrintPayload.InlineHtml(
                     html = RichOfficeHtmlRenderer.renderSpreadsheetPrintHtml(doc, fontPreset),
                     baseCssWidth = 1122,
                     baseCssHeight = 794,
@@ -260,7 +183,7 @@ object WebViewPdfExporter {
         is ParsedDocument.PresentationDocument -> {
             val firstAspect = doc.slides.firstOrNull()?.aspectRatio?.coerceIn(1.2f, 2.2f) ?: (16f / 9f)
             val baseH = (960f / firstAspect).roundToInt()
-            ExportPayload.InlineHtml(
+            VectorPrintPayload.InlineHtml(
                 html = RichOfficeHtmlRenderer.renderPresentationPrintHtml(doc),
                 baseCssWidth = 960,
                 baseCssHeight = baseH,
@@ -268,35 +191,67 @@ object WebViewPdfExporter {
                 mediaBytes = doc.media
             )
         }
-        else -> null
+        is ParsedDocument.PlainTextDocument -> {
+            VectorPrintPayload.InlineHtml(
+                html = renderPlainTextPrintHtml(doc.title, doc.lines, doc.isMarkdown),
+                baseCssWidth = 794,
+                baseCssHeight = 1123,
+                isLandscape = false
+            )
+        }
+        is ParsedDocument.LegacyOfficeDocument -> {
+            VectorPrintPayload.InlineHtml(
+                html = renderPlainTextPrintHtml(doc.title, doc.extractedLines, isMarkdown = false),
+                baseCssWidth = 794,
+                baseCssHeight = 1123,
+                isLandscape = false
+            )
+        }
+        is ParsedDocument.PdfHandle -> null
+    }
+
+    internal fun renderPlainTextPrintHtml(
+        title: String,
+        lines: List<String>,
+        isMarkdown: Boolean
+    ): String {
+        val sb = StringBuilder(4096)
+        val escapedTitle = escapeHtml(title)
+        sb.append(
+            """
+            <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/>
+            <link rel="stylesheet" href="https://offline.docconnect.local/assets/engines/fonts.css"/>
+            <link rel="stylesheet" href="https://offline.docconnect.local/user-fonts/custom.css"/>
+            <style>
+              @page { size: A4 portrait; margin: 16mm 18mm; }
+              body {
+                margin: 0; padding: 0; background: #FFFFFF; color: #111827;
+                font-family: ${if (isMarkdown) "'Be Vietnam Pro', 'Arimo', sans-serif" else "'Cousine', 'Courier New', monospace"};
+                font-size: 11pt; line-height: 1.52;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+              }
+              h1.doc-title { font-size: 14pt; font-weight: 700; margin: 0 0 12pt 0; border-bottom: 1px solid #CBD5E1; padding-bottom: 6pt; }
+              p { margin: 0 0 5pt 0; white-space: pre-wrap; overflow-wrap: break-word; }
+            </style>
+            <script>
+              window.addEventListener('load', async function() {
+                try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]); } catch (e) {}
+                if (window.DocBridge && window.DocBridge.onPrintReady) window.DocBridge.onPrintReady('{}');
+              });
+            </script>
+            </head><body><h1 class="doc-title">$escapedTitle</h1>
+            """.trimIndent()
+        )
+        for (line in lines.take(8000)) {
+            sb.append("<p>").append(if (line.isEmpty()) "&nbsp;" else escapeHtml(line)).append("</p>")
+        }
+        sb.append("</body></html>")
+        return sb.toString()
     }
 
     /**
-     * 1-tap WYSIWYG export to a direct `.pdf` File preserving original Office fonts, tables,
-     * images, borders, and page layout. Falls back safely to [DocumentExporter.exportFallbackPdf]
-     * for plain text / legacy formats or if offscreen WebView rendering is unavailable.
-     */
-    suspend fun exportToPdfFile(
-        context: Context,
-        doc: ParsedDocument,
-        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
-    ): File {
-        if (doc is ParsedDocument.PdfHandle) {
-            return DocumentExporter.exportFallbackPdf(context, doc)
-        }
-        val payload = buildPayload(doc, fontPreset)
-            ?: return DocumentExporter.exportFallbackPdf(context, doc)
-
-        return runCatching {
-            renderPayloadToPdfFile(context, doc.title, payload)
-        }.getOrElse {
-            DocumentExporter.exportFallbackPdf(context, doc)
-        }
-    }
-
-    /**
-     * True Chromium Vector PDF & Wireless Print via public `PrintManager` + `WebView.createPrintDocumentAdapter`.
-     * Produces selectable, searchable, font-embedded PDF when user taps "Lưu dưới dạng PDF" or prints.
+     * Launches Android's native Save-as-PDF / Print pipeline backed by Chromium Skia Vector output
+     * (selectable/searchable fonts, original formatting). Falls back safely to PdfDocument if needed.
      */
     suspend fun printDocumentWithVectorPdf(
         activityContext: Context,
@@ -307,7 +262,7 @@ object WebViewPdfExporter {
             DocumentExporter.printPdfFile(activityContext, File(doc.renderFilePath), doc.title)
             return
         }
-        val payload = buildPayload(doc, fontPreset)
+        val payload = buildVectorPrintPayload(doc, fontPreset)
         if (payload == null) {
             val fallbackPdf = DocumentExporter.exportFallbackPdf(activityContext, doc)
             DocumentExporter.printPdfFile(activityContext, fallbackPdf, doc.title)
@@ -319,7 +274,7 @@ object WebViewPdfExporter {
                 destroyQuietly(activePrintWebView)
                 activePrintWebView = null
 
-                val (webView, _) = loadAndAwaitPayload(activityContext, payload)
+                val webView = loadAndAwaitPayload(activityContext, payload)
                 activePrintWebView = webView
 
                 val printManager = activityContext.getSystemService(Context.PRINT_SERVICE) as? PrintManager
@@ -347,84 +302,12 @@ object WebViewPdfExporter {
         }
     }
 
-    private suspend fun renderPayloadToPdfFile(
-        context: Context,
-        title: String,
-        payload: ExportPayload
-    ): File {
-        val pdfDocument = PdfDocument()
-        var webView: WebView? = null
-        try {
-            withContext(Dispatchers.Main) {
-                val (wv, metrics) = loadAndAwaitPayload(context, payload)
-                webView = wv
-
-                val jsInnerW = queryJsInnerWidth(wv, payload.baseCssWidth.toFloat())
-                val cssToView = (wv.width.toFloat() / jsInnerW.coerceAtLeast(300f)).coerceIn(0.5f, 4.0f)
-
-                val fullViewW = (metrics.totalWidth * cssToView).roundToInt().coerceIn(595, 4200)
-                val fullViewH = (metrics.totalHeight * cssToView).roundToInt().coerceIn(595, MAX_LAYOUT_HEIGHT_PX)
-
-                wv.measure(
-                    View.MeasureSpec.makeMeasureSpec(fullViewW, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(fullViewH, View.MeasureSpec.EXACTLY)
-                )
-                wv.layout(0, 0, fullViewW, fullViewH)
-                awaitVisualFrame(wv)
-
-                val pagesToDraw = metrics.pages.take(MAX_EXPORT_PAGES)
-                pagesToDraw.forEachIndexed { idx, rect ->
-                    val (pagePtW, pagePtH) = computePdfPageSizePt(rect, payload.isLandscape && payload !is ExportPayload.AssetEngine)
-                    val vx = rect.x * cssToView
-                    val vy = rect.y * cssToView
-                    val vw = (rect.width * cssToView).coerceAtLeast(1f)
-                    val vh = (rect.height * cssToView).coerceAtLeast(1f)
-
-                    if (vy >= fullViewH) return@forEachIndexed
-
-                    val page = pdfDocument.startPage(
-                        PdfDocument.PageInfo.Builder(pagePtW, pagePtH, idx + 1).create()
-                    )
-                    val canvas = page.canvas
-                    canvas.drawColor(Color.WHITE)
-                    canvas.save()
-                    val scaleX = pagePtW.toFloat() / vw
-                    val scaleY = pagePtH.toFloat() / vh
-                    val uniformScale = minOf(scaleX, scaleY)
-                    val offsetX = (pagePtW - vw * uniformScale) / 2f
-                    val offsetY = (pagePtH - vh * uniformScale) / 2f
-                    canvas.translate(offsetX, offsetY)
-                    canvas.scale(uniformScale, uniformScale)
-                    canvas.translate(-vx, -vy)
-                    canvas.clipRect(vx, vy, vx + vw, vy + vh)
-                    wv.draw(canvas)
-                    canvas.restore()
-                    pdfDocument.finishPage(page)
-                }
-            }
-
-            return withContext(Dispatchers.IO) {
-                val outDir = File(context.cacheDir, "exports").apply { mkdirs() }
-                val outFile = File(outDir, "${sanitizeJobName(title)}_converted.pdf")
-                FileOutputStream(outFile).use { fos ->
-                    pdfDocument.writeTo(fos)
-                }
-                outFile
-            }
-        } finally {
-            pdfDocument.close()
-            withContext(Dispatchers.Main) {
-                destroyQuietly(webView)
-            }
-        }
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun loadAndAwaitPayload(
         context: Context,
-        payload: ExportPayload
-    ): Pair<WebView, PrintPageMetrics> {
-        val readyDeferred = CompletableDeferred<String>()
+        payload: VectorPrintPayload
+    ): WebView {
+        val readyDeferred = CompletableDeferred<Unit>()
         val mainHandler = Handler(Looper.getMainLooper())
         val density = context.resources.displayMetrics.density.coerceIn(1f, 2.5f)
         val initW = (payload.baseCssWidth * density).roundToInt()
@@ -432,7 +315,6 @@ object WebViewPdfExporter {
 
         val webView = WebView(context).apply {
             setBackgroundColor(Color.WHITE)
-            setLayerType(View.LAYER_TYPE_NONE, null)
             settings.apply {
                 javaScriptEnabled = true
                 allowFileAccess = false
@@ -461,7 +343,7 @@ object WebViewPdfExporter {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                if (payload is ExportPayload.AssetEngine && view != null) {
+                if (payload is VectorPrintPayload.AssetEngine && view != null) {
                     view.evaluateJavascript(payload.bootScript, null)
                 }
             }
@@ -478,10 +360,10 @@ object WebViewPdfExporter {
         }
 
         when (payload) {
-            is ExportPayload.AssetEngine -> {
+            is VectorPrintPayload.AssetEngine -> {
                 webView.loadUrl("https://offline.docconnect.local/assets/${payload.assetPath}")
             }
-            is ExportPayload.InlineHtml -> {
+            is VectorPrintPayload.InlineHtml -> {
                 webView.loadDataWithBaseURL(
                     "https://offline.docconnect.local/",
                     payload.html,
@@ -492,39 +374,14 @@ object WebViewPdfExporter {
             }
         }
 
-        val rawMetrics = try {
+        try {
             withTimeout(RENDER_TIMEOUT_MS) { readyDeferred.await() }
         } catch (err: Throwable) {
             destroyQuietly(webView)
             throw err
         }
 
-        val metrics = parsePageMetricsJson(rawMetrics, payload.baseCssWidth, payload.baseCssHeight)
-        return webView to metrics
-    }
-
-    private suspend fun queryJsInnerWidth(webView: WebView, fallback: Float): Float {
-        val deferred = CompletableDeferred<Float>()
-        webView.evaluateJavascript("window.innerWidth") { raw ->
-            val parsed = raw?.trim()?.removeSurrounding("\"")?.toFloatOrNull()
-            deferred.complete(parsed?.takeIf { it > 100f } ?: fallback)
-        }
-        return runCatching { withTimeout(2000L) { deferred.await() } }.getOrDefault(fallback)
-    }
-
-    private suspend fun awaitVisualFrame(webView: WebView) {
-        val done = CompletableDeferred<Unit>()
-        val handler = Handler(Looper.getMainLooper())
-        runCatching {
-            webView.postVisualStateCallback(System.nanoTime(), object : WebView.VisualStateCallback() {
-                override fun onComplete(requestId: Long) {
-                    handler.postDelayed({ if (!done.isCompleted) done.complete(Unit) }, 140L)
-                }
-            })
-        }.onFailure {
-            handler.postDelayed({ if (!done.isCompleted) done.complete(Unit) }, 220L)
-        }
-        runCatching { withTimeout(1500L) { done.await() } }
+        return webView
     }
 
     private fun destroyQuietly(webView: WebView?) {
@@ -633,6 +490,12 @@ object WebViewPdfExporter {
             else -> "application/octet-stream"
         }
     }
+
+    private fun escapeHtml(raw: String): String = raw
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
 
     private fun sanitizeJobName(name: String): String {
         val stem = name.substringBeforeLast('.').ifBlank { "document" }

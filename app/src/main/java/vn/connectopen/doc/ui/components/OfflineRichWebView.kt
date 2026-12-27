@@ -50,6 +50,7 @@ class OfflineWebViewController {
 
 internal class OfflineCellJsBridge(
     private val onCell: ((String, String) -> Unit)?,
+    private val onCellDetail: ((String, String, String) -> Unit)?,
     private val onSearchMatches: ((Int, Int) -> Unit)?,
     private val onSheetNames: ((String) -> Unit)?,
     private val onRenderReady: (() -> Unit)?,
@@ -59,7 +60,18 @@ internal class OfflineCellJsBridge(
 
     @JavascriptInterface
     fun onCellSelected(ref: String, value: String) {
-        mainHandler.post { onCell?.invoke(ref, value) }
+        mainHandler.post {
+            onCell?.invoke(ref, value)
+            onCellDetail?.invoke(ref, value, "")
+        }
+    }
+
+    @JavascriptInterface
+    fun onCellSelectedDetail(ref: String, value: String, url: String) {
+        mainHandler.post {
+            onCell?.invoke(ref, value)
+            onCellDetail?.invoke(ref, value, url)
+        }
     }
 
     @JavascriptInterface
@@ -99,8 +111,10 @@ fun OfflineRichWebView(
     mediaBytes: Map<String, ByteArray> = emptyMap(),
     bootScript: String? = null,
     enableJsBridge: Boolean = false,
+    loadWithOverviewMode: Boolean = true,
     controller: OfflineWebViewController? = null,
     onCellSelected: ((String, String) -> Unit)? = null,
+    onCellSelectedDetail: ((String, String, String) -> Unit)? = null,
     onSearchMatches: ((current: Int, total: Int) -> Unit)? = null,
     onSheetNames: ((String) -> Unit)? = null,
     onRenderReady: (() -> Unit)? = null,
@@ -110,6 +124,7 @@ fun OfflineRichWebView(
     modifier: Modifier = Modifier
 ) {
     val latestOnCell by rememberUpdatedState(onCellSelected)
+    val latestOnCellDetail by rememberUpdatedState(onCellSelectedDetail)
     val latestOnSearch by rememberUpdatedState(onSearchMatches)
     val latestOnSheets by rememberUpdatedState(onSheetNames)
     val latestOnReady by rememberUpdatedState(onRenderReady)
@@ -163,12 +178,13 @@ fun OfflineRichWebView(
                     builtInZoomControls = true
                     displayZoomControls = false
                     useWideViewPort = true
-                    loadWithOverviewMode = true
+                    this.loadWithOverviewMode = loadWithOverviewMode
                     domStorageEnabled = false
                 }
                 if (enableJsBridge) {
                     val jsBridge = OfflineCellJsBridge(
                         onCell = { ref, value -> latestOnCell?.invoke(ref, value) },
+                        onCellDetail = { ref, value, url -> latestOnCellDetail?.invoke(ref, value, url) },
                         onSearchMatches = { cur, tot -> latestOnSearch?.invoke(cur, tot) },
                         onSheetNames = { json -> latestOnSheets?.invoke(json) },
                         onRenderReady = { latestOnReady?.invoke() },

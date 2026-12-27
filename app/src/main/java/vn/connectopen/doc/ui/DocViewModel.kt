@@ -612,33 +612,6 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun convertOfficeUriToPdf(uri: Uri) {
-        val ctx = getApplication<Application>()
-        val fontPreset = _uiState.value.readerFontPreset
-        _uiState.update { it.copy(isProcessingTool = true) }
-        viewModelScope.launch {
-            runCatching {
-                val (_, parsed) = repo.importAndOpenUri(uri)
-                DocumentExporter.exportToPdf(ctx, parsed, fontPreset)
-            }.onSuccess { pdfFile ->
-                _uiState.update {
-                    it.copy(
-                        isProcessingTool = false,
-                        statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)
-                    )
-                }
-                launchShareIntent(pdfFile, "application/pdf")
-            }.onFailure { err ->
-                val msg = if (err is PdfPasswordRequiredException) {
-                    ctx.getString(R.string.pdf_locked_for_tool_error)
-                } else {
-                    ctx.getString(R.string.export_error)
-                }
-                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
-            }
-        }
-    }
-
     fun extractPdfUriToTxt(uri: Uri) {
         val ctx = getApplication<Application>()
         _uiState.update { it.copy(isProcessingTool = true) }
@@ -665,26 +638,23 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun convertExcelUri(uri: Uri, toCsv: Boolean) {
+    fun exportExcelUriToCsv(uri: Uri) {
         val ctx = getApplication<Application>()
-        val fontPreset = _uiState.value.readerFontPreset
         _uiState.update { it.copy(isProcessingTool = true) }
         viewModelScope.launch {
             runCatching {
                 val (_, parsed) = repo.importAndOpenUri(uri)
-                if (toCsv && parsed is ParsedDocument.SpreadsheetDocument) {
-                    DocumentExporter.exportToCsv(ctx, parsed, 0) to "text/csv"
-                } else {
-                    DocumentExporter.exportToPdf(ctx, parsed, fontPreset) to "application/pdf"
-                }
-            }.onSuccess { (outFile, mime) ->
+                val sheetDoc = parsed as? ParsedDocument.SpreadsheetDocument
+                    ?: throw IllegalStateException("Not a spreadsheet")
+                DocumentExporter.exportToCsv(ctx, sheetDoc, 0)
+            }.onSuccess { outFile ->
                 _uiState.update {
                     it.copy(
                         isProcessingTool = false,
                         statusMessage = ctx.getString(R.string.tool_done_banner, outFile.name)
                     )
                 }
-                launchShareIntent(outFile, mime)
+                launchShareIntent(outFile, "text/csv")
             }.onFailure {
                 _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
             }
@@ -957,30 +927,6 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
             else -> "text/plain"
         }
         launchShareIntent(cached, mime)
-    }
-
-    fun convertAndShareActiveAsPdf() {
-        val doc = _uiState.value.activeDocument ?: return
-        val fontPreset = _uiState.value.readerFontPreset
-        val ctx = getApplication<Application>()
-        _uiState.update { it.copy(isProcessingTool = true) }
-        viewModelScope.launch {
-            runCatching {
-                DocumentExporter.exportToPdf(ctx, doc, fontPreset)
-            }.onSuccess { file ->
-                _uiState.update {
-                    it.copy(
-                        isProcessingTool = false,
-                        readerStatusBanner = ctx.getString(R.string.tool_done_banner, file.name)
-                    )
-                }
-                launchShareIntent(file, "application/pdf")
-            }.onFailure {
-                _uiState.update {
-                    it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error))
-                }
-            }
-        }
     }
 
     fun exportAndShareActiveAsTxt() {

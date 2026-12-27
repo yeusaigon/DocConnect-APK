@@ -79,11 +79,10 @@ fun ToolsHubScreen(
     state: DocUiState,
     layoutMode: DeviceLayoutMode,
     onImagesToPdfClick: () -> Unit,
-    onOfficeToPdfClick: () -> Unit,
+    onOfficePdfPrintClick: () -> Unit,
     onPdfOpenForPngClick: () -> Unit,
     onPdfToTxtClick: () -> Unit,
     onExcelToCsvClick: () -> Unit,
-    onExcelToPdfClick: () -> Unit,
     onMergePdfsClick: () -> Unit,
     onSplitPdfClick: () -> Unit,
     onRotatePdfClick: () -> Unit,
@@ -94,7 +93,6 @@ fun ToolsHubScreen(
     onUnlockPdfClick: () -> Unit,
     onExtractOfficeImagesClick: () -> Unit,
     onOpenForTtsClick: () -> Unit,
-    onPrintFileClick: () -> Unit,
     onExecuteSplit: (String) -> Unit,
     onDismissSplit: () -> Unit,
     onExecuteRotate: (Int) -> Unit,
@@ -116,11 +114,10 @@ fun ToolsHubScreen(
 
     val convertTools = listOf(
         ToolTileSpec(Icons.Outlined.Image, R.string.t_img_pdf, Color(0xFF06ACFF), Color(0xFF004BE5), onImagesToPdfClick),
-        ToolTileSpec(Icons.Outlined.PictureAsPdf, R.string.t_office_pdf, Color(0xFF3B82F6), Color(0xFF1D4ED8), onOfficeToPdfClick),
+        ToolTileSpec(Icons.Outlined.PictureAsPdf, R.string.t_office_pdf, Color(0xFF3B82F6), Color(0xFF1D4ED8), onOfficePdfPrintClick),
         ToolTileSpec(Icons.Outlined.Collections, R.string.t_pdf_png, Color(0xFFFB7185), Color(0xFFE11D48), onPdfOpenForPngClick),
         ToolTileSpec(Icons.Outlined.TextFields, R.string.t_pdf_txt, Color(0xFF8B5CF6), Color(0xFF6D28D9), onPdfToTxtClick),
-        ToolTileSpec(Icons.Outlined.TableView, R.string.t_xls_csv, Color(0xFF10B981), Color(0xFF059669), onExcelToCsvClick),
-        ToolTileSpec(Icons.Outlined.Description, R.string.t_xls_pdf, Color(0xFF14B8A6), Color(0xFF0F766E), onExcelToPdfClick)
+        ToolTileSpec(Icons.Outlined.TableView, R.string.t_xls_csv, Color(0xFF10B981), Color(0xFF059669), onExcelToCsvClick)
     )
 
     val pdfProTools = listOf(
@@ -136,8 +133,7 @@ fun ToolsHubScreen(
 
     val utilityTools = listOf(
         ToolTileSpec(Icons.Outlined.Collections, R.string.t_extract_media, Color(0xFF8B5CF6), Color(0xFF5B21B6), onExtractOfficeImagesClick),
-        ToolTileSpec(Icons.AutoMirrored.Outlined.VolumeUp, R.string.t_tts, Color(0xFF0172FC), Color(0xFF002CCB), onOpenForTtsClick),
-        ToolTileSpec(Icons.Outlined.Print, R.string.t_print, Color(0xFF64748B), Color(0xFF334155), onPrintFileClick)
+        ToolTileSpec(Icons.AutoMirrored.Outlined.VolumeUp, R.string.t_tts, Color(0xFF0172FC), Color(0xFF002CCB), onOpenForTtsClick)
     )
 
     Column(

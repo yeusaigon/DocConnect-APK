@@ -252,12 +252,16 @@ data class SpreadsheetSheet(
     val maxColumns: Int,
     val truncated: Boolean = false,
     val colWidthsChars: List<Float> = emptyList(),
+    val customWidthCols: Set<Int> = emptySet(),
     val merges: List<SpreadsheetMerge> = emptyList(),
     val cellStyles: Map<Long, SpreadsheetCellStyle> = emptyMap(),
     val formulas: Map<Long, String> = emptyMap(),
+    val hyperlinks: Map<Long, String> = emptyMap(),
     val rowHeightsPt: Map<Int, Float> = emptyMap(),
     val hiddenRows: Set<Int> = emptySet(),
     val hiddenCols: Set<Int> = emptySet(),
+    val frozenRows: Int = 0,
+    val frozenCols: Int = 0,
     val hasExplicitStyles: Boolean = false,
     val defaultFontFamily: String? = null
 ) {

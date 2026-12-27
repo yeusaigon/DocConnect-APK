@@ -113,7 +113,9 @@ object SpreadsheetParser {
 
         val parsedSheets = sheetTargets.mapNotNull { (name, path) ->
             val bytes = entries[path] ?: return@mapNotNull null
-            runCatching { parseWorksheet(name, bytes, sharedStrings, styles) }.getOrNull()
+            val relsPath = buildSheetRelsPath(path)
+            val extRels = XmlHelper.parseExternalRelationships(entries[relsPath])
+            runCatching { parseWorksheet(name, bytes, sharedStrings, styles, extRels) }.getOrNull()
         }
 
         return ParsedDocument.SpreadsheetDocument(
@@ -123,6 +125,12 @@ object SpreadsheetParser {
             sheets = parsedSheets,
             sourceFilePath = sourceFilePath
         )
+    }
+
+    private fun buildSheetRelsPath(sheetPath: String): String {
+        val dir = sheetPath.substringBeforeLast('/', "")
+        val fileName = sheetPath.substringAfterLast('/')
+        return if (dir.isBlank()) "_rels/$fileName.rels" else "$dir/_rels/$fileName.rels"
     }
 
     fun parseCsv(
@@ -420,24 +428,42 @@ object SpreadsheetParser {
         name: String,
         bytes: ByteArray,
         sharedStrings: List<String>,
-        styles: ParsedStyles
+        styles: ParsedStyles,
+        externalRels: Map<String, String>
     ): SpreadsheetSheet {
         val doc = XmlHelper.parseXml(bytes)
         val root = doc.documentElement
         val sheetData = root.firstChildElement("sheetData")
             ?: return SpreadsheetSheet(name, emptyList(), 0)
 
+        var frozenRows = 0
+        var frozenCols = 0
+        val sheetView = root.firstChildElement("sheetViews")?.firstChildElement("sheetView")
+        val paneEl = sheetView?.firstChildElement("pane")
+        val paneState = paneEl?.attrByLocalName("state")?.lowercase(Locale.ROOT).orEmpty()
+        if (paneState.startsWith("frozen")) {
+            frozenRows = (paneEl?.attrByLocalName("ySplit")?.toFloatOrNull()?.roundToInt() ?: 0).coerceIn(0, 6)
+            frozenCols = (paneEl?.attrByLocalName("xSplit")?.toFloatOrNull()?.roundToInt() ?: 0).coerceIn(0, 3)
+        }
+
         val colWidthMap = HashMap<Int, Float>()
+        val customWidthCols = HashSet<Int>()
         val hiddenCols = HashSet<Int>()
         root.firstChildElement("cols")?.childElements("col")?.forEach { colEl ->
             val minC = (colEl.attrByLocalName("min").toIntOrNull() ?: return@forEach) - 1
             val maxC = (colEl.attrByLocalName("max").toIntOrNull() ?: minC + 1) - 1
             val isHidden = colEl.attrByLocalName("hidden") == "1" || colEl.attrByLocalName("hidden").equals("true", true)
             val width = colEl.attrByLocalName("width").toFloatOrNull()
+            val isCustom = colEl.attrByLocalName("customWidth").let { it == "1" || it.equals("true", true) } ||
+                colEl.attrByLocalName("bestFit").let { it == "1" || it.equals("true", true) }
             for (c in minC..minOf(maxC, MAX_COLS_PER_SHEET - 1)) {
                 if (c < 0) continue
                 if (isHidden) hiddenCols.add(c)
-                if (width != null) colWidthMap[c] = width.coerceIn(5f, 54f)
+                if (width != null) {
+                    val safeW = width.coerceIn(3f, 95f)
+                    colWidthMap[c] = safeW
+                    if (isCustom || safeW >= 14f) customWidthCols.add(c)
+                }
             }
         }
 
@@ -452,6 +478,33 @@ object SpreadsheetParser {
                 val r2 = parts[1].dropWhile { it.isLetter() }.toIntOrNull()?.minus(1) ?: -1
                 if (c1 >= 0 && r1 >= 0 && c2 >= c1 && r2 >= r1 && r1 < MAX_ROWS_PER_SHEET && c1 < MAX_COLS_PER_SHEET) {
                     merges.add(SpreadsheetMerge(r1, minOf(r2, MAX_ROWS_PER_SHEET - 1), c1, minOf(c2, MAX_COLS_PER_SHEET - 1)))
+                }
+            }
+        }
+
+        val hyperlinks = HashMap<Long, String>()
+        root.firstChildElement("hyperlinks")?.childElements("hyperlink")?.forEach { hEl ->
+            val ref = hEl.attrByLocalName("ref").trim()
+            val rId = hEl.attrByLocalName("id").trim()
+            val targetUrl = externalRels[rId] ?: return@forEach
+            val boundsParts = ref.split(':')
+            if (boundsParts.size == 2) {
+                val c1 = TextNormalizeUtils.parseColumnReference(boundsParts[0])
+                val r1 = boundsParts[0].dropWhile { it.isLetter() }.toIntOrNull()?.minus(1) ?: -1
+                val c2 = TextNormalizeUtils.parseColumnReference(boundsParts[1])
+                val r2 = boundsParts[1].dropWhile { it.isLetter() }.toIntOrNull()?.minus(1) ?: -1
+                if (c1 >= 0 && r1 >= 0 && c2 >= c1 && r2 >= r1) {
+                    for (rr in r1..minOf(r2, MAX_ROWS_PER_SHEET - 1)) {
+                        for (cc in c1..minOf(c2, MAX_COLS_PER_SHEET - 1)) {
+                            hyperlinks[SpreadsheetSheet.cellKey(rr, cc)] = targetUrl
+                        }
+                    }
+                }
+            } else {
+                val c = TextNormalizeUtils.parseColumnReference(ref)
+                val r = ref.dropWhile { it.isLetter() }.toIntOrNull()?.minus(1) ?: -1
+                if (c >= 0 && r >= 0 && r < MAX_ROWS_PER_SHEET && c < MAX_COLS_PER_SHEET) {
+                    hyperlinks[SpreadsheetSheet.cellKey(r, c)] = targetUrl
                 }
             }
         }
@@ -549,12 +602,16 @@ object SpreadsheetParser {
             maxColumns = colCount,
             truncated = truncated,
             colWidthsChars = widths,
+            customWidthCols = customWidthCols,
             merges = merges,
             cellStyles = cellStyles,
             formulas = formulas,
+            hyperlinks = hyperlinks,
             rowHeightsPt = rowHeightsPt,
             hiddenRows = hiddenRows,
             hiddenCols = hiddenCols,
+            frozenRows = frozenRows,
+            frozenCols = frozenCols,
             hasExplicitStyles = hasExplicitStyles,
             defaultFontFamily = styles.defaultFontFamily
         )

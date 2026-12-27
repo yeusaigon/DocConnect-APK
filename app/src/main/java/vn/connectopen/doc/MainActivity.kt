@@ -136,7 +136,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        WebViewPdfExporter.enableWholeDocumentDrawing()
         enableEdgeToEdge()
 
         handleIncomingIntent(intent)
@@ -341,9 +340,6 @@ private fun DocConnectAppShell(
     val imagesToPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) viewModel.convertImagesToPdf(uris)
     }
-    val officeToPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.convertOfficeUriToPdf(uri)
-    }
     val openPdfOnlyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.openUri(uri, enterFullscreen = true)
     }
@@ -351,10 +347,7 @@ private fun DocConnectAppShell(
         if (uri != null) viewModel.extractPdfUriToTxt(uri)
     }
     val openExcelToCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.convertExcelUri(uri, toCsv = true)
-    }
-    val openExcelToPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.convertExcelUri(uri, toCsv = false)
+        if (uri != null) viewModel.exportExcelUriToCsv(uri)
     }
     val mergePdfsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) viewModel.mergeSelectedPdfs(uris)
@@ -446,7 +439,6 @@ private fun DocConnectAppShell(
                 onJumpPdfPage = viewModel::requestJumpToPdfPage,
                 onPdfJumpHandled = viewModel::clearPdfJumpRequest,
                 onShareOriginal = viewModel::shareOriginalActiveDocument,
-                onConvertToPdf = viewModel::convertAndShareActiveAsPdf,
                 onExportToTxt = viewModel::exportAndShareActiveAsTxt,
                 onExportSheetCsv = viewModel::exportAndShareActiveSheetCsv,
                 onExportPdfPagePng = viewModel::exportAndSharePdfPagePng,
@@ -627,7 +619,6 @@ private fun DocConnectAppShell(
                                         onJumpPdfPage = viewModel::requestJumpToPdfPage,
                                         onPdfJumpHandled = viewModel::clearPdfJumpRequest,
                                         onShareOriginal = viewModel::shareOriginalActiveDocument,
-                                        onConvertToPdf = viewModel::convertAndShareActiveAsPdf,
                                         onExportToTxt = viewModel::exportAndShareActiveAsTxt,
                                         onExportSheetCsv = viewModel::exportAndShareActiveSheetCsv,
                                         onExportPdfPagePng = viewModel::exportAndSharePdfPagePng,
@@ -689,11 +680,10 @@ private fun DocConnectAppShell(
                             state = state,
                             layoutMode = layoutMode,
                             onImagesToPdfClick = { imagesToPdfLauncher.launch(arrayOf("image/*")) },
-                            onOfficeToPdfClick = { officeToPdfLauncher.launch(SUPPORTED_DOC_MIMES) },
+                            onOfficePdfPrintClick = { printDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                             onPdfOpenForPngClick = { openPdfOnlyLauncher.launch(arrayOf("application/pdf")) },
                             onPdfToTxtClick = { pdfToTxtLauncher.launch(arrayOf("application/pdf")) },
                             onExcelToCsvClick = { openExcelToCsvLauncher.launch(EXCEL_MIMES) },
-                            onExcelToPdfClick = { openExcelToPdfLauncher.launch(EXCEL_MIMES) },
                             onMergePdfsClick = { mergePdfsLauncher.launch(arrayOf("application/pdf")) },
                             onSplitPdfClick = { splitPdfLauncher.launch(arrayOf("application/pdf")) },
                             onRotatePdfClick = { rotatePdfLauncher.launch(arrayOf("application/pdf")) },
@@ -704,7 +694,6 @@ private fun DocConnectAppShell(
                             onUnlockPdfClick = { unlockPdfLauncher.launch(arrayOf("application/pdf")) },
                             onExtractOfficeImagesClick = { extractMediaLauncher.launch(OFFICE_MEDIA_MIMES) },
                             onOpenForTtsClick = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
-                            onPrintFileClick = { printDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                             onExecuteSplit = viewModel::executeSplitPdf,
                             onDismissSplit = viewModel::dismissSplitDialog,
                             onExecuteRotate = viewModel::executeRotatePdf,

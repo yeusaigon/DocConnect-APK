@@ -113,7 +113,6 @@ fun ReaderScreen(
     onJumpPdfPage: (Int) -> Unit,
     onPdfJumpHandled: () -> Unit,
     onShareOriginal: () -> Unit,
-    onConvertToPdf: () -> Unit,
     onExportToTxt: () -> Unit,
     onExportSheetCsv: (Int) -> Unit,
     onExportPdfPagePng: (Int) -> Unit,
@@ -653,14 +652,6 @@ fun ReaderScreen(
 
                 HorizontalDivider(color = palette.dividerSep)
 
-                if (doc !is ParsedDocument.PdfHandle) {
-                    SheetActionRow(
-                        icon = Icons.Outlined.PictureAsPdf,
-                        label = stringResource(R.string.convert_to_pdf),
-                        highlighted = true,
-                        onClick = { showReaderMenuSheet = false; onConvertToPdf() }
-                    )
-                }
                 SheetActionRow(
                     icon = Icons.Outlined.Description,
                     label = stringResource(R.string.export_to_txt),

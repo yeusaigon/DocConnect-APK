@@ -52,11 +52,10 @@
     <string name="tools_group_pdf">Xử lý PDF</string>
     <string name="tools_group_util">Tiện ích</string>
     <string name="t_img_pdf">Ảnh → PDF</string>
-    <string name="t_office_pdf">Office → PDF</string>
+    <string name="t_office_pdf">Office → PDF / In</string>
     <string name="t_pdf_png">PDF → Ảnh</string>
     <string name="t_pdf_txt">PDF → TXT</string>
     <string name="t_xls_csv">Excel → CSV</string>
-    <string name="t_xls_pdf">Excel → PDF</string>
     <string name="t_merge_pdf">Gộp PDF</string>
     <string name="t_split_pdf">Tách trang</string>
     <string name="t_rotate_pdf">Xoay trang</string>
@@ -67,7 +66,8 @@
     <string name="t_unlock_pdf">Gỡ mật khẩu</string>
     <string name="t_extract_media">Lấy ảnh Office</string>
     <string name="t_tts">Đọc TTS</string>
-    <string name="t_print">In / PDF Vector</string>
+    <string name="t_print">PDF / In</string>
+    <string name="open_link_action">Mở link</string>
     <string name="t_apply">Thực hiện</string>
     <string name="t_no_media_found">Tệp này không có ảnh nhúng.</string>
     <string name="t_media_extracted">✓ Đã trích %1$d ảnh (.zip)</string>
@@ -198,11 +198,9 @@
     <!-- Convert / Share / Print / TTS -->
     <string name="convert_and_share">Chuyển đổi &amp; Chia sẻ</string>
     <string name="share_original">Chia sẻ tệp gốc</string>
-    <string name="convert_to_pdf">Xuất &amp; gửi PDF (giữ nguyên gốc)</string>
     <string name="export_to_txt">Xuất văn bản (.txt)</string>
     <string name="export_sheet_csv">Xuất bảng hiện tại (.csv)</string>
     <string name="export_pdf_page_png">Xuất trang hiện tại dạng ảnh (.png)</string>
-    <string name="print_document">In / Lưu PDF Vector (chọn được chữ)</string>
     <string name="converting_status">Đang xử lý tệp...</string>
     <string name="export_error">Không thể xử lý tệp này.</string>
     <string name="tts_read_aloud">Đọc thành tiếng</string>

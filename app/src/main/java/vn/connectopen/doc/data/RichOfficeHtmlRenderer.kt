@@ -321,23 +321,104 @@ object RichOfficeHtmlRenderer {
         return sb.toString()
     }
 
+    private val urlRegex = Regex("""https?://[^\s<>"')\]}]+""", RegexOption.IGNORE_CASE)
+
+    internal fun extractFirstUrl(text: String): String? =
+        urlRegex.find(text)?.value?.trimEnd('.', ',', ';', ')', ']')
+
+    internal fun computeColumnWidthsPx(
+        sheet: SpreadsheetSheet,
+        effectiveCols: List<Int>,
+        mergeByAnchor: Map<Long, SpreadsheetMerge>,
+        coveredCells: Set<Long>
+    ): Map<Int, Int> {
+        val colPx = HashMap<Int, Int>(effectiveCols.size)
+        val sampleLimit = minOf(sheet.rows.size, 100)
+        for (c in effectiveCols) {
+            val explicit = sheet.colWidthsChars.getOrNull(c) ?: 0f
+            val isExplicitWide = explicit >= 14f || (explicit > 0.5f && c in sheet.customWidthCols)
+            val explicitPx = if (explicit > 0.5f) {
+                ((explicit * 8.5f) + 18f).roundToInt().coerceIn(50, 640)
+            } else 0
+
+            var maxLineLen = 4
+            var maxProseLen = 0
+            var hasMultiLineWrap = false
+            var hasUrl = false
+
+            for (r in 0 until sampleLimit) {
+                if (r in sheet.hiddenRows) continue
+                val key = SpreadsheetSheet.cellKey(r, c)
+                if (mergeByAnchor.containsKey(key) || coveredCells.contains(key)) continue
+                val value = sheet.rows[r].getOrNull(c).orEmpty()
+                if (value.isEmpty()) continue
+                val st = sheet.cellStyles[key]
+                val isWrap = st?.wrapText == true || value.contains('\n')
+
+                // Skip row 0/1 un-wrapped banner titles that naturally spill across empty neighbors
+                val spillsBanner = !isWrap && r <= 1 && sheet.rows[r].getOrNull(c + 1).isNullOrEmpty()
+                if (spillsBanner) continue
+
+                if (sheet.hyperlinks.containsKey(key) || value.contains("http://", true) || value.contains("https://", true)) {
+                    hasUrl = true
+                }
+                if (isWrap && value.length > 50) {
+                    hasMultiLineWrap = true
+                    if (value.length > maxProseLen) maxProseLen = value.length
+                }
+                val longestLine = value.split('\n').maxOfOrNull { it.length } ?: 0
+                if (longestLine > maxLineLen) maxLineLen = longestLine
+            }
+
+            val computed = if (isExplicitWide) {
+                // Keep intentional explicit widths, but still rescue narrow wrapped narrative columns unless user explicitly sized tiny col
+                if (hasMultiLineWrap && maxProseLen > 90 && explicit < 14f) {
+                    maxOf(explicitPx, 240)
+                } else {
+                    explicitPx
+                }
+            } else {
+                val heuristic = when {
+                    hasMultiLineWrap && maxProseLen > 100 ->
+                        ((maxOf(maxLineLen, minOf(maxProseLen / 3, 52)) * 8.0f) + 28f).roundToInt().coerceIn(250, 400)
+                    hasMultiLineWrap ->
+                        ((maxLineLen * 8.0f) + 28f).roundToInt().coerceIn(180, 360)
+                    hasUrl ->
+                        ((minOf(maxLineLen, 30) * 7.8f) + 26f).roundToInt().coerceIn(140, 240)
+                    else ->
+                        ((minOf(maxLineLen, 42) * 8.0f) + 26f).roundToInt().coerceIn(72, 310)
+                }
+                maxOf(explicitPx, heuristic)
+            }
+            colPx[c] = computed
+        }
+        return colPx
+    }
+
     fun renderSpreadsheetHtml(
         sheet: SpreadsheetSheet,
         darkCanvas: Boolean,
         freezeHeader: Boolean,
         searchQuery: String,
-        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT,
+        topInsetDp: Int = 98
     ): String {
         val bg = if (darkCanvas) "#0B0F19" else "#FFFFFF"
-        val fg = if (darkCanvas) "#E5ECF6" else "#0F172A"
-        val headerBg = if (darkCanvas) "#162033" else "#F1F5F9"
-        val headerFg = if (darkCanvas) "#94A3B8" else "#475569"
-        val border = if (darkCanvas) "#293548" else "#CBD5E1"
-        val zebraBg = if (darkCanvas) "#111827" else "#F8FAFC"
-        val autoR0Bg = if (darkCanvas) "#0F2B6B" else "#ECFDF5"
-        val autoR0Fg = if (darkCanvas) "#DBEAFE" else "#065F46"
+        val fg = if (darkCanvas) "#E5ECF6" else "#1F2937"
+        val headerBg = if (darkCanvas) "#162033" else "#F8F9FA"
+        val headerFg = if (darkCanvas) "#94A3B8" else "#5F6368"
+        val activeHdrBg = if (darkCanvas) "#1E3A5F" else "#D2E3FC"
+        val activeHdrFg = if (darkCanvas) "#93C5FD" else "#1967D2"
+        val gridBorder = if (darkCanvas) "#293548" else "#E0E3E7"
+        val frozenSep = if (darkCanvas) "#475569" else "#9AA0A6"
+        val linkColor = if (darkCanvas) "#60A5FA" else "#1A73E8"
+        val selBorder = if (darkCanvas) "#34D399" else "#0F9D58"
+        val zebraBg = if (darkCanvas) "#111827" else "#FAFBFC"
+        val autoR0Bg = if (darkCanvas) "#0F2B6B" else "#E6F4EA"
+        val autoR0Fg = if (darkCanvas) "#DBEAFE" else "#137333"
 
         val sheetFontCss = resolveSheetFontCss(sheet, fontPreset)
+        val safeTopPad = topInsetDp.coerceIn(0, 180)
 
         val sb = StringBuilder(24576)
         sb.append(
@@ -348,24 +429,31 @@ object RichOfficeHtmlRenderer {
             <link rel="stylesheet" href="$LOCAL_ORIGIN/user-fonts/custom.css"/>
             <style>
               * { box-sizing: border-box; }
-              html, body {
-                margin: 0; padding: 120px 0 48px 0;
+              html { margin: 0; padding: 0; }
+              body {
+                margin: 0; padding: ${safeTopPad}px 0 36px 0;
+                width: max-content; min-width: 100%;
                 background: $bg; color: $fg;
                 font-family: $sheetFontCss;
-                font-size: 11pt;
+                font-size: 10.5pt;
+                -webkit-text-size-adjust: 100%;
                 text-rendering: geometricPrecision;
                 -webkit-font-smoothing: antialiased;
               }
-              table { border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+              #gsTable {
+                border-collapse: separate;
+                border-spacing: 0;
+                table-layout: fixed;
+              }
               th, td {
-                border-right: 1px solid $border;
-                border-bottom: 1px solid $border;
-                padding: 4px 6px;
+                border-right: 1px solid $gridBorder;
+                border-bottom: 1px solid $gridBorder;
+                padding: 5px 8px;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
                 vertical-align: middle;
-                line-height: 1.32;
+                line-height: 1.38;
               }
               td.spill {
                 overflow: visible;
@@ -373,30 +461,72 @@ object RichOfficeHtmlRenderer {
                 position: relative;
                 z-index: 2;
               }
-              td.wrap { white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; }
+              td.wrap {
+                white-space: pre-wrap;
+                word-break: normal;
+                overflow-wrap: break-word;
+                vertical-align: top;
+              }
+              td.link-cell {
+                color: $linkColor !important;
+                text-decoration: underline;
+                word-break: break-word;
+                overflow-wrap: anywhere;
+              }
               thead th {
-                position: sticky; top: 0; z-index: 4;
+                position: sticky; top: 0; z-index: 6;
                 background: $headerBg; color: $headerFg;
-                font-weight: 700; font-size: 11px; text-align: center; height: 28px;
+                font-weight: 700; font-size: 11px; text-align: center; height: 26px;
+                border-top: 1px solid $gridBorder;
+                border-bottom: 1px solid $frozenSep;
+                user-select: none;
               }
               .rn {
-                position: sticky; left: 0; z-index: 3;
+                position: sticky; left: 0; z-index: 5;
                 background: $headerBg; color: $headerFg;
                 font-weight: 700; font-size: 11px; text-align: center;
                 width: 44px;
+                border-right: 1px solid $frozenSep;
+                user-select: none;
               }
-              thead .rn { z-index: 5; }
-              ${if (freezeHeader) "tbody tr.r0 td:not(.rn) { position: sticky; top: 28px; z-index: 3; }" else ""}
+              thead .rn { z-index: 7; border-right: 1px solid $frozenSep; }
+              th.hdr-active, td.rn.hdr-active {
+                background: $activeHdrBg !important;
+                color: $activeHdrFg !important;
+              }
+              tbody tr.frozen-row td:not(.rn) {
+                position: sticky;
+                z-index: 3;
+                background-clip: padding-box;
+              }
+              tbody tr.frozen-row td.spill {
+                z-index: 4;
+              }
+              tbody tr.frozen-last td {
+                border-bottom: 2px solid $frozenSep !important;
+              }
+              tbody td.frozen-col {
+                position: sticky;
+                z-index: 3;
+              }
+              tbody td.frozen-col.spill {
+                z-index: 4;
+              }
               .zebra td:not(.rn) { background: $zebraBg; }
               .num { text-align: right; font-variant-numeric: tabular-nums; }
               .neg { color: ${if (darkCanvas) "#F87171" else "#DC2626"} !important; font-weight: 700; }
               .hit { background: rgba(250, 204, 21, 0.45) !important; font-weight: 700; color: #111827 !important; }
               .hit.active { outline: 2px solid #EA580C !important; outline-offset: -2px; }
-              td.sel { outline: 2px solid #059669; outline-offset: -2px; }
+              td.sel {
+                outline: 2px solid $selBorder !important;
+                outline-offset: -2px;
+                position: relative;
+                z-index: 2;
+              }
               tr.deferred { display: none; }
-              #moreBar { padding: 14px 16px; text-align: center; }
+              #moreBar { padding: 14px 16px; text-align: left; }
               #moreBtn {
-                background: $headerBg; color: $fg; border: 1px solid $border;
+                background: $headerBg; color: $fg; border: 1px solid $gridBorder;
                 border-radius: 10px; padding: 9px 18px; font-weight: 700; font-size: 13px;
               }
             </style>
@@ -404,13 +534,53 @@ object RichOfficeHtmlRenderer {
               let lastSel = null;
               let hits = [];
               let activeHit = -1;
-              function pickCell(td, ref, val) {
+              function clearHdrHighlights() {
+                document.querySelectorAll('.hdr-active').forEach(el => el.classList.remove('hdr-active'));
+              }
+              function pickCell(td, ref, val, url) {
                 if (lastSel) lastSel.classList.remove('sel');
+                clearHdrHighlights();
                 td.classList.add('sel');
                 lastSel = td;
-                if (window.DocBridge && window.DocBridge.onCellSelected) {
+                const r = td.getAttribute('data-r');
+                const c = td.getAttribute('data-c');
+                if (c != null) {
+                  const th = document.querySelector('thead th[data-col="' + c + '"]');
+                  if (th) th.classList.add('hdr-active');
+                }
+                if (r != null) {
+                  const rn = document.querySelector('td.rn[data-row="' + r + '"]');
+                  if (rn) rn.classList.add('hdr-active');
+                }
+                if (window.DocBridge && window.DocBridge.onCellSelectedDetail) {
+                  window.DocBridge.onCellSelectedDetail(ref, val, url || '');
+                } else if (window.DocBridge && window.DocBridge.onCellSelected) {
                   window.DocBridge.onCellSelected(ref, val);
                 }
+              }
+              function layoutFrozenPanes() {
+                const thead = document.querySelector('#gsTable thead');
+                const baseTop = thead ? thead.offsetHeight : 26;
+                let accTop = baseTop;
+                const frozenRows = document.querySelectorAll('#gsTable tbody tr.frozen-row');
+                const maxAllowed = Math.max(120, Math.round((window.innerHeight || 640) * 0.42));
+                frozenRows.forEach((tr, idx) => {
+                  const h = tr.offsetHeight || 28;
+                  if (accTop + h <= maxAllowed) {
+                    tr.querySelectorAll('td:not(.rn)').forEach(td => {
+                      td.style.position = 'sticky';
+                      td.style.top = accTop + 'px';
+                    });
+                    if (idx === frozenRows.length - 1) tr.classList.add('frozen-last');
+                    accTop += h;
+                  } else {
+                    tr.classList.remove('frozen-row', 'frozen-last');
+                    tr.querySelectorAll('td:not(.rn)').forEach(td => {
+                      td.style.position = '';
+                      td.style.top = '';
+                    });
+                  }
+                });
               }
               function reportHits() {
                 if (window.DocBridge && window.DocBridge.onSearchMatches) {
@@ -440,9 +610,11 @@ object RichOfficeHtmlRenderer {
                 else if (btn) btn.textContent = 'Tải thêm dòng (còn ' + rem + ' dòng)';
               }
               window.addEventListener('DOMContentLoaded', function() {
+                layoutFrozenPanes();
                 hits = Array.prototype.slice.call(document.querySelectorAll('td.hit'));
                 if (hits.length) focusHit(0); else reportHits();
               });
+              window.addEventListener('resize', layoutFrozenPanes);
             </script>
             </head><body>
             """.trimIndent()
@@ -452,8 +624,10 @@ object RichOfficeHtmlRenderer {
             sb = sb,
             sheet = sheet,
             darkCanvas = darkCanvas,
+            freezeHeader = freezeHeader,
             autoR0Bg = autoR0Bg,
             autoR0Fg = autoR0Fg,
+            defaultCellBg = bg,
             searchQuery = searchQuery,
             fontPreset = fontPreset,
             printMode = false,
@@ -568,8 +742,10 @@ object RichOfficeHtmlRenderer {
                 sb = sb,
                 sheet = sheet,
                 darkCanvas = false,
-                autoR0Bg = "#ECFDF5",
-                autoR0Fg = "#065F46",
+                freezeHeader = false,
+                autoR0Bg = "#E6F4EA",
+                autoR0Fg = "#137333",
+                defaultCellBg = "#FFFFFF",
                 searchQuery = "",
                 fontPreset = fontPreset,
                 printMode = true,
@@ -593,8 +769,10 @@ object RichOfficeHtmlRenderer {
         sb: StringBuilder,
         sheet: SpreadsheetSheet,
         darkCanvas: Boolean,
+        freezeHeader: Boolean,
         autoR0Bg: String,
         autoR0Fg: String,
+        defaultCellBg: String,
         searchQuery: String,
         fontPreset: ReaderFontPreset,
         printMode: Boolean,
@@ -618,35 +796,26 @@ object RichOfficeHtmlRenderer {
             }
         }
 
-        // Exact Excel OOXML column width conversion (MDW-7 formula: w * 7 + 12 px)
-        val colPx = HashMap<Int, Int>()
-        for (c in effectiveCols) {
-            val explicit = sheet.colWidthsChars.getOrNull(c) ?: 0f
-            colPx[c] = if (explicit > 0.5f) {
-                ((explicit * 7.2f) + 12f).roundToInt().coerceIn(48, 420)
-            } else {
-                var maxLen = 4
-                val sampleLimit = minOf(sheet.rows.size, 50)
-                for (r in 0 until sampleLimit) {
-                    val key = SpreadsheetSheet.cellKey(r, c)
-                    if (mergeByAnchor.containsKey(key) || coveredCells.contains(key)) continue
-                    val len = sheet.rows[r].getOrNull(c)?.length ?: 0
-                    if (len > maxLen) maxLen = len
-                }
-                (maxLen * 7 + 22).coerceIn(64, 280)
-            }
+        val colPx = computeColumnWidthsPx(sheet, effectiveCols, mergeByAnchor, coveredCells)
+        val colsSumPx = effectiveCols.sumOf { colPx[it] ?: 110 }
+        val totalTablePx = (if (printMode) 0 else 44) + colsSumPx
+
+        val effectiveFrozenRows = when {
+            printMode || !freezeHeader -> 0
+            sheet.frozenRows > 0 -> sheet.frozenRows.coerceAtMost(5)
+            else -> 1
         }
 
-        sb.append("<table><colgroup>")
+        sb.append("<table id=\"gsTable\" style=\"width:${totalTablePx}px;min-width:${totalTablePx}px\"><colgroup>")
         if (!printMode) sb.append("<col style=\"width:44px\"/>")
         for (c in effectiveCols) {
-            sb.append("<col style=\"width:${colPx[c] ?: 96}px\"/>")
+            sb.append("<col style=\"width:${colPx[c] ?: 110}px\"/>")
         }
         sb.append("</colgroup>")
         if (!printMode) {
             sb.append("<thead><tr><th class=\"rn\">#</th>")
             for (c in effectiveCols) {
-                sb.append("<th>${TextNormalizeUtils.columnIndexToName(c)}</th>")
+                sb.append("<th data-col=\"$c\">${TextNormalizeUtils.columnIndexToName(c)}</th>")
             }
             sb.append("</tr></thead>")
         }
@@ -664,9 +833,11 @@ object RichOfficeHtmlRenderer {
             if (isDeferred) deferredRows++
             visibleRowCounter++
 
+            val isFrozenRow = !printMode && r < effectiveFrozenRows
             val trClasses = ArrayList<String>()
             if (r == 0) trClasses.add("r0")
             else if (!sheet.hasExplicitStyles && r % 2 == 1) trClasses.add("zebra")
+            if (isFrozenRow) trClasses.add("frozen-row")
             if (isDeferred) trClasses.add("deferred")
 
             val rowHeight = sheet.rowHeightsPt[r]
@@ -675,7 +846,7 @@ object RichOfficeHtmlRenderer {
             sb.append("<tr")
             if (trClasses.isNotEmpty()) sb.append(" class=\"${trClasses.joinToString(" ")}\"")
             sb.append("$trStyle>")
-            if (!printMode) sb.append("<td class=\"rn\">${r + 1}</td>")
+            if (!printMode) sb.append("<td class=\"rn\" data-row=\"$r\">${r + 1}</td>")
 
             for (pos in effectiveCols.indices) {
                 val c = effectiveCols[pos]
@@ -691,8 +862,10 @@ object RichOfficeHtmlRenderer {
                 val isWrap = style?.wrapText == true || value.contains('\n')
                 val isNum = style?.isNumber == true
                 val align = style?.align ?: if (isNum) "right" else "left"
+                val explicitUrl = sheet.hyperlinks[key] ?: extractFirstUrl(value)
+                val hasLink = !explicitUrl.isNullOrBlank()
 
-                // Natural Excel text overflow across empty adjacent cells (prevents premature "..." truncation!)
+                // Natural Excel text overflow across empty adjacent cells (never spills if cell wraps or neighbor is styled)
                 val canSpillRight = !isWrap && !isNum && align == "left" && value.isNotEmpty() && run {
                     val nextColIdx = c + colSpan
                     val nextPos = effectiveCols.indexOf(nextColIdx)
@@ -709,17 +882,21 @@ object RichOfficeHtmlRenderer {
                 if (isNum && value.startsWith("-")) classes.add("neg")
                 if (isWrap) classes.add("wrap")
                 if (canSpillRight) classes.add("spill")
+                if (hasLink && !printMode) classes.add("link-cell")
                 if (needle.isNotEmpty() && value.contains(needle, ignoreCase = true)) classes.add("hit")
 
                 val inline = ArrayList<String>()
+                val hasFill = !darkCanvas && !style?.fillHex.isNullOrBlank()
                 if (r == 0 && !sheet.hasExplicitStyles && style?.fillHex == null) {
                     inline.add("background:$autoR0Bg;color:$autoR0Fg;font-weight:700")
                 } else if (style != null) {
-                    if (!darkCanvas && !style.fillHex.isNullOrBlank()) {
+                    if (hasFill) {
                         inline.add("background:${style.fillHex}")
-                        if (style.textColorHex.isNullOrBlank() && isDarkHex(style.fillHex)) {
+                        if (style.textColorHex.isNullOrBlank() && isDarkHex(style.fillHex!!)) {
                             inline.add("color:#FFFFFF")
                         }
+                    } else if (isFrozenRow) {
+                        inline.add("background:$defaultCellBg")
                     }
                     if (!darkCanvas && !style.textColorHex.isNullOrBlank()) {
                         inline.add("color:${style.textColorHex}")
@@ -740,12 +917,15 @@ object RichOfficeHtmlRenderer {
                         style.borderBottom?.let { inline.add("border-bottom:$it") }
                         style.borderLeft?.let { inline.add("border-left:$it") }
                     }
+                } else if (isFrozenRow) {
+                    inline.add("background:$defaultCellBg")
                 }
                 if (style != null && style.align != "left") {
                     inline.add("text-align:${style.align}")
                 }
 
                 sb.append("<td")
+                if (!printMode) sb.append(" data-r=\"$r\" data-c=\"$c\"")
                 if (colSpan > 1) sb.append(" colspan=\"$colSpan\"")
                 if (rowSpan > 1) sb.append(" rowspan=\"$rowSpan\"")
                 if (classes.isNotEmpty()) sb.append(" class=\"${classes.joinToString(" ")}\"")
@@ -755,7 +935,8 @@ object RichOfficeHtmlRenderer {
                     val formula = sheet.formulas[key]
                     val fxPayload = if (!formula.isNullOrBlank()) "$formula  →  $value" else value
                     val jsVal = escapeJsString(fxPayload)
-                    sb.append(" onclick=\"pickCell(this,'$ref','$jsVal')\"")
+                    val jsUrl = escapeJsString(explicitUrl.orEmpty())
+                    sb.append(" onclick=\"pickCell(this,'$ref','$jsVal','$jsUrl')\"")
                 }
                 sb.append(">")
                 sb.append(escapeHtml(value))
@@ -824,10 +1005,6 @@ object RichOfficeHtmlRenderer {
         return sb.toString()
     }
 
-    /**
-     * All-slides Print / Export-to-PDF HTML for PowerPoint (.pptx): preserves backgrounds,
-     * gradients, embedded media, exact fonts, mixed inline runs, tables, and shapes across every slide.
-     */
     fun renderPresentationPrintHtml(
         doc: ParsedDocument.PresentationDocument
     ): String {

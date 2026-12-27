@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 import vn.connectopen.doc.BuildConfig
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.AuthorizedFolder
+import vn.connectopen.doc.data.CustomFontEntry
+import vn.connectopen.doc.data.CustomFontManager
 import vn.connectopen.doc.data.DeviceDocumentScanner
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocumentExporter
@@ -30,6 +32,7 @@ import vn.connectopen.doc.data.PdfPasswordRequiredException
 import vn.connectopen.doc.data.PdfSearchHit
 import vn.connectopen.doc.data.PdfToolkit
 import vn.connectopen.doc.data.ReaderCanvasTheme
+import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.data.RecentDocEntry
 import vn.connectopen.doc.data.TextNormalizeUtils
@@ -74,6 +77,8 @@ data class DocUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val readerCanvasTheme: ReaderCanvasTheme = ReaderCanvasTheme.FOLLOW_APP,
+    val readerFontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT,
+    val customFonts: List<CustomFontEntry> = emptyList(),
     val fontSizeSp: Float = 16f,
     val pdfNightInvert: Boolean = true,
     val freezeHeaderRow: Boolean = true,
@@ -121,6 +126,9 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
             val saved = repo.prefsStore.snapshot()
             val (count, bytes) = repo.cacheStats()
             val hasFullAccess = DeviceDocumentScanner.hasDeviceScanPermission(getApplication())
+            val installedFonts = withContext(Dispatchers.IO) {
+                CustomFontManager.listInstalledFonts(getApplication())
+            }
             _uiState.update {
                 it.copy(
                     isPrefsLoaded = true,
@@ -131,6 +139,8 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     themeMode = saved.themeMode,
                     dynamicColorEnabled = saved.dynamicColorEnabled,
                     readerCanvasTheme = saved.readerCanvasTheme,
+                    readerFontPreset = saved.readerFontPreset,
+                    customFonts = installedFonts,
                     fontSizeSp = saved.fontSizeSp,
                     pdfNightInvert = saved.pdfNightInvert,
                     freezeHeaderRow = saved.freezeHeaderRow,
@@ -149,6 +159,35 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     fun completeOnboarding() {
         viewModelScope.launch { repo.prefsStore.setOnboardingCompleted(true) }
         _uiState.update { it.copy(onboardingCompleted = true) }
+    }
+
+    fun setReaderFontPreset(preset: ReaderFontPreset) {
+        viewModelScope.launch { repo.prefsStore.setReaderFontPreset(preset) }
+        _uiState.update { it.copy(readerFontPreset = preset) }
+    }
+
+    fun importCustomFonts(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val imported = CustomFontManager.importFontUris(ctx, uris)
+            val all = withContext(Dispatchers.IO) { CustomFontManager.listInstalledFonts(ctx) }
+            val msg = if (imported.isNotEmpty()) {
+                ctx.getString(R.string.custom_fonts_imported_toast, imported.size)
+            } else {
+                ctx.getString(R.string.custom_fonts_invalid_toast)
+            }
+            _uiState.update { it.copy(customFonts = all, statusMessage = msg) }
+        }
+    }
+
+    fun deleteCustomFont(fileName: String) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { CustomFontManager.deleteFont(ctx, fileName) }
+            val all = withContext(Dispatchers.IO) { CustomFontManager.listInstalledFonts(ctx) }
+            _uiState.update { it.copy(customFonts = all) }
+        }
     }
 
     fun selectTab(tab: MainTab) {

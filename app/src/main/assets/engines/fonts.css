@@ -1,12 +1,5 @@
-/* Open-source metric-compatible Vietnamese office fonts (Tinos/Arimo: Apache 2.0, Carlito: SIL OFL) */
-@font-face {
-  font-family: 'Times New Roman';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
+/* 6 Open-Source Vietnamese Metric-Compatible Office Font Families */
+/* Tinos, Caladea, Arimo, Cousine: Apache 2.0 | Carlito, Be Vietnam Pro: SIL OFL 1.1 */
 @font-face {
   font-family: 'Times New Roman';
   font-style: normal;
@@ -22,14 +15,6 @@
   font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-400-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Times New Roman';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
 }
 @font-face {
   font-family: 'Times New Roman';
@@ -52,14 +37,6 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Times New Roman';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
@@ -76,14 +53,6 @@
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Times New Roman';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
@@ -94,14 +63,6 @@
   font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Times';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
 }
 @font-face {
   font-family: 'Times';
@@ -124,14 +85,6 @@
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Times';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
@@ -142,14 +95,6 @@
   font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Times';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
 }
 @font-face {
   font-family: 'Times';
@@ -172,14 +117,6 @@
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Times';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
@@ -190,110 +127,6 @@
   font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: 'Cambria';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Tinos';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
 }
 @font-face {
   font-family: 'Tinos';
@@ -316,14 +149,6 @@
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Tinos';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
@@ -334,14 +159,6 @@
   font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Tinos';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
 }
 @font-face {
   font-family: 'Tinos';
@@ -364,14 +181,6 @@
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Tinos';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
@@ -384,292 +193,292 @@
   unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Arial';
+  font-family: 'Cambria';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+218-21B, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
 }
 @font-face {
-  font-family: 'Arial';
+  font-family: 'Cambria';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-13B, U+13D-148, U+14A-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+21A, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+218-21B, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-13B, U+13D-148, U+14A-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+21A, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Cambria';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arial';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Arial';
+  font-family: 'Cambria';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arial';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arial';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Arial';
+  font-family: 'Cambria';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arial';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arial';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Arial';
+  font-family: 'Cambria';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arial';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arial';
+  font-family: 'Georgia';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+218-21B, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Georgia';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Georgia';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-13B, U+13D-148, U+14A-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+21A, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Georgia';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Georgia';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+218-21B, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Georgia';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Georgia';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-13B, U+13D-148, U+14A-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+21A, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
 }
 @font-face {
-  font-family: 'Helvetica';
+  font-family: 'Georgia';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Georgia';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Helvetica';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Helvetica';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Helvetica';
+  font-family: 'Georgia';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Helvetica';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Helvetica';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Helvetica';
+  font-family: 'Georgia';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Helvetica';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Helvetica';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Helvetica';
+  font-family: 'Georgia';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Helvetica';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Helvetica';
+  font-family: 'Caladea';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+218-21B, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Caladea';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Caladea';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-13B, U+13D-148, U+14A-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+21A, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Caladea';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Caladea';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+218-21B, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
+}
+@font-face {
+  font-family: 'Caladea';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Caladea';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+100-130, U+132-13B, U+13D-148, U+14A-151, U+154-161, U+164-17F, U+192, U+1FA-1FF, U+21A, U+237, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A3-20A4, U+20A7, U+2113;
 }
 @font-face {
-  font-family: 'Arimo';
+  font-family: 'Caladea';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/caladea-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Caladea';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arimo';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arimo';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Arimo';
+  font-family: 'Caladea';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arimo';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-400-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arimo';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Arimo';
+  font-family: 'Caladea';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arimo';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-normal.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: 'Arimo';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Arimo';
+  font-family: 'Caladea';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-ext-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20BE, U+2113, U+2C60-2C7F, U+A720-A7AE, U+A7B0-A7B7, U+A7F7-A7FF;
-}
-@font-face {
-  font-family: 'Arimo';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  src: url('https://offline.docconnect.local/assets/engines/fonts/tinos-vietnamese-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: 'Arimo';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Calibri';
@@ -729,6 +538,198 @@
 }
 @font-face {
   font-family: 'Calibri';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Aptos';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Segoe UI';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Candara';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2B9, U+2BC-2C5, U+2C7-2C8, U+2CB-2CC, U+2CE-2D7, U+2DD-2F3, U+2F5, U+2F7-2FF, U+329, U+1D00-1D07, U+1D09-1D58, U+1D5A-1DBF, U+1E00-1E9B, U+1E9E, U+1EF2-1EF9, U+2020, U+20A0-20AB, U+20AD-20B5, U+20B8-20B9, U+2113, U+2C60-2C6C, U+2C74-2C77, U+A720-A721;
+}
+@font-face {
+  font-family: 'Candara';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
@@ -798,4 +799,708 @@
   font-display: swap;
   src: url('https://offline.docconnect.local/assets/engines/fonts/carlito-latin-700-italic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arial';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Helvetica';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Tahoma';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Verdana';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Arimo';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/arimo-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Courier New';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Consolas';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Monaco';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lucida Console';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Cousine';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/cousine-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-vietnamese-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-vietnamese-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-vietnamese-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-vietnamese-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://offline.docconnect.local/assets/engines/fonts/be-vietnam-pro-latin-700-italic.woff2') format('woff2');
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
 }

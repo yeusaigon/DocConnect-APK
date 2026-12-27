@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import vn.connectopen.doc.data.CustomFontManager
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -174,7 +175,8 @@ fun OfflineRichWebView(
                     addJavascriptInterface(jsBridge, "DocBridge")
                 }
 
-                val appAssets = context.applicationContext.assets
+                val appContext = context.applicationContext
+                val appAssets = appContext.assets
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
 
@@ -212,7 +214,40 @@ fun OfflineRichWebView(
                             }.getOrElse { emptyTextResponse() }
                         }
 
-                        // 2) Streamed local cached document binary (0 Base64!)
+                        // 2) User-installed custom local fonts (Tier 1 priority: /user-fonts/custom.css & .ttf/.otf)
+                        if (path == "/user-fonts/custom.css") {
+                            val css = CustomFontManager.buildCustomFontsCss(
+                                CustomFontManager.listInstalledFonts(appContext)
+                            )
+                            return WebResourceResponse(
+                                "text/css",
+                                "UTF-8",
+                                200,
+                                "OK",
+                                corsHeaders(),
+                                ByteArrayInputStream(css.toByteArray(Charsets.UTF_8))
+                            )
+                        }
+                        if (path.startsWith("/user-fonts/")) {
+                            val encodedName = path.removePrefix("/user-fonts/")
+                            val fileName = runCatching { URLDecoder.decode(encodedName, "UTF-8") }.getOrDefault(encodedName)
+                            val fontFile = CustomFontManager.resolveFontFile(appContext, fileName)
+                            if (fontFile != null) {
+                                return runCatching {
+                                    WebResourceResponse(
+                                        guessAssetMime(fileName),
+                                        null,
+                                        200,
+                                        "OK",
+                                        corsHeaders(),
+                                        FileInputStream(fontFile)
+                                    )
+                                }.getOrElse { emptyTextResponse() }
+                            }
+                            return emptyTextResponse()
+                        }
+
+                        // 3) Streamed local cached document binary (0 Base64!)
                         if (path == "/doc") {
                             val docPath = latestDocPath
                             if (!docPath.isNullOrBlank()) {
@@ -327,6 +362,8 @@ private fun guessAssetMime(path: String): String {
         lower.endsWith(".js") -> "application/javascript"
         lower.endsWith(".css") -> "text/css"
         lower.endsWith(".woff2") -> "font/woff2"
+        lower.endsWith(".ttf") -> "font/ttf"
+        lower.endsWith(".otf") -> "font/otf"
         lower.endsWith(".svg") -> "image/svg+xml"
         else -> "application/octet-stream"
     }

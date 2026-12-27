@@ -5,19 +5,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import vn.connectopen.doc.data.CustomFontEntry
+import vn.connectopen.doc.data.CustomFontManager
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocxParser
 import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.OdtRtfParser
+import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PptxParser
+import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.data.SpreadsheetParser
 import vn.connectopen.doc.data.SpreadsheetSheet
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.WordAlign
 import vn.connectopen.doc.data.WordBlock
+import vn.connectopen.doc.data.WordRun
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -322,5 +329,69 @@ class DocV5ProEngineTest {
         assertEquals("Cộng hòa Việt Nam", rtfP0.plainText)
         assertTrue(rtfP0.runs[0].bold)
         assertEquals("Nội dung chi tiết", (rtfDoc.blocks[1] as WordBlock.Paragraph).plainText)
+    }
+
+    @Test
+    fun customFontManager_parsesBinarySfntNameTableValidatesMagicAndEmitsTier1Css() {
+        // Synthesize minimal valid TrueType SFNT binary containing a 'name' table (Family="VNI-Times", Sub="Bold Italic")
+        val familyBytes = "VNI-Times".toByteArray(Charsets.UTF_16BE)
+        val subBytes = "Bold Italic".toByteArray(Charsets.UTF_16BE)
+        val nameTableOffset = 28 // 12-byte offset table + 16-byte single directory entry
+        val stringOffset = 6 + 2 * 12 // header + 2 NameRecords
+        val nameTableLen = stringOffset + familyBytes.size + subBytes.size
+        val buf = ByteBuffer.allocate(nameTableOffset + nameTableLen).order(ByteOrder.BIG_ENDIAN)
+        // SFNT header (TrueType 0x00010000, numTables=1)
+        buf.putInt(0x00010000)
+        buf.putShort(1); buf.putShort(16); buf.putShort(0); buf.putShort(0)
+        // Directory entry for 'name'
+        buf.put("name".toByteArray(Charsets.US_ASCII))
+        buf.putInt(0) // checksum
+        buf.putInt(nameTableOffset)
+        buf.putInt(nameTableLen)
+        // Name table header (format=0, count=2, stringOffset)
+        buf.putShort(0); buf.putShort(2); buf.putShort(stringOffset.toShort())
+        // Record 1: platformID=3 (Windows), enc=1, lang=0x0409, nameID=1 (Family)
+        buf.putShort(3); buf.putShort(1); buf.putShort(0x0409); buf.putShort(1)
+        buf.putShort(familyBytes.size.toShort()); buf.putShort(0)
+        // Record 2: platformID=3, enc=1, lang=0x0409, nameID=2 (Subfamily)
+        buf.putShort(3); buf.putShort(1); buf.putShort(0x0409); buf.putShort(2)
+        buf.putShort(subBytes.size.toShort()); buf.putShort(familyBytes.size.toShort())
+        buf.put(familyBytes)
+        buf.put(subBytes)
+        val ttfBytes = buf.array()
+
+        assertTrue(CustomFontManager.hasValidFontMagic(ttfBytes))
+        assertFalse(CustomFontManager.hasValidFontMagic("not a font file".toByteArray()))
+
+        val meta = CustomFontManager.inspectFontMetadata(ttfBytes, "unknown_file.ttf")
+        assertEquals("VNI-Times", meta.familyName)
+        assertEquals(700, meta.weight)
+        assertTrue(meta.isItalic)
+
+        val fallbackMeta = CustomFontManager.inferFromFileName("timesbd.ttf")
+        assertEquals("Times New Roman", fallbackMeta.familyName)
+        assertEquals(700, fallbackMeta.weight)
+
+        val css = CustomFontManager.buildCustomFontsCss(
+            listOf(CustomFontEntry("VNI Times.ttf", "VNI-Times", 700, true, 120_000L))
+        )
+        assertTrue(css.contains("font-family: 'VNI-Times'"))
+        assertTrue(css.contains("font-weight: 700"))
+        assertTrue(css.contains("font-style: italic"))
+        assertTrue(css.contains("https://offline.docconnect.local/user-fonts/VNI%20Times.ttf"))
+
+        val sampleDoc = ParsedDocument.WordDocument(
+            title = "test.odt",
+            sizeBytes = 100L,
+            blocks = listOf(WordBlock.Paragraph(listOf(WordRun("Xin chào")))),
+            outline = emptyList(),
+            media = emptyMap()
+        )
+        val sysHtml = RichOfficeHtmlRenderer.renderWordHtml(
+            sampleDoc, a4PageMode = false, darkCanvas = false, sepiaCanvas = false,
+            fontSizeSp = 15f, searchQuery = "", fontPreset = ReaderFontPreset.SYSTEM_ANDROID
+        )
+        assertTrue(sysHtml.contains("user-fonts/custom.css"))
+        assertTrue(sysHtml.contains("system-ui"))
     }
 }

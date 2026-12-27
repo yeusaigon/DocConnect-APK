@@ -38,6 +38,21 @@ enum class ReaderCanvasTheme {
     OLED_NIGHT
 }
 
+enum class ReaderFontPreset(val jsKey: String) {
+    DOCUMENT_DEFAULT("default"),
+    SYSTEM_ANDROID("system"),
+    BE_VIETNAM_PRO("bevietnam"),
+    CLASSIC_SERIF("serif")
+}
+
+data class CustomFontEntry(
+    val fileName: String,
+    val familyName: String,
+    val weight: Int = 400,
+    val isItalic: Boolean = false,
+    val sizeBytes: Long = 0L
+)
+
 enum class ScreenWidthTier {
     COMPACT,
     MEDIUM,

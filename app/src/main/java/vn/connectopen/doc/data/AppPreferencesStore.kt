@@ -22,6 +22,7 @@ data class StoredAppState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val readerCanvasTheme: ReaderCanvasTheme = ReaderCanvasTheme.FOLLOW_APP,
+    val readerFontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT,
     val fontSizeSp: Float = 16f,
     val pdfNightInvert: Boolean = true,
     val freezeHeaderRow: Boolean = true,
@@ -45,6 +46,9 @@ class AppPreferencesStore(private val context: Context) {
             readerCanvasTheme = runCatching {
                 ReaderCanvasTheme.valueOf(prefs[KEY_CANVAS_THEME] ?: ReaderCanvasTheme.FOLLOW_APP.name)
             }.getOrDefault(ReaderCanvasTheme.FOLLOW_APP),
+            readerFontPreset = runCatching {
+                ReaderFontPreset.valueOf(prefs[KEY_FONT_PRESET] ?: ReaderFontPreset.DOCUMENT_DEFAULT.name)
+            }.getOrDefault(ReaderFontPreset.DOCUMENT_DEFAULT),
             fontSizeSp = (prefs[KEY_FONT_SIZE] ?: 16f).coerceIn(13f, 24f),
             pdfNightInvert = prefs[KEY_PDF_INVERT] ?: true,
             freezeHeaderRow = prefs[KEY_FREEZE_HEADER] ?: true,
@@ -76,6 +80,10 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setReaderCanvasTheme(theme: ReaderCanvasTheme) {
         store.edit { it[KEY_CANVAS_THEME] = theme.name }
+    }
+
+    suspend fun setReaderFontPreset(preset: ReaderFontPreset) {
+        store.edit { it[KEY_FONT_PRESET] = preset.name }
     }
 
     suspend fun setFontSizeSp(size: Float) {
@@ -196,6 +204,7 @@ class AppPreferencesStore(private val context: Context) {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val KEY_CANVAS_THEME = stringPreferencesKey("canvas_theme")
+        private val KEY_FONT_PRESET = stringPreferencesKey("reader_font_preset")
         private val KEY_FONT_SIZE = floatPreferencesKey("font_size_sp")
         private val KEY_PDF_INVERT = booleanPreferencesKey("pdf_night_invert")
         private val KEY_FREEZE_HEADER = booleanPreferencesKey("freeze_header_row")

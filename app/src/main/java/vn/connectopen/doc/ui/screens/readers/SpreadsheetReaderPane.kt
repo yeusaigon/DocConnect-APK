@@ -35,6 +35,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
+import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.ui.components.OfflineRichWebView
 import vn.connectopen.doc.ui.components.OfflineWebViewController
@@ -48,6 +49,7 @@ fun SpreadsheetReaderPane(
     activeSheetIndex: Int,
     onSelectSheet: (Int) -> Unit,
     surface: ReaderSurfaceColors,
+    fontPreset: ReaderFontPreset,
     freezeHeaderRow: Boolean,
     searchQuery: String,
     webController: OfflineWebViewController,
@@ -80,10 +82,10 @@ fun SpreadsheetReaderPane(
             webController.evaluateJs("window.selectSheet($safeIndex);")
         }
     }
-    LaunchedEffect(useSheetJs, sheetJsReady, surface.isDarkSurface, freezeHeaderRow) {
+    LaunchedEffect(useSheetJs, sheetJsReady, surface.isDarkSurface, freezeHeaderRow, fontPreset) {
         if (useSheetJs && sheetJsReady) {
             webController.evaluateJs(
-                "window.setSheetTheme(${surface.isDarkSurface});window.setFreezeHeader($freezeHeaderRow);"
+                "window.setSheetTheme(${surface.isDarkSurface});window.setFreezeHeader($freezeHeaderRow);window.setFontPreset('${fontPreset.jsKey}');"
             )
         }
     }
@@ -148,6 +150,7 @@ fun SpreadsheetReaderPane(
                 val opts = JSONObject().apply {
                     put("dark", surface.isDarkSurface)
                     put("freeze", freezeHeaderRow)
+                    put("fontPreset", fontPreset.jsKey)
                     put("sheetIndex", safeIndex)
                     put("searchQuery", searchQuery)
                 }.toString()
@@ -181,12 +184,13 @@ fun SpreadsheetReaderPane(
                 )
             }
         } else {
-            val html = remember(activeSheet, surface.isDarkSurface, freezeHeaderRow, searchQuery) {
+            val html = remember(activeSheet, surface.isDarkSurface, freezeHeaderRow, searchQuery, fontPreset) {
                 RichOfficeHtmlRenderer.renderSpreadsheetHtml(
                     sheet = activeSheet,
                     darkCanvas = surface.isDarkSurface,
                     freezeHeader = freezeHeaderRow,
-                    searchQuery = searchQuery
+                    searchQuery = searchQuery,
+                    fontPreset = fontPreset
                 )
             }
             OfflineRichWebView(

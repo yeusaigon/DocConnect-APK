@@ -207,13 +207,27 @@ class MainActivity : ComponentActivity() {
 private val SUPPORTED_DOC_MIMES = arrayOf(
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.oasis.opendocument.text",
+    "application/rtf",
+    "text/rtf",
     "application/msword",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.ms-excel",
+    "application/vnd.oasis.opendocument.spreadsheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.ms-powerpoint",
     "text/*",
     "application/csv"
+)
+
+private val FONT_IMPORT_MIMES = arrayOf(
+    "font/ttf",
+    "font/otf",
+    "font/woff2",
+    "application/x-font-ttf",
+    "application/x-font-otf",
+    "application/octet-stream",
+    "*/*"
 )
 
 private val OFFICE_MEDIA_MIMES = arrayOf(
@@ -288,6 +302,10 @@ private fun DocConnectAppShell(
     val openFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri -> if (treeUri != null) viewModel.addAuthorizedFolder(treeUri) }
+
+    val importFontsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> if (uris.isNotEmpty()) viewModel.importCustomFonts(uris) }
 
     val requestFullDeviceScan: () -> Unit = {
         if (DeviceDocumentScanner.needsLegacyReadPermission()) {
@@ -425,6 +443,7 @@ private fun DocConnectAppShell(
                 onExportPdfPagePng = viewModel::exportAndSharePdfPagePng,
                 onPrintDocument = { viewModel.printActiveDocument(context) },
                 onCanvasThemeChange = viewModel::setReaderCanvasTheme,
+                onFontPresetChange = viewModel::setReaderFontPreset,
                 onFontSizeChange = viewModel::setFontSizeSp,
                 onPdfNightInvertChange = viewModel::setPdfNightInvert,
                 onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
@@ -605,6 +624,7 @@ private fun DocConnectAppShell(
                                         onExportPdfPagePng = viewModel::exportAndSharePdfPagePng,
                                         onPrintDocument = { viewModel.printActiveDocument(context) },
                                         onCanvasThemeChange = viewModel::setReaderCanvasTheme,
+                                        onFontPresetChange = viewModel::setReaderFontPreset,
                                         onFontSizeChange = viewModel::setFontSizeSp,
                                         onPdfNightInvertChange = viewModel::setPdfNightInvert,
                                         onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
@@ -704,6 +724,9 @@ private fun DocConnectAppShell(
                             onThemeModeChange = viewModel::setThemeMode,
                             onDynamicColorChange = viewModel::setDynamicColorEnabled,
                             onCanvasThemeChange = viewModel::setReaderCanvasTheme,
+                            onFontPresetChange = viewModel::setReaderFontPreset,
+                            onImportCustomFonts = { importFontsLauncher.launch(FONT_IMPORT_MIMES) },
+                            onDeleteCustomFont = viewModel::deleteCustomFont,
                             onFontSizeChange = viewModel::setFontSizeSp,
                             onPdfNightInvertChange = viewModel::setPdfNightInvert,
                             onFreezeHeaderChange = viewModel::setFreezeHeaderRow,

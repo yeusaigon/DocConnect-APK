@@ -249,6 +249,17 @@
     <string name="color_material_you">Wallpaper</string>
 
     <string name="settings_reading_defaults">Reader defaults</string>
+    <string name="settings_fonts_section">Typography &amp; Custom Fonts</string>
+    <string name="font_preset_default">Office</string>
+    <string name="font_preset_system">System</string>
+    <string name="font_preset_bevietnam">Be Vietnam</string>
+    <string name="font_preset_serif">Times VN</string>
+    <string name="builtin_fonts_summary">6 MS-Office metric fonts: Tinos · Caladea · Carlito · Arimo · Cousine · Be Vietnam Pro</string>
+    <string name="custom_fonts_count">Custom fonts (%1$d)</string>
+    <string name="import_custom_fonts_cta">Import .ttf/.otf</string>
+    <string name="remove_font">Remove font</string>
+    <string name="custom_fonts_imported_toast">✓ Imported %1$d custom fonts</string>
+    <string name="custom_fonts_invalid_toast">Please select valid .ttf or .otf font files.</string>
     <string name="settings_storage">Storage &amp; Cache</string>
     <string name="cache_summary_format">%1$d cached offline files (%2$s)</string>
     <string name="clear_cache">Clear cache</string>

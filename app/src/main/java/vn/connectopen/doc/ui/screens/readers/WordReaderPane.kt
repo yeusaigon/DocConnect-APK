@@ -39,6 +39,7 @@ import vn.connectopen.doc.R
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
+import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.ui.components.OfflineRichWebView
 import vn.connectopen.doc.ui.components.OfflineWebViewController
@@ -52,6 +53,7 @@ fun WordReaderPane(
     doc: ParsedDocument.WordDocument,
     surface: ReaderSurfaceColors,
     canvasTheme: ReaderCanvasTheme,
+    fontPreset: ReaderFontPreset,
     fontSizeSp: Float,
     searchQuery: String,
     webController: OfflineWebViewController,
@@ -83,10 +85,10 @@ fun WordReaderPane(
     val fontScale = (fontSizeSp / 15f).coerceIn(0.8f, 2.0f)
 
     // Smoothly apply live UI controls to Pro DOCX engine without reloading the WebView
-    LaunchedEffect(canUseProDocxEngine, engineReady, modeName, themeName, fontScale) {
+    LaunchedEffect(canUseProDocxEngine, engineReady, modeName, themeName, fontScale, fontPreset) {
         if (canUseProDocxEngine && engineReady) {
             webController.evaluateJs(
-                "window.setDocTheme('$themeName');window.setDocMode('$modeName');window.setFontScale(${String.format(Locale.US, "%.2f", fontScale)});"
+                "window.setDocTheme('$themeName');window.setDocMode('$modeName');window.setFontScale(${String.format(Locale.US, "%.2f", fontScale)});window.setFontPreset('${fontPreset.jsKey}');"
             )
         }
     }
@@ -208,6 +210,7 @@ fun WordReaderPane(
                         put("mode", modeName)
                         put("theme", themeName)
                         put("fontScale", fontScale.toDouble())
+                        put("fontPreset", fontPreset.jsKey)
                         put("searchQuery", searchQuery)
                     }.toString()
                     "window.bootFromStream('https://offline.docconnect.local/doc', $opts);"
@@ -234,14 +237,15 @@ fun WordReaderPane(
                     )
                 }
             } else {
-                val html = remember(doc, a4PageMode, surface.isDarkSurface, isSepia, fontSizeSp, searchQuery) {
+                val html = remember(doc, a4PageMode, surface.isDarkSurface, isSepia, fontSizeSp, searchQuery, fontPreset) {
                     RichOfficeHtmlRenderer.renderWordHtml(
                         doc = doc,
                         a4PageMode = a4PageMode,
                         darkCanvas = surface.isDarkSurface,
                         sepiaCanvas = isSepia,
                         fontSizeSp = fontSizeSp,
-                        searchQuery = searchQuery
+                        searchQuery = searchQuery,
+                        fontPreset = fontPreset
                     )
                 }
                 OfflineRichWebView(

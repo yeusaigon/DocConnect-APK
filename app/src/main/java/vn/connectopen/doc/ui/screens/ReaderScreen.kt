@@ -83,6 +83,7 @@ import vn.connectopen.doc.R
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
+import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.components.ConciseBanner
@@ -118,6 +119,7 @@ fun ReaderScreen(
     onExportPdfPagePng: (Int) -> Unit,
     onPrintDocument: () -> Unit,
     onCanvasThemeChange: (ReaderCanvasTheme) -> Unit,
+    onFontPresetChange: (ReaderFontPreset) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     onPdfNightInvertChange: (Boolean) -> Unit,
     onFreezeHeaderChange: (Boolean) -> Unit,
@@ -215,6 +217,7 @@ fun ReaderScreen(
                     doc = doc,
                     surface = surface,
                     canvasTheme = state.readerCanvasTheme,
+                    fontPreset = state.readerFontPreset,
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
                     webController = webController,
@@ -235,6 +238,7 @@ fun ReaderScreen(
                     activeSheetIndex = activeSheetIndex,
                     onSelectSheet = { activeSheetIndex = it },
                     surface = surface,
+                    fontPreset = state.readerFontPreset,
                     freezeHeaderRow = state.freezeHeaderRow,
                     searchQuery = inDocQuery,
                     webController = webController,
@@ -559,6 +563,44 @@ fun ReaderScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+                    }
+                }
+
+                if (doc is ParsedDocument.WordDocument || doc is ParsedDocument.SpreadsheetDocument) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            ReaderFontPreset.DOCUMENT_DEFAULT to R.string.font_preset_default,
+                            ReaderFontPreset.SYSTEM_ANDROID to R.string.font_preset_system,
+                            ReaderFontPreset.BE_VIETNAM_PRO to R.string.font_preset_bevietnam,
+                            ReaderFontPreset.CLASSIC_SERIF to R.string.font_preset_serif
+                        ).forEach { (preset, labelRes) ->
+                            val selected = state.readerFontPreset == preset
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .clickable { onFontPresetChange(preset) },
+                                shape = RoundedCornerShape(11.dp),
+                                color = if (selected) palette.brandCobalt else palette.tonalButtonBg
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        color = if (selected) Color.White else palette.textPrimary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }

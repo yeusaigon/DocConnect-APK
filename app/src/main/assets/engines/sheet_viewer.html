@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
   <link rel="stylesheet" href="https://offline.docconnect.local/assets/engines/fonts.css" />
+  <link rel="stylesheet" href="https://offline.docconnect.local/user-fonts/custom.css" />
   <style>
     :root {
       --bg: #FFFFFF;
@@ -38,6 +39,9 @@
       font-family: 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif;
       font-size: 13px;
     }
+    body.font-system, body.font-system table { font-family: system-ui, -apple-system, 'Roboto', sans-serif !important; }
+    body.font-bevietnam, body.font-bevietnam table { font-family: 'Be Vietnam Pro', 'Arimo', sans-serif !important; }
+    body.font-serif, body.font-serif table { font-family: 'Times New Roman', 'Tinos', Georgia, serif !important; }
     table {
       border-collapse: separate;
       border-spacing: 0;
@@ -239,6 +243,13 @@
         document.body.classList.toggle('freeze', !!freeze);
       };
 
+      window.setFontPreset = function (preset) {
+        document.body.classList.remove('font-system', 'font-bevietnam', 'font-serif');
+        if (preset === 'system') document.body.classList.add('font-system');
+        else if (preset === 'bevietnam') document.body.classList.add('font-bevietnam');
+        else if (preset === 'serif') document.body.classList.add('font-serif');
+      };
+
       window.selectSheet = function (index) {
         if (!workbook || !workbook.SheetNames || !workbook.SheetNames.length) return;
         const safeIdx = Math.max(0, Math.min(index, workbook.SheetNames.length - 1));
@@ -367,6 +378,7 @@
           if (opts) {
             window.setSheetTheme(!!opts.dark);
             window.setFreezeHeader(!!opts.freeze);
+            if (opts.fontPreset) window.setFontPreset(opts.fontPreset);
             currentQuery = (opts.searchQuery || '').trim();
           }
           const resp = await fetch(docUrl);

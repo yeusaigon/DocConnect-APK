@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
   <link rel="stylesheet" href="https://offline.docconnect.local/assets/engines/fonts.css" />
+  <link rel="stylesheet" href="https://offline.docconnect.local/user-fonts/custom.css" />
   <style>
     :root {
       --desk-bg: #DCE3EE;
@@ -129,6 +130,27 @@
       width: 100% !important;
     }
     /* Search highlighting */
+    body.font-system .docx-wrapper > section.docx,
+    body.font-system .docx-wrapper > section.docx p,
+    body.font-system .docx-wrapper > section.docx span,
+    body.font-system .docx-wrapper > section.docx td,
+    body.font-system .docx-wrapper > section.docx th {
+      font-family: system-ui, -apple-system, 'Roboto', sans-serif !important;
+    }
+    body.font-bevietnam .docx-wrapper > section.docx,
+    body.font-bevietnam .docx-wrapper > section.docx p,
+    body.font-bevietnam .docx-wrapper > section.docx span,
+    body.font-bevietnam .docx-wrapper > section.docx td,
+    body.font-bevietnam .docx-wrapper > section.docx th {
+      font-family: 'Be Vietnam Pro', 'Arimo', sans-serif !important;
+    }
+    body.font-serif .docx-wrapper > section.docx,
+    body.font-serif .docx-wrapper > section.docx p,
+    body.font-serif .docx-wrapper > section.docx span,
+    body.font-serif .docx-wrapper > section.docx td,
+    body.font-serif .docx-wrapper > section.docx th {
+      font-family: 'Times New Roman', 'Tinos', Georgia, serif !important;
+    }
     mark.dc-hit {
       background: #FDE047 !important;
       color: #111827 !important;
@@ -536,6 +558,13 @@
         document.documentElement.style.setProperty('--font-scale', String(currentFontScale));
       };
 
+      window.setFontPreset = function (preset) {
+        document.body.classList.remove('font-system', 'font-bevietnam', 'font-serif');
+        if (preset === 'system') document.body.classList.add('font-system');
+        else if (preset === 'bevietnam') document.body.classList.add('font-bevietnam');
+        else if (preset === 'serif') document.body.classList.add('font-serif');
+      };
+
       function clearSearchHighlights() {
         searchHits.forEach(m => {
           const parent = m.parentNode;
@@ -626,6 +655,7 @@
             if (initOpts.theme) window.setDocTheme(initOpts.theme);
             if (initOpts.mode) window.setDocMode(initOpts.mode);
             if (initOpts.fontScale) window.setFontScale(initOpts.fontScale);
+            if (initOpts.fontPreset) window.setFontPreset(initOpts.fontPreset);
           }
           const { buffer, meta } = await preprocessDocx(rawBuffer);
           container.innerHTML = '';

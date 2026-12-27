@@ -251,6 +251,17 @@
     <string name="color_material_you">Hình nền máy</string>
 
     <string name="settings_reading_defaults">Trình đọc mặc định</string>
+    <string name="settings_fonts_section">Font chữ &amp; Font cá nhân</string>
+    <string name="font_preset_default">Gốc Office</string>
+    <string name="font_preset_system">Hệ thống</string>
+    <string name="font_preset_bevietnam">Be Vietnam</string>
+    <string name="font_preset_serif">Times VN</string>
+    <string name="builtin_fonts_summary">Sẵn 6 họ khớp MS Office: Tinos · Caladea · Carlito · Arimo · Cousine · Be Vietnam Pro</string>
+    <string name="custom_fonts_count">Font cá nhân (%1$d)</string>
+    <string name="import_custom_fonts_cta">Nạp .ttf/.otf</string>
+    <string name="remove_font">Xóa font</string>
+    <string name="custom_fonts_imported_toast">✓ Đã nạp %1$d font cá nhân</string>
+    <string name="custom_fonts_invalid_toast">Vui lòng chọn tệp font .ttf hoặc .otf hợp lệ.</string>
     <string name="settings_storage">Lưu trữ &amp; Bộ nhớ đệm</string>
     <string name="cache_summary_format">%1$d tệp lưu offline (%2$s)</string>
     <string name="clear_cache">Dọn bộ nhớ đệm</string>

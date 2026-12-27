@@ -22,11 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ReaderCanvasTheme
+import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.ThemeMode
 import vn.connectopen.doc.ui.DocUiState
@@ -57,6 +61,9 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onCanvasThemeChange: (ReaderCanvasTheme) -> Unit,
+    onFontPresetChange: (ReaderFontPreset) -> Unit,
+    onImportCustomFonts: () -> Unit,
+    onDeleteCustomFont: (String) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     onPdfNightInvertChange: (Boolean) -> Unit,
     onFreezeHeaderChange: (Boolean) -> Unit,
@@ -311,6 +318,146 @@ fun SettingsScreen(
                             checked = state.freezeHeaderRow,
                             onCheckedChange = onFreezeHeaderChange
                         )
+                    }
+                }
+
+                SettingsGroupCard(title = stringResource(R.string.settings_fonts_section)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                ReaderFontPreset.DOCUMENT_DEFAULT to R.string.font_preset_default,
+                                ReaderFontPreset.SYSTEM_ANDROID to R.string.font_preset_system,
+                                ReaderFontPreset.BE_VIETNAM_PRO to R.string.font_preset_bevietnam,
+                                ReaderFontPreset.CLASSIC_SERIF to R.string.font_preset_serif
+                            ).forEach { (preset, labelRes) ->
+                                val selected = state.readerFontPreset == preset
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 42.dp)
+                                        .clickable { onFontPresetChange(preset) },
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (selected) palette.brandContainer else palette.tonalButtonBg,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) palette.brandCobalt else palette.surfaceStroke
+                                    )
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            color = if (selected) palette.brandCobalt else palette.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.builtin_fonts_summary),
+                            color = palette.textSecondary,
+                            fontSize = 12.sp
+                        )
+
+                        HorizontalDivider(color = palette.dividerSep)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.custom_fonts_count, state.customFonts.size),
+                                color = palette.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilledTonalButton(
+                                onClick = onImportCustomFonts,
+                                modifier = Modifier.defaultMinSize(minHeight = 42.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = palette.brandContainer,
+                                    contentColor = palette.brandCobalt
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FontDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.import_custom_fonts_cta),
+                                    modifier = Modifier.padding(start = 6.dp),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        state.customFonts.forEach { font ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(11.dp),
+                                color = palette.surface
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = font.familyName,
+                                            color = palette.textPrimary,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val styleTag = buildString {
+                                            append(if (font.weight >= 700) "Bold" else "Regular")
+                                            if (font.isItalic) append(" Italic")
+                                            append(" · ")
+                                            append(TextNormalizeUtils.formatFileSize(font.sizeBytes))
+                                        }
+                                        Text(
+                                            text = styleTag,
+                                            color = palette.textSecondary,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteCustomFont(font.fileName) },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = stringResource(R.string.remove_font),
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

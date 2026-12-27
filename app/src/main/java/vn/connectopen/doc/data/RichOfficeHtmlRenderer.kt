@@ -31,7 +31,8 @@ object RichOfficeHtmlRenderer {
         darkCanvas: Boolean,
         sepiaCanvas: Boolean,
         fontSizeSp: Float,
-        searchQuery: String
+        searchQuery: String,
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
     ): String {
         val deskBg = when {
             darkCanvas -> "#0B0F19"
@@ -51,18 +52,30 @@ object RichOfficeHtmlRenderer {
         val borderColor = if (darkCanvas) "#334155" else "#94A3B8"
         val basePt = fontSizeSp.coerceIn(11f, 32f)
 
+        val wordFontCss = when (fontPreset) {
+            ReaderFontPreset.SYSTEM_ANDROID -> "system-ui, -apple-system, 'Roboto', sans-serif"
+            ReaderFontPreset.BE_VIETNAM_PRO -> "'Be Vietnam Pro', 'Arimo', sans-serif"
+            ReaderFontPreset.CLASSIC_SERIF -> "'Times New Roman', 'Tinos', Georgia, serif"
+            ReaderFontPreset.DOCUMENT_DEFAULT -> if (a4PageMode) {
+                "'Times New Roman', 'Tinos', Georgia, serif"
+            } else {
+                "'Be Vietnam Pro', 'Calibri', 'Carlito', 'Arimo', sans-serif"
+            }
+        }
+
         val sb = StringBuilder(8192)
         sb.append(
             """
             <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/>
             <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"/>
             <link rel="stylesheet" href="$LOCAL_ORIGIN/assets/engines/fonts.css"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/user-fonts/custom.css"/>
             <style>
               * { box-sizing: border-box; }
               html, body {
                 margin: 0; padding: 0;
                 background: $deskBg; color: $fgColor;
-                font-family: ${if (a4PageMode) "'Times New Roman', 'Tinos', Georgia, serif" else "'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"};
+                font-family: $wordFontCss;
                 font-size: ${basePt}px; line-height: 1.54;
                 -webkit-text-size-adjust: 100%;
               }
@@ -239,7 +252,8 @@ object RichOfficeHtmlRenderer {
         sheet: SpreadsheetSheet,
         darkCanvas: Boolean,
         freezeHeader: Boolean,
-        searchQuery: String
+        searchQuery: String,
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
     ): String {
         val bg = if (darkCanvas) "#0B0F19" else "#FFFFFF"
         val fg = if (darkCanvas) "#E5ECF6" else "#0F172A"
@@ -283,18 +297,26 @@ object RichOfficeHtmlRenderer {
             }
         }
 
+        val sheetFontCss = when (fontPreset) {
+            ReaderFontPreset.SYSTEM_ANDROID -> "system-ui, -apple-system, 'Roboto', sans-serif"
+            ReaderFontPreset.BE_VIETNAM_PRO -> "'Be Vietnam Pro', 'Arimo', sans-serif"
+            ReaderFontPreset.CLASSIC_SERIF -> "'Times New Roman', 'Tinos', Georgia, serif"
+            ReaderFontPreset.DOCUMENT_DEFAULT -> "'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"
+        }
+
         val sb = StringBuilder(24576)
         sb.append(
             """
             <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/>
             <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"/>
             <link rel="stylesheet" href="$LOCAL_ORIGIN/assets/engines/fonts.css"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/user-fonts/custom.css"/>
             <style>
               * { box-sizing: border-box; }
               html, body {
                 margin: 0; padding: 0;
                 background: $bg; color: $fg;
-                font-family: 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif;
+                font-family: $sheetFontCss;
                 font-size: 13px;
               }
               table { border-collapse: separate; border-spacing: 0; table-layout: fixed; }
@@ -512,6 +534,7 @@ object RichOfficeHtmlRenderer {
             <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/>
             <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"/>
             <link rel="stylesheet" href="$LOCAL_ORIGIN/assets/engines/fonts.css"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/user-fonts/custom.css"/>
             <style>
               * { box-sizing: border-box; margin: 0; padding: 0; }
               html, body {

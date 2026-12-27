@@ -6,8 +6,12 @@ Thuộc hệ sinh thái **Connect Open** (`vn.connectopen.doc`) — Tác giả: 
 
 ---
 
-## Điểm mới nổi bật trong `v5.0.0` (Hybrid Open-Source Pro Engine)
+## Điểm mới nổi bật trong `v5.1.0` (Hệ thống Font 3 tầng & Hybrid Pro Engine)
 
+- **Hệ thống Font chữ 3 tầng (Chuẩn Google Play · Nhẹ hơn `v5.0`):**
+  - **Tầng 1 — Font cá nhân từ máy (`.ttf` / `.otf` / `.woff2`):** Cho phép tự nạp các file font người dùng có sẵn (ví dụ *Times New Roman*, *VNI*, *UTM*, *SF Pro*...) trong **Cài đặt → Font chữ**; tự đọc bảng tên nhị phân OpenType/TrueType để nhận diện họ font & Bold/Italic, ưu tiên ghi đè cục bộ 100% offline.
+  - **Tầng 2 — 6 bộ font mã nguồn mở khớp 1:1 kích thước MS Office (chỉ `968 KB`):** **Tinos** (*Times New Roman*), **Caladea** (*Cambria/Georgia*), **Carlito** (*Calibri/Aptos/Segoe UI*), **Arimo** (*Arial/Tahoma/Verdana*), **Cousine** (*Courier New/Consolas*) và **Be Vietnam Pro**.
+  - **Tầng 3 — Chuyển nhanh 4 chế độ Font trong Cài đặt & Menu đọc `⋮`:** *Gốc Office* · *Hệ thống Android (`Roboto`)* · *Be Vietnam* · *Times VN*.
 - **Word chuẩn văn bản hành chính Việt Nam (`.docx`, `.odt`, `.rtf`):**
   - Tích hợp lõi mã nguồn mở **`docx-preview` (Apache 2.0)** + **`JSZip`** chạy 100% offline qua luồng cục bộ (0 Base64, không phình RAM) kết hợp 3 bản vá chuyên sâu cho văn bản Việt Nam: hiển thị sắc nét đường gạch ngang VML `<v:line>` dưới Quốc hiệu/Tiêu đề, giữ đúng vị trí ảnh nổi `<wp:anchor>` và căn chuẩn bảng không viền / bảng chữ ký `<w:tblInd>`.
   - Đóng gói bộ font tiếng Việt mã nguồn mở khớp 1:1 kích thước MS Office (**Tinos** = *Times New Roman*, **Carlito** = *Calibri*, **Arimo** = *Arial*), chuyển nhanh **Trang A4 ↔ Di động**, bấm **Mục lục nhảy thẳng tới đoạn**, **Tìm kiếm có đếm `1/N` & nút ▲/▼**.

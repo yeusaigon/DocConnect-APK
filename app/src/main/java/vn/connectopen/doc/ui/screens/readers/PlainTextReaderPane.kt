@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Surface
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,12 +62,30 @@ fun PlainTextReaderPane(
     fontSizeSp: Float,
     searchQuery: String,
     onToggleChrome: () -> Unit,
+    onScrollDirection: (Boolean) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
+    val listState = rememberLazyListState()
     var localFontSp by remember(fontSizeSp) { mutableFloatStateOf(fontSizeSp) }
     var showSizePill by remember { mutableStateOf(false) }
+
+    var lastIndex by remember { mutableIntStateOf(0) }
+    var lastOffset by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
+        val idx = listState.firstVisibleItemIndex
+        val off = listState.firstVisibleItemScrollOffset
+        val movingDown = idx > lastIndex || (idx == lastIndex && off > lastOffset + 20)
+        val movingUp = idx < lastIndex || (idx == lastIndex && off < lastOffset - 26)
+        if (movingDown && (idx > 0 || off > 50)) {
+            onScrollDirection(true)
+        } else if (movingUp || (idx == 0 && off <= 10)) {
+            onScrollDirection(false)
+        }
+        lastIndex = idx
+        lastOffset = off
+    }
 
     LaunchedEffect(showSizePill, localFontSp) {
         if (showSizePill) {
@@ -101,6 +121,7 @@ fun PlainTextReaderPane(
     ) {
         SelectionContainer(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

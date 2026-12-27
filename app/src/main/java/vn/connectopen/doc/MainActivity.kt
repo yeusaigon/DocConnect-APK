@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +27,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,10 +55,8 @@ import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,8 +65,6 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -74,11 +73,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -92,11 +86,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -108,11 +105,15 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
 import kotlinx.coroutines.launch
 import vn.connectopen.doc.data.DeviceDocumentScanner
+import vn.connectopen.doc.data.DeviceLayoutMode
+import vn.connectopen.doc.data.DevicePostureResolver
 import vn.connectopen.doc.data.DocFormat
+import vn.connectopen.doc.data.HingeGeometry
 import vn.connectopen.doc.data.LibraryFilter
-import vn.connectopen.doc.data.ScreenWidthTier
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.DocViewModel
 import vn.connectopen.doc.ui.MainTab
@@ -140,13 +141,38 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.uiState.collectAsState()
+            val density = LocalDensity.current
+            var hinge by remember { mutableStateOf(HingeGeometry()) }
+
+            LaunchedEffect(this) {
+                WindowInfoTracker.getOrCreate(this@MainActivity)
+                    .windowLayoutInfo(this@MainActivity)
+                    .collect { info ->
+                        val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                        hinge = if (fold != null) {
+                            val isVert = fold.orientation == FoldingFeature.Orientation.VERTICAL
+                            val sizePx = if (isVert) fold.bounds.width() else fold.bounds.height()
+                            HingeGeometry(
+                                isPresent = true,
+                                isVertical = isVert,
+                                isHalfOpened = fold.state == FoldingFeature.State.HALF_OPENED,
+                                isSeparating = fold.isSeparating,
+                                hingeSizeDp = with(density) { sizePx.toDp().value.toInt().coerceAtLeast(12) }
+                            )
+                        } else {
+                            HingeGeometry()
+                        }
+                    }
+            }
+
             DocConnectTheme(
                 themeMode = state.themeMode,
                 dynamicColorEnabled = state.dynamicColorEnabled
             ) {
                 DocConnectAppShell(
                     viewModel = viewModel,
-                    state = state
+                    state = state,
+                    hinge = hinge
                 )
             }
         }
@@ -190,6 +216,12 @@ private val SUPPORTED_DOC_MIMES = arrayOf(
     "application/csv"
 )
 
+private val OFFICE_MEDIA_MIMES = arrayOf(
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+)
+
 private val EXCEL_MIMES = arrayOf(
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.ms-excel",
@@ -198,23 +230,33 @@ private val EXCEL_MIMES = arrayOf(
     "application/csv"
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DocConnectAppShell(
     viewModel: DocViewModel,
-    state: DocUiState
+    state: DocUiState,
+    hinge: HingeGeometry
 ) {
     val palette = LocalBrandPalette.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val config = LocalConfiguration.current
     val layoutDir = LocalLayoutDirection.current
-    val tier = ScreenWidthTier.fromWidthDp(config.screenWidthDp)
-    val isExpanded = tier == ScreenWidthTier.EXPANDED
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val listDetailNavigator = rememberListDetailPaneScaffoldNavigator<String>()
+
+    val layoutMode = remember(config.screenWidthDp, config.screenHeightDp, config.smallestScreenWidthDp, hinge) {
+        DevicePostureResolver.resolve(
+            widthDp = config.screenWidthDp,
+            heightDp = config.screenHeightDp,
+            smallestWidthDp = config.smallestScreenWidthDp,
+            hinge = hinge
+        )
+    }
+    val usesDualPane = layoutMode.usesDualPaneLibrary
+    val isTabletop = layoutMode == DeviceLayoutMode.FOLDABLE_TABLETOP
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     var showLibrarySearch by rememberSaveable { mutableStateOf(false) }
 
@@ -222,7 +264,6 @@ private fun DocConnectAppShell(
         DeviceDocumentScanner.canUseAllFilesToggle() || DeviceDocumentScanner.needsLegacyReadPermission()
     }
 
-    // Auto-scan the moment user grants All Files Access in Settings and returns to the app
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -237,26 +278,16 @@ private fun DocConnectAppShell(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         viewModel.refreshDeviceScanPermission(autoScanIfNewlyGranted = true)
-        if (granted) {
-            viewModel.rescanAllSources(silent = false)
-        }
+        if (granted) viewModel.rescanAllSources(silent = false)
     }
 
     val openDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.openUri(uri, enterFullscreen = !isExpanded)
-        }
-    }
+    ) { uri -> if (uri != null) viewModel.openUri(uri, enterFullscreen = !usesDualPane) }
 
     val openFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
-    ) { treeUri ->
-        if (treeUri != null) {
-            viewModel.addAuthorizedFolder(treeUri)
-        }
-    }
+    ) { treeUri -> if (treeUri != null) viewModel.addAuthorizedFolder(treeUri) }
 
     val requestFullDeviceScan: () -> Unit = {
         if (DeviceDocumentScanner.needsLegacyReadPermission()) {
@@ -265,11 +296,10 @@ private fun DocConnectAppShell(
             if (DeviceDocumentScanner.hasDeviceScanPermission(context)) {
                 viewModel.rescanAllSources(silent = false)
             } else {
-                val primaryIntent = DeviceDocumentScanner.buildAllFilesAccessIntent(context)
-                runCatching { context.startActivity(primaryIntent) }
-                    .onFailure {
-                        runCatching { context.startActivity(DeviceDocumentScanner.buildAllFilesAccessFallbackIntent()) }
-                    }
+                val primary = DeviceDocumentScanner.buildAllFilesAccessIntent(context)
+                runCatching { context.startActivity(primary) }.onFailure {
+                    runCatching { context.startActivity(DeviceDocumentScanner.buildAllFilesAccessFallbackIntent()) }
+                }
             }
         } else {
             openFolderLauncher.launch(DeviceDocumentScanner.buildInitialFolderTreeUri("Download"))
@@ -280,41 +310,55 @@ private fun DocConnectAppShell(
         openFolderLauncher.launch(DeviceDocumentScanner.buildInitialFolderTreeUri(folderName))
     }
 
-    val imagesToPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris -> if (uris.isNotEmpty()) viewModel.convertImagesToPdf(uris) }
-
-    val mergePdfsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris -> if (uris.isNotEmpty()) viewModel.mergeSelectedPdfs(uris) }
-
-    val splitPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.prepareSplitPdf(uri) }
-
-    val openPdfOnlyLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.openUri(uri, enterFullscreen = true) }
-
-    val openExcelToCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.convertExcelUri(uri, toCsv = true) }
-
-    val openExcelToPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.convertExcelUri(uri, toCsv = false) }
-
-    val officeToPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.convertOfficeUriToPdf(uri) }
-
-    val pdfToTxtLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.extractPdfUriToTxt(uri) }
-
-    val printDocLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.printUriDirectly(uri, context) }
+    // Launchers for all 17 offline tools
+    val imagesToPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) viewModel.convertImagesToPdf(uris)
+    }
+    val officeToPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.convertOfficeUriToPdf(uri)
+    }
+    val openPdfOnlyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.openUri(uri, enterFullscreen = true)
+    }
+    val pdfToTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.extractPdfUriToTxt(uri)
+    }
+    val openExcelToCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.convertExcelUri(uri, toCsv = true)
+    }
+    val openExcelToPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.convertExcelUri(uri, toCsv = false)
+    }
+    val mergePdfsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) viewModel.mergeSelectedPdfs(uris)
+    }
+    val splitPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.prepareSplitPdf(uri)
+    }
+    val rotatePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.prepareRotatePdf(uri)
+    }
+    val watermarkPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.prepareWatermarkPdf(uri)
+    }
+    val pageNumPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.addPageNumbersToPdfUri(uri)
+    }
+    val compressPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.compressPdfUri(uri)
+    }
+    val protectPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.prepareProtectPdf(uri)
+    }
+    val unlockPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.prepareUnlockPdf(uri)
+    }
+    val extractMediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.extractOfficeMediaUri(uri)
+    }
+    val printDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.printUriDirectly(uri, context)
+    }
 
     LaunchedEffect(state.errorMessage, state.statusMessage) {
         val msg = state.errorMessage ?: state.statusMessage
@@ -328,11 +372,7 @@ private fun DocConnectAppShell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
-                    )
-                ),
+                .background(Brush.linearGradient(listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep))),
             contentAlignment = Alignment.Center
         ) {
             DocConnectLogoImage(size = 88.dp, cornerRadius = 22.dp)
@@ -356,10 +396,9 @@ private fun DocConnectAppShell(
                 )
             )
         }
-    } else if ((state.activeDocument != null || state.isLoadingDocument) && (!isExpanded || state.isReaderFullscreen)) {
-        // Fullscreen Immersive Reader (Phone & Tablet Expanded)
+    } else if ((state.activeDocument != null || state.isLoadingDocument) && (!usesDualPane || state.isReaderFullscreen)) {
         BackHandler {
-            if (isExpanded) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
+            if (usesDualPane) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
         }
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -368,10 +407,11 @@ private fun DocConnectAppShell(
             ReaderScreen(
                 state = state,
                 ttsController = viewModel.ttsController,
-                isTabletExpanded = isExpanded,
+                isTabletExpanded = layoutMode.isTablet,
+                isTabletopPosture = isTabletop,
                 showBackButton = true,
                 onBack = {
-                    if (isExpanded) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
+                    if (usesDualPane) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
                 },
                 onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
                 onToggleReadAloud = viewModel::toggleReadAloud,
@@ -399,149 +439,113 @@ private fun DocConnectAppShell(
             )
         }
     } else {
-        // Hamburger Menu (≡) Drawer Architecture — maximizes vertical screen space on phones & tablets!
         val filteredDocs = remember(state.recentDocs, state.searchQuery, state.selectedFilter, state.pinnedOnly) {
             viewModel.filteredDocs()
         }
 
-        val drawerContent: @Composable () -> Unit = {
-            DocDrawerContent(
-                state = state,
-                supportsFullDeviceScan = supportsFullDeviceScan,
-                onSelectAllDocs = {
-                    viewModel.selectTab(MainTab.LIBRARY)
-                    viewModel.updateFilter(LibraryFilter.ALL, pinnedOnly = false)
-                    scope.launch { drawerState.close() }
-                },
-                onSelectPinned = {
-                    viewModel.selectTab(MainTab.LIBRARY)
-                    viewModel.setPinnedOnly(true)
-                    scope.launch { drawerState.close() }
-                },
-                onSelectFilter = { filter ->
-                    viewModel.selectTab(MainTab.LIBRARY)
-                    viewModel.updateFilter(filter, pinnedOnly = false)
-                    scope.launch { drawerState.close() }
-                },
-                onRequestFullScan = {
-                    scope.launch { drawerState.close() }
-                    requestFullDeviceScan()
-                },
-                onQuickFolder = { folder ->
-                    scope.launch { drawerState.close() }
-                    launchQuickFolder(folder)
-                },
-                onAddOtherFolder = {
-                    scope.launch { drawerState.close() }
-                    openFolderLauncher.launch(null)
-                },
-                onSelectTab = { tab ->
-                    viewModel.selectTab(tab)
-                    scope.launch { drawerState.close() }
-                }
-            )
-        }
-
-        val mainScaffoldContent: @Composable () -> Unit = {
+        val mainScaffold: @Composable () -> Unit = {
             Scaffold(
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 containerColor = palette.bgPrimary,
                 topBar = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
-                                )
-                            )
-                    ) {
-                        val headerTitle = when (state.selectedTab) {
-                            MainTab.LIBRARY -> when {
-                                state.pinnedOnly -> stringResource(R.string.filter_pinned)
-                                state.selectedFilter == LibraryFilter.PDF -> "PDF"
-                                state.selectedFilter == LibraryFilter.WORD -> "Word"
-                                state.selectedFilter == LibraryFilter.EXCEL -> "Excel / CSV"
-                                state.selectedFilter == LibraryFilter.SLIDES -> "Slide"
-                                state.selectedFilter == LibraryFilter.OTHER -> stringResource(R.string.filter_other)
-                                else -> stringResource(R.string.app_name)
-                            }
-                            MainTab.TOOLS -> stringResource(R.string.tools_title)
-                            MainTab.GUIDE -> stringResource(R.string.guide_title)
-                            MainTab.SETTINGS -> stringResource(R.string.nav_settings)
+                    val headerTitle = when (state.selectedTab) {
+                        MainTab.LIBRARY -> when {
+                            state.pinnedOnly -> stringResource(R.string.filter_pinned)
+                            state.selectedFilter == LibraryFilter.PDF -> "PDF"
+                            state.selectedFilter == LibraryFilter.WORD -> "Word"
+                            state.selectedFilter == LibraryFilter.EXCEL -> "Excel / CSV"
+                            state.selectedFilter == LibraryFilter.SLIDES -> "Slide"
+                            state.selectedFilter == LibraryFilter.OTHER -> stringResource(R.string.filter_other)
+                            else -> stringResource(R.string.app_name)
                         }
-                        TopAppBar(
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                                titleContentColor = Color.White,
-                                navigationIconContentColor = Color.White,
-                                actionIconContentColor = Color.White
-                            ),
-                            navigationIcon = {
-                                if (!isExpanded) {
-                                    IconButton(
-                                        onClick = { scope.launch { drawerState.open() } },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Menu,
-                                            contentDescription = stringResource(R.string.nav_menu)
-                                        )
-                                    }
-                                }
-                            },
-                            title = {
-                                Text(
-                                    text = headerTitle,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            actions = {
-                                if (state.selectedTab == MainTab.LIBRARY) {
-                                    IconButton(
-                                        onClick = { showLibrarySearch = !showLibrarySearch },
-                                        modifier = Modifier.size(46.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Search,
-                                            contentDescription = stringResource(R.string.search_documents_hint)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            if (state.hasDeviceScanAccess || state.authorizedFolders.isNotEmpty()) {
-                                                viewModel.rescanAllSources(silent = false)
-                                            } else {
-                                                requestFullDeviceScan()
-                                            }
-                                        },
-                                        modifier = Modifier.size(46.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Refresh,
-                                            contentDescription = stringResource(R.string.refresh_folders)
-                                        )
-                                    }
+                        MainTab.TOOLS -> stringResource(R.string.tools_title)
+                        MainTab.GUIDE -> stringResource(R.string.guide_title)
+                        MainTab.SETTINGS -> stringResource(R.string.nav_settings)
+                    }
+                    // Auto-hiding commercial gradient TopAppBar (slides away smoothly when scrolling!)
+                    TopAppBar(
+                        scrollBehavior = scrollBehavior,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = palette.brandCobalt,
+                            scrolledContainerColor = palette.brandDeep,
+                            titleContentColor = Color.White,
+                            navigationIconContentColor = Color.White,
+                            actionIconContentColor = Color.White
+                        ),
+                        navigationIcon = {
+                            if (!layoutMode.usesNavigationRail) {
+                                IconButton(
+                                    onClick = { scope.launch { drawerState.open() } },
+                                    modifier = Modifier.size(46.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.nav_menu))
                                 }
                             }
-                        )
-                    }
+                        },
+                        title = {
+                            Text(
+                                text = headerTitle,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        actions = {
+                            if (state.selectedTab == MainTab.LIBRARY) {
+                                IconButton(
+                                    onClick = { showLibrarySearch = !showLibrarySearch },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.search_documents_hint))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (state.hasDeviceScanAccess || state.authorizedFolders.isNotEmpty()) {
+                                            viewModel.rescanAllSources(silent = false)
+                                        } else {
+                                            requestFullDeviceScan()
+                                        }
+                                    },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.refresh_folders))
+                                }
+                            }
+                        }
+                    )
                 },
                 floatingActionButton = {
                     if (state.selectedTab == MainTab.LIBRARY) {
-                        FloatingActionButton(
-                            onClick = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
-                            containerColor = palette.brandCobalt,
-                            contentColor = Color.White,
-                            shape = RoundedCornerShape(16.dp)
+                        // Commercial Gradient FAB with Doc Lens Coral Accent Dot
+                        Surface(
+                            modifier = Modifier.clickable { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
+                            shape = RoundedCornerShape(17.dp),
+                            shadowElevation = 8.dp,
+                            color = Color.Transparent
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = stringResource(R.string.open_file)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .background(Brush.linearGradient(listOf(palette.brandBright, palette.brandCobalt)))
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFF7A59))
+                                )
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                                Text(
+                                    text = stringResource(R.string.open_file),
+                                    color = Color.White,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
                     }
                 }
@@ -549,110 +553,139 @@ private fun DocConnectAppShell(
                 val contentMod = Modifier.padding(innerPadding).fillMaxSize()
                 when (state.selectedTab) {
                     MainTab.LIBRARY -> {
-                        BackHandler(enabled = listDetailNavigator.canNavigateBack()) {
-                            scope.launch { listDetailNavigator.navigateBack() }
-                        }
-                        ListDetailPaneScaffold(
-                            directive = listDetailNavigator.scaffoldDirective,
-                            value = listDetailNavigator.scaffoldValue,
-                            modifier = contentMod,
-                            listPane = {
-                                AnimatedPane {
-                                    LibraryScreen(
+                        if (usesDualPane) {
+                            // Tablet Landscape (35/65) OR Foldable Book (hinge-aware gap so text never crosses the fold!)
+                            val hingeGap = if (layoutMode == DeviceLayoutMode.FOLDABLE_BOOK) hinge.hingeSizeDp.coerceAtLeast(12).dp else 1.dp
+                            val listWeight = if (layoutMode == DeviceLayoutMode.FOLDABLE_BOOK) 0.48f else 0.36f
+                            val detailWeight = 1f - listWeight
+
+                            Row(modifier = contentMod) {
+                                LibraryScreen(
+                                    state = state,
+                                    filteredDocs = filteredDocs,
+                                    showSearchBar = showLibrarySearch,
+                                    useTwoColumnGrid = false,
+                                    supportsFullDeviceScan = supportsFullDeviceScan,
+                                    onSearchChange = viewModel::updateSearchQuery,
+                                    onCloseSearch = { showLibrarySearch = false },
+                                    onFilterChange = { viewModel.updateFilter(it, pinnedOnly = false) },
+                                    onOpenPicker = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
+                                    onRequestFullDeviceScan = requestFullDeviceScan,
+                                    onQuickScanDownload = { launchQuickFolder("Download") },
+                                    onQuickScanDocuments = { launchQuickFolder("Documents") },
+                                    onSelectDoc = { doc -> viewModel.openEntry(doc, enterFullscreen = false) },
+                                    onTogglePin = viewModel::togglePin,
+                                    onShareDoc = viewModel::shareEntry,
+                                    onRemoveDoc = viewModel::removeRecent,
+                                    modifier = Modifier.weight(listWeight).fillMaxHeight()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(hingeGap)
+                                        .fillMaxHeight()
+                                        .background(palette.dividerSep)
+                                )
+                                Box(modifier = Modifier.weight(detailWeight).fillMaxHeight()) {
+                                    ReaderScreen(
                                         state = state,
-                                        filteredDocs = filteredDocs,
-                                        showSearchBar = showLibrarySearch,
-                                        supportsFullDeviceScan = supportsFullDeviceScan,
-                                        onSearchChange = viewModel::updateSearchQuery,
-                                        onCloseSearch = { showLibrarySearch = false },
-                                        onFilterChange = { viewModel.updateFilter(it, pinnedOnly = false) },
-                                        onOpenPicker = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
-                                        onRequestFullDeviceScan = requestFullDeviceScan,
-                                        onQuickScanDownload = { launchQuickFolder("Download") },
-                                        onQuickScanDocuments = { launchQuickFolder("Documents") },
-                                        onSelectDoc = { doc ->
-                                            viewModel.openEntry(doc, enterFullscreen = !isExpanded)
-                                            if (isExpanded) {
-                                                scope.launch {
-                                                    listDetailNavigator.navigateTo(ListDetailPaneScaffoldRole.Detail, doc.id)
-                                                }
-                                            }
-                                        },
-                                        onTogglePin = viewModel::togglePin,
-                                        onShareDoc = viewModel::shareEntry,
-                                        onRemoveDoc = viewModel::removeRecent
+                                        ttsController = viewModel.ttsController,
+                                        isTabletExpanded = false,
+                                        isTabletopPosture = false,
+                                        showBackButton = false,
+                                        onBack = {},
+                                        onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
+                                        onToggleReadAloud = viewModel::toggleReadAloud,
+                                        onSearchPdf = viewModel::searchActivePdf,
+                                        onJumpPdfPage = viewModel::requestJumpToPdfPage,
+                                        onPdfJumpHandled = viewModel::clearPdfJumpRequest,
+                                        onShareOriginal = viewModel::shareOriginalActiveDocument,
+                                        onConvertToPdf = viewModel::convertAndShareActiveAsPdf,
+                                        onExportToTxt = viewModel::exportAndShareActiveAsTxt,
+                                        onExportSheetCsv = viewModel::exportAndShareActiveSheetCsv,
+                                        onExportPdfPagePng = viewModel::exportAndSharePdfPagePng,
+                                        onPrintDocument = { viewModel.printActiveDocument(context) },
+                                        onCanvasThemeChange = viewModel::setReaderCanvasTheme,
+                                        onFontSizeChange = viewModel::setFontSizeSp,
+                                        onPdfNightInvertChange = viewModel::setPdfNightInvert,
+                                        onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
+                                        onFitWidthChange = viewModel::setFitWidthLocked,
+                                        onRenderPdfPage = viewModel::renderPdfPage,
+                                        onProgressChange = viewModel::updateReadingProgress
                                     )
-                                }
-                            },
-                            detailPane = {
-                                AnimatedPane {
-                                    Box(modifier = Modifier.fillMaxSize()) {
-                                        ReaderScreen(
-                                            state = state,
-                                            ttsController = viewModel.ttsController,
-                                            isTabletExpanded = false,
-                                            showBackButton = false,
-                                            onBack = {},
-                                            onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
-                                            onToggleReadAloud = viewModel::toggleReadAloud,
-                                            onSearchPdf = viewModel::searchActivePdf,
-                                            onJumpPdfPage = viewModel::requestJumpToPdfPage,
-                                            onPdfJumpHandled = viewModel::clearPdfJumpRequest,
-                                            onShareOriginal = viewModel::shareOriginalActiveDocument,
-                                            onConvertToPdf = viewModel::convertAndShareActiveAsPdf,
-                                            onExportToTxt = viewModel::exportAndShareActiveAsTxt,
-                                            onExportSheetCsv = viewModel::exportAndShareActiveSheetCsv,
-                                            onExportPdfPagePng = viewModel::exportAndSharePdfPagePng,
-                                            onPrintDocument = { viewModel.printActiveDocument(context) },
-                                            onCanvasThemeChange = viewModel::setReaderCanvasTheme,
-                                            onFontSizeChange = viewModel::setFontSizeSp,
-                                            onPdfNightInvertChange = viewModel::setPdfNightInvert,
-                                            onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
-                                            onFitWidthChange = viewModel::setFitWidthLocked,
-                                            onRenderPdfPage = viewModel::renderPdfPage,
-                                            onProgressChange = viewModel::updateReadingProgress
-                                        )
-                                        if (state.activeDocument != null && isExpanded) {
-                                            Surface(
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    .padding(16.dp),
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = palette.navSurface,
-                                                border = BorderStroke(1.dp, palette.surfaceStroke)
+                                    if (state.activeDocument != null) {
+                                        Surface(
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = palette.navSurface,
+                                            border = BorderStroke(1.dp, palette.surfaceStroke)
+                                        ) {
+                                            IconButton(
+                                                onClick = { viewModel.setReaderFullscreen(true) },
+                                                modifier = Modifier.size(46.dp)
                                             ) {
-                                                IconButton(
-                                                    onClick = { viewModel.setReaderFullscreen(true) },
-                                                    modifier = Modifier.size(48.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.OpenInFull,
-                                                        contentDescription = stringResource(R.string.expand_fullscreen),
-                                                        tint = palette.brandCobalt
-                                                    )
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Outlined.OpenInFull,
+                                                    contentDescription = stringResource(R.string.expand_fullscreen),
+                                                    tint = palette.brandCobalt
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
-                        )
+                        } else {
+                            LibraryScreen(
+                                state = state,
+                                filteredDocs = filteredDocs,
+                                showSearchBar = showLibrarySearch,
+                                useTwoColumnGrid = layoutMode.usesTwoColumnGrid,
+                                supportsFullDeviceScan = supportsFullDeviceScan,
+                                onSearchChange = viewModel::updateSearchQuery,
+                                onCloseSearch = { showLibrarySearch = false },
+                                onFilterChange = { viewModel.updateFilter(it, pinnedOnly = false) },
+                                onOpenPicker = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
+                                onRequestFullDeviceScan = requestFullDeviceScan,
+                                onQuickScanDownload = { launchQuickFolder("Download") },
+                                onQuickScanDocuments = { launchQuickFolder("Documents") },
+                                onSelectDoc = { doc -> viewModel.openEntry(doc, enterFullscreen = true) },
+                                onTogglePin = viewModel::togglePin,
+                                onShareDoc = viewModel::shareEntry,
+                                onRemoveDoc = viewModel::removeRecent,
+                                modifier = contentMod
+                            )
+                        }
                     }
                     MainTab.TOOLS -> {
                         ToolsHubScreen(
                             state = state,
+                            layoutMode = layoutMode,
                             onImagesToPdfClick = { imagesToPdfLauncher.launch(arrayOf("image/*")) },
                             onOfficeToPdfClick = { officeToPdfLauncher.launch(SUPPORTED_DOC_MIMES) },
-                            onMergePdfsClick = { mergePdfsLauncher.launch(arrayOf("application/pdf")) },
-                            onSplitPdfClick = { splitPdfLauncher.launch(arrayOf("application/pdf")) },
-                            onPdfToTxtClick = { pdfToTxtLauncher.launch(arrayOf("application/pdf")) },
                             onPdfOpenForPngClick = { openPdfOnlyLauncher.launch(arrayOf("application/pdf")) },
+                            onPdfToTxtClick = { pdfToTxtLauncher.launch(arrayOf("application/pdf")) },
                             onExcelToCsvClick = { openExcelToCsvLauncher.launch(EXCEL_MIMES) },
                             onExcelToPdfClick = { openExcelToPdfLauncher.launch(EXCEL_MIMES) },
+                            onMergePdfsClick = { mergePdfsLauncher.launch(arrayOf("application/pdf")) },
+                            onSplitPdfClick = { splitPdfLauncher.launch(arrayOf("application/pdf")) },
+                            onRotatePdfClick = { rotatePdfLauncher.launch(arrayOf("application/pdf")) },
+                            onWatermarkPdfClick = { watermarkPdfLauncher.launch(arrayOf("application/pdf")) },
+                            onPageNumberPdfClick = { pageNumPdfLauncher.launch(arrayOf("application/pdf")) },
+                            onCompressPdfClick = { compressPdfLauncher.launch(arrayOf("application/pdf")) },
+                            onProtectPdfClick = { protectPdfLauncher.launch(arrayOf("application/pdf")) },
+                            onUnlockPdfClick = { unlockPdfLauncher.launch(arrayOf("application/pdf")) },
+                            onExtractOfficeImagesClick = { extractMediaLauncher.launch(OFFICE_MEDIA_MIMES) },
                             onOpenForTtsClick = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                             onPrintFileClick = { printDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                             onExecuteSplit = viewModel::executeSplitPdf,
                             onDismissSplit = viewModel::dismissSplitDialog,
+                            onExecuteRotate = viewModel::executeRotatePdf,
+                            onDismissRotate = viewModel::dismissRotatePdf,
+                            onExecuteWatermark = viewModel::executeWatermarkPdf,
+                            onDismissWatermark = viewModel::dismissWatermarkPdf,
+                            onExecuteProtect = viewModel::executeProtectPdf,
+                            onDismissProtect = viewModel::dismissProtectPdf,
+                            onExecuteUnlock = viewModel::executeUnlockPdf,
+                            onDismissUnlock = viewModel::dismissUnlockPdf,
                             modifier = contentMod
                         )
                     }
@@ -684,19 +717,27 @@ private fun DocConnectAppShell(
             }
         }
 
-        if (isExpanded) {
-            PermanentNavigationDrawer(
-                drawerContent = {
-                    PermanentDrawerSheet(
-                        modifier = Modifier.width(248.dp),
-                        drawerContainerColor = palette.surfaceLowest
-                    ) {
-                        drawerContent()
-                    }
-                },
-                content = mainScaffoldContent
-            )
+        if (layoutMode.usesNavigationRail) {
+            // Tablet Portrait & Tablet Landscape: Slim 72dp Deep-Navy Navigation Rail (+176dp more space!)
+            Row(modifier = Modifier.fillMaxSize()) {
+                TabletCompactNavRail(
+                    state = state,
+                    onSelectAll = {
+                        viewModel.selectTab(MainTab.LIBRARY)
+                        viewModel.updateFilter(LibraryFilter.ALL, pinnedOnly = false)
+                    },
+                    onSelectPinned = {
+                        viewModel.selectTab(MainTab.LIBRARY)
+                        viewModel.setPinnedOnly(true)
+                    },
+                    onSelectTab = viewModel::selectTab
+                )
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    mainScaffold()
+                }
+            }
         } else {
+            // Phone Portrait, Phone Landscape & Foldable: Clean Hamburger ModalNavigationDrawer (0px wasted!)
             BackHandler(enabled = drawerState.isOpen) {
                 scope.launch { drawerState.close() }
             }
@@ -704,13 +745,47 @@ private fun DocConnectAppShell(
                 drawerState = drawerState,
                 drawerContent = {
                     ModalDrawerSheet(
-                        modifier = Modifier.width(292.dp),
+                        modifier = Modifier.width(288.dp),
                         drawerContainerColor = palette.surfaceLowest
                     ) {
-                        drawerContent()
+                        DocDrawerContent(
+                            state = state,
+                            supportsFullDeviceScan = supportsFullDeviceScan,
+                            onSelectAllDocs = {
+                                viewModel.selectTab(MainTab.LIBRARY)
+                                viewModel.updateFilter(LibraryFilter.ALL, pinnedOnly = false)
+                                scope.launch { drawerState.close() }
+                            },
+                            onSelectPinned = {
+                                viewModel.selectTab(MainTab.LIBRARY)
+                                viewModel.setPinnedOnly(true)
+                                scope.launch { drawerState.close() }
+                            },
+                            onSelectFilter = { filter ->
+                                viewModel.selectTab(MainTab.LIBRARY)
+                                viewModel.updateFilter(filter, pinnedOnly = false)
+                                scope.launch { drawerState.close() }
+                            },
+                            onRequestFullScan = {
+                                scope.launch { drawerState.close() }
+                                requestFullDeviceScan()
+                            },
+                            onQuickFolder = { folder ->
+                                scope.launch { drawerState.close() }
+                                launchQuickFolder(folder)
+                            },
+                            onAddOtherFolder = {
+                                scope.launch { drawerState.close() }
+                                openFolderLauncher.launch(null)
+                            },
+                            onSelectTab = { tab ->
+                                viewModel.selectTab(tab)
+                                scope.launch { drawerState.close() }
+                            }
+                        )
                     }
                 },
-                content = mainScaffoldContent
+                content = mainScaffold
             )
         }
     }
@@ -753,22 +828,17 @@ private fun DocConnectAppShell(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = { viewModel.submitPdfPassword(passwordInput) },
-                    enabled = passwordInput.isNotEmpty()
-                ) {
+                Button(onClick = { viewModel.submitPdfPassword(passwordInput) }, enabled = passwordInput.isNotEmpty()) {
                     Text(stringResource(R.string.unlock_and_read))
                 }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissPasswordPrompt) {
-                    Text(stringResource(R.string.close))
-                }
+                TextButton(onClick = viewModel::dismissPasswordPrompt) { Text(stringResource(R.string.close)) }
             }
         )
     }
 
-    // GitHub Flavor Update Dialog (never shown on Play flavor)
+    // GitHub Flavor Update Dialog
     state.pendingUpdateDialog?.let { release ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateDialog(skipTag = false) },
@@ -784,13 +854,9 @@ private fun DocConnectAppShell(
                     onClick = {
                         viewModel.dismissUpdateDialog(skipTag = false)
                         val targetUrl = release.apkDownloadUrl ?: release.htmlUrl
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
-                        }
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
                     }
-                ) {
-                    Text(stringResource(R.string.download_update))
-                }
+                ) { Text(stringResource(R.string.download_update)) }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissUpdateDialog(skipTag = true) }) {
@@ -798,6 +864,84 @@ private fun DocConnectAppShell(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun TabletCompactNavRail(
+    state: DocUiState,
+    onSelectAll: () -> Unit,
+    onSelectPinned: () -> Unit,
+    onSelectTab: (MainTab) -> Unit
+) {
+    val palette = LocalBrandPalette.current
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF0B1938))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        DocConnectLogoImage(size = 40.dp, cornerRadius = 11.dp)
+        Spacer(modifier = Modifier.height(6.dp))
+        RailIconTile(
+            icon = Icons.Outlined.Folder,
+            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly,
+            accent = palette.brandBright,
+            onClick = onSelectAll
+        )
+        RailIconTile(
+            icon = Icons.Outlined.PushPin,
+            selected = state.selectedTab == MainTab.LIBRARY && state.pinnedOnly,
+            accent = Color(0xFFFF6B4A),
+            onClick = onSelectPinned
+        )
+        RailIconTile(
+            icon = Icons.Outlined.Build,
+            selected = state.selectedTab == MainTab.TOOLS,
+            accent = Color(0xFF10B981),
+            onClick = { onSelectTab(MainTab.TOOLS) }
+        )
+        RailIconTile(
+            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            selected = state.selectedTab == MainTab.GUIDE,
+            accent = Color(0xFF8B5CF6),
+            onClick = { onSelectTab(MainTab.GUIDE) }
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        RailIconTile(
+            icon = Icons.Outlined.Settings,
+            selected = state.selectedTab == MainTab.SETTINGS,
+            accent = palette.brandSky,
+            onClick = { onSelectTab(MainTab.SETTINGS) }
+        )
+    }
+}
+
+@Composable
+private fun RailIconTile(
+    icon: ImageVector,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.size(46.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) accent else Color.Transparent
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.White else Color(0xFF94A3B8),
+                modifier = Modifier.size(22.dp)
+            )
+        }
     }
 }
 
@@ -833,186 +977,60 @@ private fun DocDrawerContent(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp)
     ) {
-        // Brand Header inside Hamburger Drawer
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
-                    )
-                )
+                .background(Brush.linearGradient(listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)))
                 .statusBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 20.dp)
+                .padding(horizontal = 18.dp, vertical = 18.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                DocConnectLogoImage(size = 48.dp, cornerRadius = 13.dp)
+                DocConnectLogoImage(size = 46.dp, cornerRadius = 12.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            color = Color.White,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color.White.copy(alpha = 0.22f)
-                        ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.app_name), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Surface(shape = RoundedCornerShape(6.dp), color = Color.White.copy(alpha = 0.22f)) {
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
                                 color = Color.White,
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
-                    Text(
-                        text = sourceBadge,
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text(sourceBadge, color = Color.White.copy(alpha = 0.9f), fontSize = 11.5.sp)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        DrawerRowItem(Icons.Outlined.Folder, stringResource(R.string.filter_all), "$allCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.ALL, onSelectAllDocs)
+        DrawerRowItem(Icons.Outlined.PushPin, stringResource(R.string.nav_pinned), "$pinnedCount", state.selectedTab == MainTab.LIBRARY && state.pinnedOnly, onSelectPinned)
 
-        DrawerSectionTitle(stringResource(R.string.drawer_section_library))
-        DrawerRowItem(
-            icon = Icons.Outlined.Folder,
-            label = stringResource(R.string.filter_all),
-            trailing = allCount.toString(),
-            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.ALL,
-            onClick = onSelectAllDocs
-        )
-        DrawerRowItem(
-            icon = Icons.Outlined.PushPin,
-            label = stringResource(R.string.nav_pinned),
-            trailing = pinnedCount.toString(),
-            selected = state.selectedTab == MainTab.LIBRARY && state.pinnedOnly,
-            onClick = onSelectPinned
-        )
+        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        DrawerRowItem(Icons.Outlined.PictureAsPdf, stringResource(R.string.filter_pdf), "$pdfCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.PDF) { onSelectFilter(LibraryFilter.PDF) }
+        DrawerRowItem(Icons.Outlined.Description, stringResource(R.string.filter_word), "$wordCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.WORD) { onSelectFilter(LibraryFilter.WORD) }
+        DrawerRowItem(Icons.Outlined.TableView, stringResource(R.string.filter_excel), "$excelCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.EXCEL) { onSelectFilter(LibraryFilter.EXCEL) }
+        DrawerRowItem(Icons.Outlined.Slideshow, stringResource(R.string.filter_slides), "$slideCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.SLIDES) { onSelectFilter(LibraryFilter.SLIDES) }
 
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp))
-        Spacer(modifier = Modifier.height(6.dp))
-
-        DrawerSectionTitle(stringResource(R.string.drawer_section_formats))
-        DrawerRowItem(
-            icon = Icons.Outlined.PictureAsPdf,
-            label = stringResource(R.string.filter_pdf),
-            trailing = pdfCount.toString(),
-            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.PDF,
-            onClick = { onSelectFilter(LibraryFilter.PDF) }
-        )
-        DrawerRowItem(
-            icon = Icons.Outlined.Description,
-            label = stringResource(R.string.filter_word),
-            trailing = wordCount.toString(),
-            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.WORD,
-            onClick = { onSelectFilter(LibraryFilter.WORD) }
-        )
-        DrawerRowItem(
-            icon = Icons.Outlined.TableView,
-            label = stringResource(R.string.filter_excel),
-            trailing = excelCount.toString(),
-            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.EXCEL,
-            onClick = { onSelectFilter(LibraryFilter.EXCEL) }
-        )
-        DrawerRowItem(
-            icon = Icons.Outlined.Slideshow,
-            label = stringResource(R.string.filter_slides),
-            trailing = slideCount.toString(),
-            selected = state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.SLIDES,
-            onClick = { onSelectFilter(LibraryFilter.SLIDES) }
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp))
-        Spacer(modifier = Modifier.height(6.dp))
-
-        DrawerSectionTitle(stringResource(R.string.drawer_section_sources))
+        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         if (supportsFullDeviceScan) {
-            DrawerRowItem(
-                icon = Icons.AutoMirrored.Outlined.ManageSearch,
-                label = stringResource(R.string.scan_all_device_short),
-                trailing = if (state.hasDeviceScanAccess) "✓" else "",
-                selected = false,
-                onClick = onRequestFullScan
-            )
+            DrawerRowItem(Icons.AutoMirrored.Outlined.ManageSearch, stringResource(R.string.scan_all_device_short), if (state.hasDeviceScanAccess) "✓" else "", false, onRequestFullScan)
         } else {
-            DrawerRowItem(
-                icon = Icons.Outlined.CreateNewFolder,
-                label = stringResource(R.string.quick_folder_download),
-                trailing = "",
-                selected = false,
-                onClick = { onQuickFolder("Download") }
-            )
-            DrawerRowItem(
-                icon = Icons.Outlined.CreateNewFolder,
-                label = stringResource(R.string.quick_folder_documents),
-                trailing = "",
-                selected = false,
-                onClick = { onQuickFolder("Documents") }
-            )
+            DrawerRowItem(Icons.Outlined.CreateNewFolder, stringResource(R.string.quick_folder_download), "", false) { onQuickFolder("Download") }
+            DrawerRowItem(Icons.Outlined.CreateNewFolder, stringResource(R.string.quick_folder_documents), "", false) { onQuickFolder("Documents") }
         }
-        DrawerRowItem(
-            icon = Icons.Outlined.CreateNewFolder,
-            label = stringResource(R.string.quick_folder_other),
-            trailing = if (state.authorizedFolders.isNotEmpty()) "${state.authorizedFolders.size}" else "",
-            selected = false,
-            onClick = onAddOtherFolder
-        )
+        DrawerRowItem(Icons.Outlined.CreateNewFolder, stringResource(R.string.quick_folder_other), if (state.authorizedFolders.isNotEmpty()) "${state.authorizedFolders.size}" else "", false, onAddOtherFolder)
 
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp))
-        Spacer(modifier = Modifier.height(6.dp))
-
-        DrawerSectionTitle(stringResource(R.string.drawer_section_tools))
-        DrawerRowItem(
-            icon = Icons.Outlined.Build,
-            label = stringResource(R.string.nav_tools),
-            trailing = "",
-            selected = state.selectedTab == MainTab.TOOLS,
-            onClick = { onSelectTab(MainTab.TOOLS) }
-        )
-        DrawerRowItem(
-            icon = Icons.AutoMirrored.Outlined.HelpOutline,
-            label = stringResource(R.string.nav_guide),
-            trailing = "",
-            selected = state.selectedTab == MainTab.GUIDE,
-            onClick = { onSelectTab(MainTab.GUIDE) }
-        )
-        DrawerRowItem(
-            icon = Icons.Outlined.Settings,
-            label = stringResource(R.string.nav_settings),
-            trailing = "",
-            selected = state.selectedTab == MainTab.SETTINGS,
-            onClick = { onSelectTab(MainTab.SETTINGS) }
-        )
+        HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        DrawerRowItem(Icons.Outlined.Build, stringResource(R.string.nav_tools), "", state.selectedTab == MainTab.TOOLS) { onSelectTab(MainTab.TOOLS) }
+        DrawerRowItem(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.nav_guide), "", state.selectedTab == MainTab.GUIDE) { onSelectTab(MainTab.GUIDE) }
+        DrawerRowItem(Icons.Outlined.Settings, stringResource(R.string.nav_settings), "", state.selectedTab == MainTab.SETTINGS) { onSelectTab(MainTab.SETTINGS) }
     }
-}
-
-@Composable
-private fun DrawerSectionTitle(text: String) {
-    val palette = LocalBrandPalette.current
-    Text(
-        text = text.uppercase(),
-        color = palette.textSecondary,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-    )
 }
 
 @Composable
@@ -1025,7 +1043,7 @@ private fun DrawerRowItem(
 ) {
     val palette = LocalBrandPalette.current
     NavigationDrawerItem(
-        icon = { Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(21.dp)) },
+        icon = { Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
         label = {
             Text(
                 text = label,
@@ -1047,7 +1065,7 @@ private fun DrawerRowItem(
         } else null,
         selected = selected,
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(13.dp),
         colors = NavigationDrawerItemDefaults.colors(
             selectedContainerColor = palette.brandContainer,
             selectedIconColor = palette.brandCobalt,
@@ -1058,6 +1076,6 @@ private fun DrawerRowItem(
         ),
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 1.dp)
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = 44.dp)
     )
 }

@@ -8,21 +8,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.MergeType
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.Compress
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.TableView
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -33,49 +44,101 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.connectopen.doc.R
+import vn.connectopen.doc.data.DeviceLayoutMode
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 
-private enum class ToolChoiceDialog {
-    NONE,
-    CONVERT_TO_PDF,
-    PDF_EXTRACT,
-    EXCEL_CONVERT,
-    TTS_OR_PRINT
-}
+private data class ToolTileSpec(
+    val icon: ImageVector,
+    val titleRes: Int,
+    val c1: Color,
+    val c2: Color,
+    val onClick: () -> Unit
+)
 
 @Composable
 fun ToolsHubScreen(
     state: DocUiState,
+    layoutMode: DeviceLayoutMode,
     onImagesToPdfClick: () -> Unit,
     onOfficeToPdfClick: () -> Unit,
-    onMergePdfsClick: () -> Unit,
-    onSplitPdfClick: () -> Unit,
-    onPdfToTxtClick: () -> Unit,
     onPdfOpenForPngClick: () -> Unit,
+    onPdfToTxtClick: () -> Unit,
     onExcelToCsvClick: () -> Unit,
     onExcelToPdfClick: () -> Unit,
+    onMergePdfsClick: () -> Unit,
+    onSplitPdfClick: () -> Unit,
+    onRotatePdfClick: () -> Unit,
+    onWatermarkPdfClick: () -> Unit,
+    onPageNumberPdfClick: () -> Unit,
+    onCompressPdfClick: () -> Unit,
+    onProtectPdfClick: () -> Unit,
+    onUnlockPdfClick: () -> Unit,
+    onExtractOfficeImagesClick: () -> Unit,
     onOpenForTtsClick: () -> Unit,
     onPrintFileClick: () -> Unit,
     onExecuteSplit: (String) -> Unit,
     onDismissSplit: () -> Unit,
+    onExecuteRotate: (Int) -> Unit,
+    onDismissRotate: () -> Unit,
+    onExecuteWatermark: (String) -> Unit,
+    onDismissWatermark: () -> Unit,
+    onExecuteProtect: (String) -> Unit,
+    onDismissProtect: () -> Unit,
+    onExecuteUnlock: (String) -> Unit,
+    onDismissUnlock: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
-    var activeChoiceDialog by remember { mutableStateOf(ToolChoiceDialog.NONE) }
+    val cols = when (layoutMode) {
+        DeviceLayoutMode.TABLET_LANDSCAPE -> 4
+        DeviceLayoutMode.PHONE_LANDSCAPE, DeviceLayoutMode.TABLET_PORTRAIT, DeviceLayoutMode.FOLDABLE_BOOK -> 3
+        else -> 2
+    }
+
+    val convertTools = listOf(
+        ToolTileSpec(Icons.Outlined.Image, R.string.t_img_pdf, Color(0xFF06ACFF), Color(0xFF004BE5), onImagesToPdfClick),
+        ToolTileSpec(Icons.Outlined.PictureAsPdf, R.string.t_office_pdf, Color(0xFF3B82F6), Color(0xFF1D4ED8), onOfficeToPdfClick),
+        ToolTileSpec(Icons.Outlined.Collections, R.string.t_pdf_png, Color(0xFFFB7185), Color(0xFFE11D48), onPdfOpenForPngClick),
+        ToolTileSpec(Icons.Outlined.TextFields, R.string.t_pdf_txt, Color(0xFF8B5CF6), Color(0xFF6D28D9), onPdfToTxtClick),
+        ToolTileSpec(Icons.Outlined.TableView, R.string.t_xls_csv, Color(0xFF10B981), Color(0xFF059669), onExcelToCsvClick),
+        ToolTileSpec(Icons.Outlined.Description, R.string.t_xls_pdf, Color(0xFF14B8A6), Color(0xFF0F766E), onExcelToPdfClick)
+    )
+
+    val pdfProTools = listOf(
+        ToolTileSpec(Icons.AutoMirrored.Outlined.MergeType, R.string.t_merge_pdf, Color(0xFFFB7185), Color(0xFFE11D48), onMergePdfsClick),
+        ToolTileSpec(Icons.AutoMirrored.Outlined.CallSplit, R.string.t_split_pdf, Color(0xFFFB923C), Color(0xFFEA580C), onSplitPdfClick),
+        ToolTileSpec(Icons.AutoMirrored.Outlined.RotateRight, R.string.t_rotate_pdf, Color(0xFF06ACFF), Color(0xFF0284C7), onRotatePdfClick),
+        ToolTileSpec(Icons.AutoMirrored.Outlined.BrandingWatermark, R.string.t_watermark_pdf, Color(0xFFEC4899), Color(0xFFBE185D), onWatermarkPdfClick),
+        ToolTileSpec(Icons.Outlined.FormatListNumbered, R.string.t_pagenum_pdf, Color(0xFF6366F1), Color(0xFF4338CA), onPageNumberPdfClick),
+        ToolTileSpec(Icons.Outlined.Compress, R.string.t_compress_pdf, Color(0xFF10B981), Color(0xFF047857), onCompressPdfClick),
+        ToolTileSpec(Icons.Outlined.Lock, R.string.t_protect_pdf, Color(0xFFF59E0B), Color(0xFFD97706), onProtectPdfClick),
+        ToolTileSpec(Icons.Outlined.LockOpen, R.string.t_unlock_pdf, Color(0xFF22C55E), Color(0xFF15803D), onUnlockPdfClick)
+    )
+
+    val utilityTools = listOf(
+        ToolTileSpec(Icons.Outlined.Collections, R.string.t_extract_media, Color(0xFF8B5CF6), Color(0xFF5B21B6), onExtractOfficeImagesClick),
+        ToolTileSpec(Icons.AutoMirrored.Outlined.VolumeUp, R.string.t_tts, Color(0xFF0172FC), Color(0xFF002CCB), onOpenForTtsClick),
+        ToolTileSpec(Icons.Outlined.Print, R.string.t_print, Color(0xFF64748B), Color(0xFF334155), onPrintFileClick)
+    )
 
     Column(
         modifier = modifier
@@ -83,295 +146,276 @@ fun ToolsHubScreen(
             .background(palette.bgPrimary)
     ) {
         if (state.isProcessingTool) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = palette.brandCobalt
-            )
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = palette.brandCobalt)
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Column(
-                    modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ToolBigCard(
-                            icon = Icons.Outlined.PictureAsPdf,
-                            title = stringResource(R.string.tool_office_img_pdf_title),
-                            subtitle = stringResource(R.string.tool_office_img_pdf_sub),
-                            accent = palette.badgeWord,
-                            containerBg = palette.badgeWordBg,
-                            onClick = { activeChoiceDialog = ToolChoiceDialog.CONVERT_TO_PDF },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ToolBigCard(
-                            icon = Icons.AutoMirrored.Outlined.MergeType,
-                            title = stringResource(R.string.tool_merge_pdf_title),
-                            subtitle = stringResource(R.string.tool_merge_pdf_sub),
-                            accent = palette.badgePdf,
-                            containerBg = palette.badgePdfBg,
-                            onClick = onMergePdfsClick,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ToolBigCard(
-                            icon = Icons.AutoMirrored.Outlined.CallSplit,
-                            title = stringResource(R.string.tool_split_pdf_title),
-                            subtitle = stringResource(R.string.tool_split_pdf_sub),
-                            accent = palette.brandBright,
-                            containerBg = palette.brandContainer,
-                            onClick = onSplitPdfClick,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ToolBigCard(
-                            icon = Icons.Outlined.Image,
-                            title = stringResource(R.string.tool_pdf_png_txt_title),
-                            subtitle = stringResource(R.string.tool_pdf_png_txt_sub),
-                            accent = palette.badgeOther,
-                            containerBg = palette.badgeOtherBg,
-                            onClick = { activeChoiceDialog = ToolChoiceDialog.PDF_EXTRACT },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ToolBigCard(
-                            icon = Icons.Outlined.TableView,
-                            title = stringResource(R.string.tool_excel_csv_title),
-                            subtitle = stringResource(R.string.tool_excel_csv_sub),
-                            accent = palette.badgeExcel,
-                            containerBg = palette.badgeExcelBg,
-                            onClick = { activeChoiceDialog = ToolChoiceDialog.EXCEL_CONVERT },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ToolBigCard(
-                            icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                            title = stringResource(R.string.tool_tts_print_title),
-                            subtitle = stringResource(R.string.tool_tts_print_sub),
-                            accent = palette.badgeSlides,
-                            containerBg = palette.badgeSlidesBg,
-                            onClick = { activeChoiceDialog = ToolChoiceDialog.TTS_OR_PRINT },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = palette.surfaceLowest,
-                        border = BorderStroke(1.dp, palette.surfaceStroke)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.oss_engine_footer),
-                            color = palette.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (activeChoiceDialog != ToolChoiceDialog.NONE) {
-        val (opt1Text, opt1Action, opt2Text, opt2Action) = when (activeChoiceDialog) {
-            ToolChoiceDialog.CONVERT_TO_PDF -> Quad(
-                stringResource(R.string.convert_images_to_pdf_option),
-                onImagesToPdfClick,
-                stringResource(R.string.convert_office_to_pdf_option),
-                onOfficeToPdfClick
-            )
-            ToolChoiceDialog.PDF_EXTRACT -> Quad(
-                stringResource(R.string.extract_pdf_txt_option),
-                onPdfToTxtClick,
-                stringResource(R.string.open_pdf_export_png_option),
-                onPdfOpenForPngClick
-            )
-            ToolChoiceDialog.EXCEL_CONVERT -> Quad(
-                stringResource(R.string.export_excel_csv_option),
-                onExcelToCsvClick,
-                stringResource(R.string.export_excel_pdf_option),
-                onExcelToPdfClick
-            )
-            ToolChoiceDialog.TTS_OR_PRINT -> Quad(
-                stringResource(R.string.open_for_tts_option),
-                onOpenForTtsClick,
-                stringResource(R.string.print_file_option),
-                onPrintFileClick
-            )
-            ToolChoiceDialog.NONE -> Quad("", {}, "", {})
-        }
-
-        AlertDialog(
-            onDismissRequest = { activeChoiceDialog = ToolChoiceDialog.NONE },
-            title = {
-                Text(
-                    text = stringResource(R.string.choose_convert_mode_title),
-                    fontWeight = FontWeight.ExtraBold
+            item(key = "sec_convert") {
+                ToolGroupSection(
+                    title = stringResource(R.string.tools_group_convert),
+                    accent = palette.brandCobalt,
+                    tools = convertTools,
+                    columns = cols
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 54.dp)
-                            .clickable {
-                                activeChoiceDialog = ToolChoiceDialog.NONE
-                                opt1Action()
-                            },
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.brandContainer
-                    ) {
-                        Box(modifier = Modifier.padding(14.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(
-                                text = opt1Text,
-                                color = palette.onBrandContainer,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 54.dp)
-                            .clickable {
-                                activeChoiceDialog = ToolChoiceDialog.NONE
-                                opt2Action()
-                            },
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.surface
-                    ) {
-                        Box(modifier = Modifier.padding(14.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(
-                                text = opt2Text,
-                                color = palette.textPrimary,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { activeChoiceDialog = ToolChoiceDialog.NONE }) {
-                    Text(text = stringResource(R.string.close))
-                }
             }
-        )
+            item(key = "sec_pdf") {
+                ToolGroupSection(
+                    title = stringResource(R.string.tools_group_pdf),
+                    accent = palette.badgePdf,
+                    tools = pdfProTools,
+                    columns = cols
+                )
+            }
+            item(key = "sec_util") {
+                ToolGroupSection(
+                    title = stringResource(R.string.tools_group_util),
+                    accent = palette.badgeExcel,
+                    tools = utilityTools,
+                    columns = cols
+                )
+            }
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
     }
 
+    // Split PDF Range Dialog
     state.pendingSplitRequest?.let { req ->
         var rangeText by remember(req) { mutableStateOf("1-${minOf(3, req.totalPages)}") }
         AlertDialog(
             onDismissRequest = onDismissSplit,
-            title = {
-                Text(text = stringResource(R.string.split_dialog_title), fontWeight = FontWeight.Bold)
-            },
+            title = { Text(stringResource(R.string.t_split_pdf), fontWeight = FontWeight.ExtraBold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "${req.displayName}\n${stringResource(R.string.split_dialog_range_info, req.totalPages)}",
-                        fontSize = 13.5.sp
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.split_dialog_range_info, req.totalPages), fontSize = 13.sp, color = palette.textSecondary)
                     OutlinedTextField(
                         value = rangeText,
                         onValueChange = { rangeText = it },
                         singleLine = true,
-                        label = { Text(text = stringResource(R.string.split_dialog_hint)) },
+                        placeholder = { Text("1-3, 5") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                Button(onClick = { onExecuteSplit(rangeText) }) {
-                    Text(text = stringResource(R.string.split_action))
+                Button(onClick = { onExecuteSplit(rangeText) }) { Text(stringResource(R.string.t_apply)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissSplit) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    // Rotate PDF Dialog
+    if (state.pendingRotatePdf != null) {
+        var degrees by remember { mutableIntStateOf(90) }
+        AlertDialog(
+            onDismissRequest = onDismissRotate,
+            title = { Text(stringResource(R.string.t_rotate_pdf), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(90, 180, 270).forEach { deg ->
+                        val active = degrees == deg
+                        Surface(
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp).clickable { degrees = deg },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (active) palette.brandCobalt else palette.tonalButtonBg
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "$deg°",
+                                    color = if (active) Color.White else palette.textPrimary,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { onExecuteRotate(degrees) }) { Text(stringResource(R.string.t_apply)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRotate) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    // Watermark Dialog
+    if (state.pendingWatermarkPdf != null) {
+        var wmText by remember { mutableStateOf("BẢN SAO") }
+        AlertDialog(
+            onDismissRequest = onDismissWatermark,
+            title = { Text(stringResource(R.string.t_watermark_pdf), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = wmText,
+                    onValueChange = { wmText = it },
+                    singleLine = true,
+                    placeholder = { Text("BẢN SAO / NỘI BỘ") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = { onExecuteWatermark(wmText) }, enabled = wmText.isNotBlank()) {
+                    Text(stringResource(R.string.t_apply))
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissSplit) {
-                    Text(text = stringResource(R.string.close))
+                TextButton(onClick = onDismissWatermark) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    // Protect PDF Password Dialog
+    if (state.pendingProtectPdf != null) {
+        var pwd by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismissProtect,
+            title = { Text(stringResource(R.string.t_protect_pdf), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = pwd,
+                    onValueChange = { pwd = it },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = { Text(stringResource(R.string.pdf_password_hint)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = { onExecuteProtect(pwd) }, enabled = pwd.isNotEmpty()) {
+                    Text(stringResource(R.string.t_apply))
                 }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissProtect) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    // Permanent Unlock PDF Dialog
+    if (state.pendingUnlockPdf != null) {
+        var pwd by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismissUnlock,
+            title = { Text(stringResource(R.string.t_unlock_pdf), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = pwd,
+                    onValueChange = { pwd = it },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = { Text(stringResource(R.string.pdf_password_hint)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = { onExecuteUnlock(pwd) }, enabled = pwd.isNotEmpty()) {
+                    Text(stringResource(R.string.t_apply))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissUnlock) { Text(stringResource(R.string.close)) }
             }
         )
     }
 }
 
-private data class Quad(
-    val t1: String,
-    val a1: () -> Unit,
-    val t2: String,
-    val a2: () -> Unit
-)
+@Composable
+private fun ToolGroupSection(
+    title: String,
+    accent: Color,
+    tools: List<ToolTileSpec>,
+    columns: Int
+) {
+    val palette = LocalBrandPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 2.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 4.dp, height = 16.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(accent)
+            )
+            Text(
+                text = title.uppercase(),
+                color = palette.textSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.7.sp
+            )
+        }
+
+        val rows = tools.chunked(columns)
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowItems.forEach { item ->
+                    CompactToolCard(item = item, modifier = Modifier.weight(1f))
+                }
+                repeat(columns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
 
 @Composable
-private fun ToolBigCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    accent: Color,
-    containerBg: Color,
-    onClick: () -> Unit,
+private fun CompactToolCard(
+    item: ToolTileSpec,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
     Surface(
         modifier = modifier
-            .defaultMinSize(minHeight = 134.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = containerBg,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+            .defaultMinSize(minHeight = 96.dp)
+            .clickable(onClick = item.onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = palette.surfaceLowest,
+        border = BorderStroke(1.dp, palette.surfaceStroke),
+        shadowElevation = 2.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(13.dp))
-                    .background(accent),
+                    .background(Brush.linearGradient(listOf(item.c1, item.c2))),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = item.icon,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
             Text(
-                text = title,
+                text = stringResource(item.titleRes),
                 color = palette.textPrimary,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = subtitle,
-                color = palette.textSecondary,
-                fontSize = 12.sp,
-                lineHeight = 16.sp
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

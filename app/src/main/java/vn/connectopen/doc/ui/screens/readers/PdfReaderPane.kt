@@ -87,6 +87,7 @@ fun PdfReaderPane(
     showTabletPageRail: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
+    onScrollDirection: (Boolean) -> Unit,
     onRequestJumpDialog: () -> Unit,
     onRenderPage: suspend (String, Int, Int) -> Bitmap?,
     onCurrentPageChanged: (Int) -> Unit,
@@ -131,6 +132,22 @@ fun PdfReaderPane(
 
     LaunchedEffect(currentPage) {
         onCurrentPageChanged(currentPage)
+    }
+
+    var lastIndex by remember { mutableIntStateOf(0) }
+    var lastOffset by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
+        val idx = listState.firstVisibleItemIndex
+        val off = listState.firstVisibleItemScrollOffset
+        val movingDown = idx > lastIndex || (idx == lastIndex && off > lastOffset + 24)
+        val movingUp = idx < lastIndex || (idx == lastIndex && off < lastOffset - 30)
+        if (movingDown && (idx > 0 || off > 60)) {
+            onScrollDirection(true)
+        } else if (movingUp || (idx == 0 && off <= 12)) {
+            onScrollDirection(false)
+        }
+        lastIndex = idx
+        lastOffset = off
     }
 
     val applyInvert = surface.isDarkSurface && invertInDark

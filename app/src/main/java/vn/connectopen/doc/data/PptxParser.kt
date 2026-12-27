@@ -6,6 +6,10 @@ import java.util.Locale
 
 object PptxParser {
 
+    // Default widescreen 16:9 PowerPoint canvas in EMUs (12192000 x 6858000)
+    private const val DEFAULT_SLIDE_CX = 12_192_000f
+    private const val DEFAULT_SLIDE_CY = 6_858_000f
+
     fun parse(
         inputStream: InputStream,
         title: String,
@@ -19,10 +23,13 @@ object PptxParser {
             }
         }
 
+        val (slideCx, slideCy) = resolveSlideDimensions(entries["ppt/presentation.xml"])
+        val aspectRatio = (slideCx / slideCy.coerceAtLeast(1f)).coerceIn(1.2f, 2.2f)
         val slidePaths = resolveOrderedSlidePaths(entries)
+
         val slides = slidePaths.mapIndexedNotNull { idx, slidePath ->
             val slideBytes = entries[slidePath] ?: return@mapIndexedNotNull null
-            parseSlide(idx + 1, slidePath, slideBytes, entries, media)
+            parseSlide(idx + 1, slidePath, slideBytes, entries, media, slideCx, slideCy, aspectRatio)
         }
 
         return ParsedDocument.PresentationDocument(
@@ -31,6 +38,15 @@ object PptxParser {
             slides = slides,
             media = media
         )
+    }
+
+    private fun resolveSlideDimensions(presBytes: ByteArray?): Pair<Float, Float> {
+        if (presBytes == null) return DEFAULT_SLIDE_CX to DEFAULT_SLIDE_CY
+        val doc = runCatching { XmlHelper.parseXml(presBytes) }.getOrNull() ?: return DEFAULT_SLIDE_CX to DEFAULT_SLIDE_CY
+        val sldSz = doc.documentElement.firstChildElement("sldSz")
+        val cx = sldSz?.attrByLocalName("cx")?.toFloatOrNull()?.takeIf { it > 0f } ?: DEFAULT_SLIDE_CX
+        val cy = sldSz?.attrByLocalName("cy")?.toFloatOrNull()?.takeIf { it > 0f } ?: DEFAULT_SLIDE_CY
+        return cx to cy
     }
 
     private fun resolveOrderedSlidePaths(entries: Map<String, ByteArray>): List<String> {
@@ -59,7 +75,10 @@ object PptxParser {
         slidePath: String,
         slideBytes: ByteArray,
         entries: Map<String, ByteArray>,
-        media: Map<String, ByteArray>
+        media: Map<String, ByteArray>,
+        slideCx: Float,
+        slideCy: Float,
+        aspectRatio: Float
     ): PresentationSlide {
         val fileName = slidePath.substringAfterLast('/')
         val folder = slidePath.substringBeforeLast('/', "ppt/slides")
@@ -68,13 +87,18 @@ object PptxParser {
 
         val doc = XmlHelper.parseXml(slideBytes)
         val root = doc.documentElement
+        val cSld = root.firstChildElement("cSld")
+
+        // Background solid fill color if explicitly defined on slide
+        val bgHex = extractSolidColorHex(cSld?.firstChildElement("bg")?.firstChildElement("bgPr"))
 
         var titleText = ""
         val bodyParagraphs = ArrayList<PresentationParagraph>()
         val tables = ArrayList<List<List<String>>>()
         val imageKeys = ArrayList<String>()
+        val elements = ArrayList<SlideElement>()
 
-        val spTree = root.firstChildElement("cSld")?.firstChildElement("spTree")
+        val spTree = cSld?.firstChildElement("spTree")
         for (shape in spTree?.descendantsByLocalName("sp").orEmpty()) {
             val phType = shape.firstChildElement("nvSpPr")
                 ?.firstChildElement("nvPr")
@@ -84,14 +108,56 @@ object PptxParser {
                 .orEmpty()
             val isTitlePlaceholder = phType == "title" || phType == "ctrtitle"
 
-            val txBody = shape.firstChildElement("txBody") ?: continue
-            val paragraphs = extractParagraphs(txBody)
-            if (paragraphs.isEmpty()) continue
+            val spPr = shape.firstChildElement("spPr")
+            val bounds = extractBoundsFrac(spPr, slideCx, slideCy)
+            val fillHex = extractSolidColorHex(spPr)
+            val borderHex = extractSolidColorHex(spPr?.firstChildElement("ln"))
 
-            if (isTitlePlaceholder && titleText.isBlank()) {
-                titleText = paragraphs.joinToString(" ") { it.text }.trim()
-            } else {
-                bodyParagraphs.addAll(paragraphs)
+            val txBody = shape.firstChildElement("txBody")
+            val paragraphs = txBody?.let { extractParagraphs(it) }.orEmpty()
+
+            if (paragraphs.isNotEmpty()) {
+                if (isTitlePlaceholder && titleText.isBlank()) {
+                    titleText = paragraphs.joinToString(" ") { it.text }.trim()
+                } else {
+                    bodyParagraphs.addAll(paragraphs)
+                }
+            }
+
+            if (bounds != null && (paragraphs.isNotEmpty() || fillHex != null)) {
+                elements.add(
+                    SlideElement(
+                        leftFrac = bounds.left,
+                        topFrac = bounds.top,
+                        widthFrac = bounds.width,
+                        heightFrac = bounds.height,
+                        fillHex = fillHex,
+                        borderHex = borderHex,
+                        paragraphs = paragraphs
+                    )
+                )
+            }
+        }
+
+        // Positioned pictures (<p:pic>)
+        for (pic in spTree?.descendantsByLocalName("pic").orEmpty()) {
+            val blip = pic.descendantsByLocalName("blip").firstOrNull() ?: continue
+            val rId = blip.attrByLocalName("embed")
+            val target = slideRels[rId] ?: continue
+            if (!media.containsKey(target)) continue
+            if (target !in imageKeys) imageKeys.add(target)
+
+            val bounds = extractBoundsFrac(pic.firstChildElement("spPr"), slideCx, slideCy)
+            if (bounds != null) {
+                elements.add(
+                    SlideElement(
+                        leftFrac = bounds.left,
+                        topFrac = bounds.top,
+                        widthFrac = bounds.width,
+                        heightFrac = bounds.height,
+                        imageKey = target
+                    )
+                )
             }
         }
 
@@ -126,8 +192,39 @@ object PptxParser {
             body = bodyParagraphs,
             tables = tables,
             imageKeys = imageKeys,
-            speakerNotes = notesText
+            speakerNotes = notesText,
+            aspectRatio = aspectRatio,
+            backgroundHex = bgHex,
+            elements = elements
         )
+    }
+
+    private data class FracBounds(val left: Float, val top: Float, val width: Float, val height: Float)
+
+    private fun extractBoundsFrac(spPr: Element?, slideCx: Float, slideCy: Float): FracBounds? {
+        val xfrm = spPr?.firstChildElement("xfrm") ?: return null
+        val off = xfrm.firstChildElement("off") ?: return null
+        val ext = xfrm.firstChildElement("ext") ?: return null
+        val x = off.attrByLocalName("x").toFloatOrNull() ?: return null
+        val y = off.attrByLocalName("y").toFloatOrNull() ?: return null
+        val cx = ext.attrByLocalName("cx").toFloatOrNull() ?: return null
+        val cy = ext.attrByLocalName("cy").toFloatOrNull() ?: return null
+        if (cx <= 0f || cy <= 0f) return null
+        return FracBounds(
+            left = (x / slideCx).coerceIn(0f, 0.96f),
+            top = (y / slideCy).coerceIn(0f, 0.96f),
+            width = (cx / slideCx).coerceIn(0.04f, 1f),
+            height = (cy / slideCy).coerceIn(0.04f, 1f)
+        )
+    }
+
+    private fun extractSolidColorHex(parent: Element?): String? {
+        val solidFill = parent?.firstChildElement("solidFill") ?: return null
+        val rgb = solidFill.firstChildElement("srgbClr")?.attrByLocalName("val")?.trim().orEmpty()
+        if (rgb.length == 6 && rgb.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return "#${rgb.uppercase(Locale.ROOT)}"
+        }
+        return null
     }
 
     private fun extractParagraphs(txBody: Element): List<PresentationParagraph> {
@@ -135,16 +232,25 @@ object PptxParser {
         for (p in txBody.childElements("p")) {
             val pPr = p.firstChildElement("pPr")
             val lvl = pPr?.attrByLocalName("lvl")?.toIntOrNull() ?: 0
+            val algn = when (pPr?.attrByLocalName("algn")?.lowercase(Locale.ROOT)) {
+                "ctr" -> "center"
+                "r" -> "right"
+                else -> "left"
+            }
             val sb = StringBuilder()
             var anyBold = false
+            var colorHex: String? = null
+            var fontSizePt: Float? = null
 
             for (child in p.childElements()) {
                 when (child.localTagName()) {
                     "r" -> {
                         val rPr = child.firstChildElement("rPr")
                         val b = rPr?.attrByLocalName("b")
-                        if (b == "1" || b.equals("true", ignoreCase = true)) {
-                            anyBold = true
+                        if (b == "1" || b.equals("true", ignoreCase = true)) anyBold = true
+                        if (colorHex == null) colorHex = extractSolidColorHex(rPr)
+                        if (fontSizePt == null) {
+                            fontSizePt = rPr?.attrByLocalName("sz")?.toFloatOrNull()?.div(100f)?.takeIf { it in 8f..72f }
                         }
                         sb.append(child.firstChildElement("t")?.textContent.orEmpty())
                     }
@@ -154,7 +260,16 @@ object PptxParser {
             }
             val text = sb.toString().trim()
             if (text.isNotEmpty()) {
-                result.add(PresentationParagraph(text = text, level = lvl, isBold = anyBold))
+                result.add(
+                    PresentationParagraph(
+                        text = text,
+                        level = lvl,
+                        isBold = anyBold,
+                        colorHex = colorHex,
+                        fontSizePt = fontSizePt,
+                        align = algn
+                    )
+                )
             }
         }
         return result

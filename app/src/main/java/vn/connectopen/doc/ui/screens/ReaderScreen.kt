@@ -22,16 +22,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
@@ -68,7 +64,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,8 +77,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import vn.connectopen.doc.R
+import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderTtsController
@@ -96,6 +91,7 @@ import vn.connectopen.doc.ui.screens.readers.SpreadsheetReaderPane
 import vn.connectopen.doc.ui.screens.readers.WordReaderPane
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.resolveReaderSurfaceColors
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,6 +100,7 @@ fun ReaderScreen(
     state: DocUiState,
     ttsController: ReaderTtsController,
     isTabletExpanded: Boolean,
+    isTabletopPosture: Boolean,
     showBackButton: Boolean,
     onBack: () -> Unit,
     onTogglePin: () -> Unit,
@@ -132,68 +129,57 @@ fun ReaderScreen(
     val surface = resolveReaderSurfaceColors(state.readerCanvasTheme, palette)
     val isSpeaking by ttsController.isSpeaking.collectAsState()
     val speechRate by ttsController.speechRate.collectAsState()
-    val scope = rememberCoroutineScope()
 
     var showChrome by rememberSaveable(entry?.id) { mutableStateOf(true) }
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var inDocQuery by rememberSaveable { mutableStateOf("") }
     var showReaderMenuSheet by rememberSaveable { mutableStateOf(false) }
-    var showOutlineSheet by rememberSaveable { mutableStateOf(false) }
     var showJumpPageDialog by rememberSaveable { mutableStateOf(false) }
 
     var activeSheetIndex by rememberSaveable(entry?.id) { mutableIntStateOf(0) }
     var currentPdfPage by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
-    val wordListState = rememberLazyListState()
 
     val toggleChrome = {
+        if (!showSearchBar) showChrome = !showChrome
+    }
+    val onScrollDirection: (Boolean) -> Unit = { scrollingDown ->
         if (!showSearchBar) {
-            showChrome = !showChrome
+            if (scrollingDown && showChrome) showChrome = false
+            else if (!scrollingDown && !showChrome) showChrome = true
         }
     }
 
+    // Format-aware commercial header gradient (PDF Ruby, Word Cobalt, Excel Emerald, Slide Amber, Text Indigo)
+    val headerColors = when (doc?.format ?: entry?.format) {
+        DocFormat.PDF -> listOf(Color(0xFFE11D48), Color(0xFFBE123C))
+        DocFormat.XLSX, DocFormat.CSV -> listOf(Color(0xFF059669), Color(0xFF047857))
+        DocFormat.PPTX -> listOf(Color(0xFFEA580C), Color(0xFFC2410C))
+        DocFormat.TEXT, DocFormat.MARKDOWN -> listOf(Color(0xFF7C3AED), Color(0xFF5B21B6))
+        else -> listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
+    }
+
     val contentTopMod = if (showChrome || showSearchBar) {
-        if (showBackButton) Modifier.statusBarsPadding().padding(top = 64.dp)
-        else Modifier.padding(top = 64.dp)
+        if (showBackButton) Modifier.statusBarsPadding().padding(top = 60.dp)
+        else Modifier.padding(top = 60.dp)
     } else {
         Modifier
     }
 
-    // Full-screen overlay Box so hiding TopAppBar gives ~95-100% document viewport with zero layout jump!
     Box(modifier = modifier.fillMaxSize().background(surface.background)) {
         when {
             state.isLoadingDocument -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator(color = palette.brandCobalt)
-                        Text(
-                            text = stringResource(R.string.loading_document),
-                            color = surface.textSecondary,
-                            fontSize = 14.sp
-                        )
-                    }
+                    CircularProgressIndicator(color = palette.brandCobalt)
                 }
             }
             doc == null -> {
                 Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.tablet_select_prompt_title),
-                            color = surface.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.tablet_select_prompt_subtitle),
-                            color = surface.textSecondary,
-                            fontSize = 14.sp
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.tablet_select_prompt_title),
+                        color = surface.textSecondary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             doc is ParsedDocument.PdfHandle -> {
@@ -208,6 +194,7 @@ fun ReaderScreen(
                     showTabletPageRail = isTabletExpanded,
                     chromeVisible = showChrome,
                     onToggleChrome = toggleChrome,
+                    onScrollDirection = onScrollDirection,
                     onRequestJumpDialog = { showJumpPageDialog = true },
                     onRenderPage = onRenderPdfPage,
                     onCurrentPageChanged = { page ->
@@ -221,13 +208,13 @@ fun ReaderScreen(
                 WordReaderPane(
                     doc = doc,
                     surface = surface,
+                    canvasTheme = state.readerCanvasTheme,
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
                     showTabletOutlineRail = isTabletExpanded,
                     chromeVisible = showChrome,
                     onToggleChrome = toggleChrome,
-                    onFontSizeChange = onFontSizeChange,
-                    listState = wordListState,
+                    onScrollDirection = onScrollDirection,
                     modifier = Modifier.fillMaxSize().then(contentTopMod)
                 )
             }
@@ -239,6 +226,9 @@ fun ReaderScreen(
                     surface = surface,
                     freezeHeaderRow = state.freezeHeaderRow,
                     searchQuery = inDocQuery,
+                    chromeVisible = showChrome,
+                    onToggleChrome = toggleChrome,
+                    onScrollDirection = onScrollDirection,
                     modifier = Modifier.fillMaxSize().then(contentTopMod)
                 )
             }
@@ -247,10 +237,11 @@ fun ReaderScreen(
                     doc = doc,
                     initialSlideIndex = entry?.lastPageOrSlide ?: 0,
                     surface = surface,
-                    fontSizeSp = state.fontSizeSp,
                     showTabletSlideRail = isTabletExpanded,
+                    isTabletopPosture = isTabletopPosture,
                     chromeVisible = showChrome,
                     onToggleChrome = toggleChrome,
+                    onToggleReadAloud = onToggleReadAloud,
                     onSlideChanged = { idx -> onProgressChange(idx, doc.slides.size) },
                     modifier = Modifier.fillMaxSize().then(contentTopMod)
                 )
@@ -264,6 +255,7 @@ fun ReaderScreen(
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
                     onToggleChrome = toggleChrome,
+                    onScrollDirection = onScrollDirection,
                     onFontSizeChange = onFontSizeChange,
                     modifier = Modifier.fillMaxSize().then(contentTopMod)
                 )
@@ -277,13 +269,14 @@ fun ReaderScreen(
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
                     onToggleChrome = toggleChrome,
+                    onScrollDirection = onScrollDirection,
                     onFontSizeChange = onFontSizeChange,
                     modifier = Modifier.fillMaxSize().then(contentTopMod)
                 )
             }
         }
 
-        // Ultra-clean TopAppBar overlay (only 4 essentials: Back, Title, Search, ⋮ Reader Menu)
+        // Auto-hiding format-colored TopAppBar overlay
         AnimatedVisibility(
             visible = showChrome || showSearchBar,
             enter = slideInVertically { -it } + fadeIn(),
@@ -294,11 +287,7 @@ fun ReaderScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
-                            )
-                        )
+                        .background(Brush.linearGradient(colors = headerColors))
                         .then(if (showBackButton) Modifier.statusBarsPadding() else Modifier)
                 ) {
                     TopAppBar(
@@ -310,7 +299,7 @@ fun ReaderScreen(
                         ),
                         navigationIcon = {
                             if (showBackButton) {
-                                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                                IconButton(onClick = onBack, modifier = Modifier.size(46.dp)) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                         contentDescription = stringResource(R.string.back)
@@ -321,7 +310,7 @@ fun ReaderScreen(
                         title = {
                             Text(
                                 text = doc?.title ?: entry?.displayName.orEmpty(),
-                                fontSize = 16.sp,
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -335,7 +324,7 @@ fun ReaderScreen(
                             ) {
                                 IconButton(
                                     onClick = { showSearchBar = !showSearchBar },
-                                    modifier = Modifier.size(46.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Search,
@@ -346,7 +335,7 @@ fun ReaderScreen(
                             if (doc != null) {
                                 IconButton(
                                     onClick = { showReaderMenuSheet = true },
-                                    modifier = Modifier.size(46.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.MoreVert,
@@ -392,18 +381,14 @@ fun ReaderScreen(
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                placeholder = {
-                                    Text(text = stringResource(R.string.search_in_doc_hint), fontSize = 13.5.sp)
-                                }
+                                placeholder = { Text(stringResource(R.string.search_in_doc_hint), fontSize = 13.5.sp) }
                             )
                             if (doc is ParsedDocument.PdfHandle) {
                                 Button(
                                     onClick = { onSearchPdf(inDocQuery) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 46.dp),
                                     shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
-                                }
+                                ) { Icon(Icons.Outlined.Search, contentDescription = null) }
                             }
                             IconButton(
                                 onClick = {
@@ -411,9 +396,7 @@ fun ReaderScreen(
                                     if (doc is ParsedDocument.PdfHandle) onSearchPdf("")
                                     showSearchBar = false
                                 }
-                            ) {
-                                Icon(imageVector = Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
-                            }
+                            ) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
                         }
 
                         if (doc is ParsedDocument.PdfHandle && state.pdfSearchHits.isNotEmpty()) {
@@ -422,12 +405,6 @@ fun ReaderScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = stringResource(R.string.pdf_search_hits_title, state.pdfSearchHits.size),
-                                    color = palette.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
                                 state.pdfSearchHits.forEach { hit ->
                                     Surface(
                                         modifier = Modifier.clickable { onJumpPdfPage(hit.pageIndex) },
@@ -452,7 +429,6 @@ fun ReaderScreen(
         }
     }
 
-    // Unified Reader Menu Sheet (replaces 5 crowded TopAppBar buttons + bottom 6-pill bar!)
     if (showReaderMenuSheet && doc != null) {
         ModalBottomSheet(
             onDismissRequest = { showReaderMenuSheet = false },
@@ -465,21 +441,13 @@ fun ReaderScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.reader_menu_more),
-                    color = palette.textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-
-                // Quick icon strip: TTS, Pin, Outline (if Word), Share
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickSheetTile(
                         icon = if (isSpeaking) Icons.Outlined.StopCircle else Icons.AutoMirrored.Outlined.VolumeUp,
-                        label = stringResource(if (isSpeaking) R.string.tts_stop else R.string.tts_read_aloud),
+                        label = stringResource(if (isSpeaking) R.string.tts_stop else R.string.t_tts),
                         highlighted = isSpeaking,
                         onClick = {
                             showReaderMenuSheet = false
@@ -499,18 +467,6 @@ fun ReaderScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (doc is ParsedDocument.WordDocument && !isTabletExpanded) {
-                        QuickSheetTile(
-                            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
-                            label = stringResource(R.string.outline_toc),
-                            highlighted = false,
-                            onClick = {
-                                showReaderMenuSheet = false
-                                showOutlineSheet = true
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                     QuickSheetTile(
                         icon = Icons.Outlined.Share,
                         label = stringResource(R.string.share_action),
@@ -521,16 +477,18 @@ fun ReaderScreen(
                         },
                         modifier = Modifier.weight(1f)
                     )
+                    QuickSheetTile(
+                        icon = Icons.Outlined.Print,
+                        label = stringResource(R.string.t_print),
+                        highlighted = false,
+                        onClick = {
+                            showReaderMenuSheet = false
+                            onPrintDocument()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
-                // Canvas Theme Row
-                Text(
-                    text = stringResource(R.string.canvas_theme_label),
-                    color = palette.textSecondary,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -545,11 +503,10 @@ fun ReaderScreen(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
+                                .defaultMinSize(minHeight = 42.dp)
                                 .clickable { onCanvasThemeChange(theme) },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (selected) palette.brandContainer else palette.tonalButtonBg,
-                            border = BorderStroke(1.dp, if (selected) palette.brandCobalt else palette.surfaceStroke)
+                            color = if (selected) palette.brandCobalt else palette.tonalButtonBg
                         ) {
                             Box(
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
@@ -557,7 +514,7 @@ fun ReaderScreen(
                             ) {
                                 Text(
                                     text = stringResource(labelRes),
-                                    color = if (selected) palette.brandCobalt else palette.textPrimary,
+                                    color = if (selected) Color.White else palette.textPrimary,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -568,28 +525,19 @@ fun ReaderScreen(
                     }
                 }
 
-                if (doc !is ParsedDocument.PdfHandle) {
+                if (doc !is ParsedDocument.PdfHandle && doc !is ParsedDocument.SpreadsheetDocument) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(text = stringResource(R.string.font_size_label), color = palette.textPrimary, fontSize = 14.sp)
-                        Text(text = "${state.fontSizeSp.roundToInt()} sp", color = palette.brandCobalt, fontWeight = FontWeight.ExtraBold)
+                        Text(stringResource(R.string.font_size_label), color = palette.textPrimary, fontSize = 14.sp)
+                        Text("${state.fontSizeSp.roundToInt()} sp", color = palette.brandCobalt, fontWeight = FontWeight.ExtraBold)
                     }
-                    Slider(
-                        value = state.fontSizeSp,
-                        onValueChange = onFontSizeChange,
-                        valueRange = 11f..32f
-                    )
+                    Slider(value = state.fontSizeSp, onValueChange = onFontSizeChange, valueRange = 11f..32f)
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = stringResource(R.string.tts_speed_label), color = palette.textPrimary, fontSize = 14.sp)
-                    Text(text = String.format(java.util.Locale.US, "%.2fx", speechRate), color = palette.brandCobalt, fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.tts_speed_label), color = palette.textPrimary, fontSize = 14.sp)
+                    Text(String.format(Locale.US, "%.2fx", speechRate), color = palette.brandCobalt, fontWeight = FontWeight.ExtraBold)
                 }
-                Slider(
-                    value = speechRate,
-                    onValueChange = { ttsController.setSpeechRate(it) },
-                    valueRange = 0.75f..1.75f,
-                    steps = 3
-                )
+                Slider(value = speechRate, onValueChange = { ttsController.setSpeechRate(it) }, valueRange = 0.75f..1.75f, steps = 3)
 
                 if (doc is ParsedDocument.PdfHandle) {
                     Row(
@@ -597,12 +545,7 @@ fun ReaderScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.pdf_night_invert),
-                            color = palette.textPrimary,
-                            fontSize = 14.sp,
-                            modifier = Modifier.weight(1f).padding(end = 12.dp)
-                        )
+                        Text(stringResource(R.string.pdf_night_invert), color = palette.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Switch(checked = state.pdfNightInvert, onCheckedChange = onPdfNightInvertChange)
                     }
                     Row(
@@ -610,12 +553,7 @@ fun ReaderScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.fit_width_default),
-                            color = palette.textPrimary,
-                            fontSize = 14.sp,
-                            modifier = Modifier.weight(1f).padding(end = 12.dp)
-                        )
+                        Text(stringResource(R.string.fit_width_default), color = palette.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Switch(checked = state.fitWidthLocked, onCheckedChange = onFitWidthChange)
                     }
                 }
@@ -626,72 +564,41 @@ fun ReaderScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.freeze_header_row),
-                            color = palette.textPrimary,
-                            fontSize = 14.sp,
-                            modifier = Modifier.weight(1f).padding(end = 12.dp)
-                        )
+                        Text(stringResource(R.string.freeze_header_row), color = palette.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Switch(checked = state.freezeHeaderRow, onCheckedChange = onFreezeHeaderChange)
                     }
                 }
 
-                HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(vertical = 4.dp))
-                Text(
-                    text = stringResource(R.string.convert_and_share),
-                    color = palette.textSecondary,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                HorizontalDivider(color = palette.dividerSep)
 
                 if (doc !is ParsedDocument.PdfHandle) {
                     SheetActionRow(
                         icon = Icons.Outlined.PictureAsPdf,
                         label = stringResource(R.string.convert_to_pdf),
                         highlighted = true,
-                        onClick = {
-                            showReaderMenuSheet = false
-                            onConvertToPdf()
-                        }
+                        onClick = { showReaderMenuSheet = false; onConvertToPdf() }
                     )
                 }
                 SheetActionRow(
                     icon = Icons.Outlined.Description,
                     label = stringResource(R.string.export_to_txt),
-                    onClick = {
-                        showReaderMenuSheet = false
-                        onExportToTxt()
-                    }
+                    onClick = { showReaderMenuSheet = false; onExportToTxt() }
                 )
                 if (doc is ParsedDocument.SpreadsheetDocument) {
                     SheetActionRow(
                         icon = Icons.Outlined.TableView,
                         label = stringResource(R.string.export_sheet_csv),
-                        onClick = {
-                            showReaderMenuSheet = false
-                            onExportSheetCsv(activeSheetIndex)
-                        }
+                        onClick = { showReaderMenuSheet = false; onExportSheetCsv(activeSheetIndex) }
                     )
                 }
                 if (doc is ParsedDocument.PdfHandle) {
                     SheetActionRow(
                         icon = Icons.Outlined.Image,
                         label = stringResource(R.string.export_pdf_page_png),
-                        onClick = {
-                            showReaderMenuSheet = false
-                            onExportPdfPagePng(currentPdfPage)
-                        }
+                        onClick = { showReaderMenuSheet = false; onExportPdfPagePng(currentPdfPage) }
                     )
                 }
-                SheetActionRow(
-                    icon = Icons.Outlined.Print,
-                    label = stringResource(R.string.print_document),
-                    onClick = {
-                        showReaderMenuSheet = false
-                        onPrintDocument()
-                    }
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
         }
     }
@@ -715,80 +622,15 @@ fun ReaderScreen(
                 Button(
                     onClick = {
                         val num = pageInput.toIntOrNull()
-                        if (num != null && num in 1..doc.pageCount) {
-                            onJumpPdfPage(num - 1)
-                        }
+                        if (num != null && num in 1..doc.pageCount) onJumpPdfPage(num - 1)
                         showJumpPageDialog = false
                     }
-                ) {
-                    Text(stringResource(R.string.jump_go))
-                }
+                ) { Text(stringResource(R.string.jump_go)) }
             },
             dismissButton = {
-                TextButton(onClick = { showJumpPageDialog = false }) {
-                    Text(stringResource(R.string.close))
-                }
+                TextButton(onClick = { showJumpPageDialog = false }) { Text(stringResource(R.string.close)) }
             }
         )
-    }
-
-    if (showOutlineSheet && doc is ParsedDocument.WordDocument) {
-        ModalBottomSheet(
-            onDismissRequest = { showOutlineSheet = false },
-            containerColor = palette.surfaceLowest
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.outline_toc),
-                    color = palette.textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                if (doc.outline.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.no_outline_found),
-                        color = palette.textSecondary,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(vertical = 16.dp)
-                    )
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(doc.outline) { item ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 46.dp)
-                                    .clickable {
-                                        showOutlineSheet = false
-                                        scope.launch { wordListState.animateScrollToItem(item.blockIndex) }
-                                    },
-                                shape = RoundedCornerShape(12.dp),
-                                color = palette.surface
-                            ) {
-                                Text(
-                                    text = item.title,
-                                    color = palette.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (item.level == 1) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.padding(
-                                        start = ((item.level - 1) * 12 + 12).dp,
-                                        end = 12.dp,
-                                        top = 11.dp,
-                                        bottom = 11.dp
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
     }
 }
 
@@ -803,26 +645,26 @@ private fun QuickSheetTile(
     val palette = LocalBrandPalette.current
     Surface(
         modifier = modifier
-            .defaultMinSize(minHeight = 64.dp)
+            .defaultMinSize(minHeight = 62.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        color = if (highlighted) palette.brandContainer else palette.surface,
+        color = if (highlighted) palette.brandCobalt else palette.surface,
         border = BorderStroke(1.dp, if (highlighted) palette.brandCobalt else palette.surfaceStroke)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (highlighted) palette.brandCobalt else palette.textPrimary,
-                modifier = Modifier.size(21.dp)
+                tint = if (highlighted) Color.White else palette.textPrimary,
+                modifier = Modifier.size(20.dp)
             )
             Text(
                 text = label,
-                color = if (highlighted) palette.brandCobalt else palette.textPrimary,
+                color = if (highlighted) Color.White else palette.textPrimary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -843,7 +685,7 @@ private fun SheetActionRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 50.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         color = if (highlighted) palette.brandContainer else palette.surface
@@ -857,7 +699,7 @@ private fun SheetActionRow(
             Text(
                 text = label,
                 color = if (highlighted) palette.onBrandContainer else palette.textPrimary,
-                fontSize = 14.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
         }

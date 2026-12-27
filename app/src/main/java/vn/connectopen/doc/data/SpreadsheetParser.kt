@@ -1,7 +1,6 @@
 package vn.connectopen.doc.data
 
 import org.w3c.dom.Element
-import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
@@ -14,6 +13,11 @@ object SpreadsheetParser {
     private const val MAX_ROWS_PER_SHEET = 5000
     private const val MAX_COLS_PER_SHEET = 150
 
+    private data class ParsedStyles(
+        val dateStyleIndices: Set<Int>,
+        val xfStyles: Map<Int, SpreadsheetCellStyle>
+    )
+
     fun parseXlsx(
         inputStream: InputStream,
         title: String,
@@ -21,7 +25,7 @@ object SpreadsheetParser {
     ): ParsedDocument.SpreadsheetDocument {
         val entries = XmlHelper.unzipEntries(inputStream)
         val sharedStrings = parseSharedStrings(entries["xl/sharedStrings.xml"])
-        val dateStyleIndices = parseDateCellStyleIndices(entries["xl/styles.xml"])
+        val styles = parseStyles(entries["xl/styles.xml"])
         val workbookRels = XmlHelper.parseRelationships(entries["xl/_rels/workbook.xml.rels"], "xl")
 
         val sheetTargets = ArrayList<Pair<String, String>>()
@@ -52,7 +56,7 @@ object SpreadsheetParser {
 
         val parsedSheets = sheetTargets.mapNotNull { (name, path) ->
             val bytes = entries[path] ?: return@mapNotNull null
-            parseWorksheet(name, bytes, sharedStrings, dateStyleIndices)
+            parseWorksheet(name, bytes, sharedStrings, styles)
         }
 
         return ParsedDocument.SpreadsheetDocument(
@@ -110,27 +114,78 @@ object SpreadsheetParser {
         return list
     }
 
-    private fun parseDateCellStyleIndices(stylesBytes: ByteArray?): Set<Int> {
-        if (stylesBytes == null) return emptySet()
-        val doc = runCatching { XmlHelper.parseXml(stylesBytes) }.getOrNull() ?: return emptySet()
+    private fun parseStyles(stylesBytes: ByteArray?): ParsedStyles {
+        if (stylesBytes == null) return ParsedStyles(emptySet(), emptyMap())
+        val doc = runCatching { XmlHelper.parseXml(stylesBytes) }.getOrNull()
+            ?: return ParsedStyles(emptySet(), emptyMap())
+
         val customDateFmtIds = HashSet<Int>()
-        val numFmtsEl = doc.documentElement.firstChildElement("numFmts")
-        for (fmt in numFmtsEl?.childElements("numFmt").orEmpty()) {
-            val id = fmt.attrByLocalName("numFmtId").toIntOrNull() ?: continue
+        doc.documentElement.firstChildElement("numFmts")?.childElements("numFmt")?.forEach { fmt ->
+            val id = fmt.attrByLocalName("numFmtId").toIntOrNull() ?: return@forEach
             val code = fmt.attrByLocalName("formatCode").lowercase(Locale.ROOT)
-            if (looksLikeDateFormat(code)) {
-                customDateFmtIds.add(id)
-            }
+            if (looksLikeDateFormat(code)) customDateFmtIds.add(id)
         }
+
+        // Fonts: (bold, italic, rgbHex)
+        data class FontMeta(val bold: Boolean, val italic: Boolean, val colorHex: String?)
+        val fonts = doc.documentElement.firstChildElement("fonts")?.childElements("font")?.map { f ->
+            val bold = f.firstChildElement("b") != null
+            val italic = f.firstChildElement("i") != null
+            val colorHex = normalizeArgbToHex(f.firstChildElement("color")?.attrByLocalName("rgb"))
+            FontMeta(bold, italic, colorHex)
+        }.orEmpty()
+
+        // Fills: background RGB hex
+        val fills = doc.documentElement.firstChildElement("fills")?.childElements("fill")?.map { fill ->
+            val pf = fill.firstChildElement("patternFill")
+            val pattern = pf?.attrByLocalName("patternType").orEmpty()
+            if (pattern == "solid") {
+                normalizeArgbToHex(pf?.firstChildElement("fgColor")?.attrByLocalName("rgb"))
+                    ?: normalizeArgbToHex(pf?.firstChildElement("bgColor")?.attrByLocalName("rgb"))
+            } else null
+        }.orEmpty()
+
         val dateXfIndices = HashSet<Int>()
-        val cellXfs = doc.documentElement.firstChildElement("cellXfs")
-        cellXfs?.childElements("xf")?.forEachIndexed { idx, xf ->
-            val fmtId = xf.attrByLocalName("numFmtId").toIntOrNull() ?: return@forEachIndexed
+        val xfStyles = HashMap<Int, SpreadsheetCellStyle>()
+        doc.documentElement.firstChildElement("cellXfs")?.childElements("xf")?.forEachIndexed { idx, xf ->
+            val fmtId = xf.attrByLocalName("numFmtId").toIntOrNull() ?: 0
             if (fmtId in 14..22 || fmtId in 45..47 || fmtId in customDateFmtIds) {
                 dateXfIndices.add(idx)
             }
+            val fontIdx = xf.attrByLocalName("fontId").toIntOrNull() ?: -1
+            val fillIdx = xf.attrByLocalName("fillId").toIntOrNull() ?: -1
+            val font = fonts.getOrNull(fontIdx)
+            val fillHex = fills.getOrNull(fillIdx)
+            val alignAttr = xf.firstChildElement("alignment")?.attrByLocalName("horizontal")?.lowercase(Locale.ROOT).orEmpty()
+            val align = when (alignAttr) {
+                "center", "centercontinuous" -> "center"
+                "right" -> "right"
+                else -> "left"
+            }
+            if (fillHex != null || font?.bold == true || font?.italic == true || font?.colorHex != null || align != "left") {
+                xfStyles[idx] = SpreadsheetCellStyle(
+                    fillHex = fillHex,
+                    textColorHex = font?.colorHex,
+                    bold = font?.bold == true,
+                    italic = font?.italic == true,
+                    align = align
+                )
+            }
         }
-        return dateXfIndices
+        return ParsedStyles(dateXfIndices, xfStyles)
+    }
+
+    private fun normalizeArgbToHex(raw: String?): String? {
+        val cleaned = raw?.trim()?.removePrefix("#").orEmpty()
+        val rgb = when (cleaned.length) {
+            8 -> cleaned.substring(2) // strip alpha FF
+            6 -> cleaned
+            else -> return null
+        }
+        if (rgb.equals("000000", true) && cleaned.startsWith("00")) return null
+        return if (rgb.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            "#${rgb.uppercase(Locale.ROOT)}"
+        } else null
     }
 
     private fun looksLikeDateFormat(code: String): Boolean {
@@ -144,13 +199,43 @@ object SpreadsheetParser {
         name: String,
         bytes: ByteArray,
         sharedStrings: List<String>,
-        dateStyleIndices: Set<Int>
+        styles: ParsedStyles
     ): SpreadsheetSheet {
         val doc = XmlHelper.parseXml(bytes)
-        val sheetData = doc.documentElement.firstChildElement("sheetData")
+        val root = doc.documentElement
+        val sheetData = root.firstChildElement("sheetData")
             ?: return SpreadsheetSheet(name, emptyList(), 0)
 
+        // Parse explicit column widths (<cols><col min max width/>)
+        val colWidthMap = HashMap<Int, Float>()
+        root.firstChildElement("cols")?.childElements("col")?.forEach { colEl ->
+            val minC = (colEl.attrByLocalName("min").toIntOrNull() ?: return@forEach) - 1
+            val maxC = (colEl.attrByLocalName("max").toIntOrNull() ?: minC + 1) - 1
+            val width = colEl.attrByLocalName("width").toFloatOrNull() ?: return@forEach
+            val clamped = width.coerceIn(5f, 48f)
+            for (c in minC..minOf(maxC, MAX_COLS_PER_SHEET - 1)) {
+                if (c >= 0) colWidthMap[c] = clamped
+            }
+        }
+
+        // Parse merged cell regions (<mergeCells><mergeCell ref="A1:C1"/></mergeCells>)
+        val merges = ArrayList<SpreadsheetMerge>()
+        root.firstChildElement("mergeCells")?.childElements("mergeCell")?.forEach { mEl ->
+            val ref = mEl.attrByLocalName("ref")
+            val parts = ref.split(':')
+            if (parts.size == 2) {
+                val c1 = TextNormalizeUtils.parseColumnReference(parts[0])
+                val r1 = parts[0].dropWhile { it.isLetter() }.toIntOrNull()?.minus(1) ?: -1
+                val c2 = TextNormalizeUtils.parseColumnReference(parts[1])
+                val r2 = parts[1].dropWhile { it.isLetter() }.toIntOrNull()?.minus(1) ?: -1
+                if (c1 >= 0 && r1 >= 0 && c2 >= c1 && r2 >= r1 && r1 < MAX_ROWS_PER_SHEET && c1 < MAX_COLS_PER_SHEET) {
+                    merges.add(SpreadsheetMerge(r1, minOf(r2, MAX_ROWS_PER_SHEET - 1), c1, minOf(c2, MAX_COLS_PER_SHEET - 1)))
+                }
+            }
+        }
+
         val rowMap = LinkedHashMap<Int, MutableMap<Int, String>>()
+        val cellStyles = HashMap<Long, SpreadsheetCellStyle>()
         var maxRowIdx = -1
         var maxColIdx = -1
         var truncated = false
@@ -174,9 +259,19 @@ object SpreadsheetParser {
                 if (colIdx >= MAX_COLS_PER_SHEET) continue
                 if (colIdx > maxColIdx) maxColIdx = colIdx
 
-                val value = extractCellValue(cEl, sharedStrings, dateStyleIndices)
+                val (value, isNumeric) = extractCellValue(cEl, sharedStrings, styles.dateStyleIndices)
                 if (value.isNotEmpty()) {
                     cols[colIdx] = value
+                }
+                val styleIdx = cEl.attrByLocalName("s").toIntOrNull()
+                val baseStyle = styleIdx?.let { styles.xfStyles[it] }
+                if (baseStyle != null || isNumeric) {
+                    val effective = (baseStyle ?: SpreadsheetCellStyle()).copy(
+                        isNumber = isNumeric,
+                        align = if (baseStyle != null && baseStyle.align != "left") baseStyle.align
+                        else if (isNumeric) "right" else "left"
+                    )
+                    cellStyles[SpreadsheetSheet.cellKey(rowIdx, colIdx)] = effective
                 }
             }
         }
@@ -196,16 +291,20 @@ object SpreadsheetParser {
             }
         }
 
-        // Trim trailing completely empty rows
         while (rows.isNotEmpty() && rows.last().all { it.isEmpty() }) {
             rows.removeAt(rows.lastIndex)
         }
+
+        val widths = List(colCount) { c -> colWidthMap[c] ?: 0f }
 
         return SpreadsheetSheet(
             name = name,
             rows = rows,
             maxColumns = colCount,
-            truncated = truncated
+            truncated = truncated,
+            colWidthsChars = widths,
+            merges = merges,
+            cellStyles = cellStyles
         )
     }
 
@@ -213,7 +312,7 @@ object SpreadsheetParser {
         cEl: Element,
         sharedStrings: List<String>,
         dateStyleIndices: Set<Int>
-    ): String {
+    ): Pair<String, Boolean> {
         val type = cEl.attrByLocalName("t")
         val styleIdx = cEl.attrByLocalName("s").toIntOrNull()
         val vText = cEl.firstChildElement("v")?.textContent.orEmpty()
@@ -221,26 +320,27 @@ object SpreadsheetParser {
         return when (type) {
             "s" -> {
                 val idx = vText.trim().toIntOrNull()
-                if (idx != null && idx in sharedStrings.indices) sharedStrings[idx] else ""
+                (if (idx != null && idx in sharedStrings.indices) sharedStrings[idx] else "") to false
             }
             "inlineStr" -> {
-                val isEl = cEl.firstChildElement("is") ?: return ""
+                val isEl = cEl.firstChildElement("is") ?: return "" to false
                 val directT = isEl.firstChildElement("t")
-                if (directT != null) {
+                val str = if (directT != null) {
                     directT.textContent.orEmpty()
                 } else {
                     isEl.childElements("r").joinToString("") { it.firstChildElement("t")?.textContent.orEmpty() }
                 }
+                str to false
             }
-            "str", "e" -> vText
-            "b" -> if (vText.trim() == "1") "TRUE" else "FALSE"
+            "str", "e" -> vText to false
+            "b" -> (if (vText.trim() == "1") "TRUE" else "FALSE") to false
             else -> {
-                if (vText.isBlank()) return ""
-                val numeric = vText.trim().toDoubleOrNull() ?: return vText
+                if (vText.isBlank()) return "" to false
+                val numeric = vText.trim().toDoubleOrNull() ?: return vText to false
                 if (styleIdx != null && styleIdx in dateStyleIndices && numeric in 1.0..2958465.0) {
-                    formatExcelSerialDate(numeric)
+                    formatExcelSerialDate(numeric) to false
                 } else {
-                    formatNumberCleanly(vText.trim(), numeric)
+                    formatNumberCleanly(vText.trim(), numeric) to true
                 }
             }
         }
@@ -258,26 +358,31 @@ object SpreadsheetParser {
     private fun formatExcelSerialDate(serial: Double): String {
         val wholeDays = serial.toInt()
         val adjustedDays = if (wholeDays >= 60) wholeDays - 1 else wholeDays
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).apply {
-            clear()
-            set(1899, Calendar.DECEMBER, 31)
-            add(Calendar.DAY_OF_YEAR, adjustedDays)
-        }
-        val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        cal.set(1899, Calendar.DECEMBER, 31, 0, 0, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        cal.add(Calendar.DAY_OF_YEAR, adjustedDays)
+        val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
-        return fmt.format(cal.time)
+        return sdf.format(cal.time)
     }
 
     private fun decodeUtf8StrippingBom(bytes: ByteArray): String {
-        val raw = String(bytes, Charsets.UTF_8)
-        return if (raw.startsWith("\uFEFF")) raw.substring(1) else raw
+        val text = String(bytes, Charsets.UTF_8)
+        return if (text.startsWith("\uFEFF")) text.substring(1) else text
     }
 
     private fun detectDelimiter(text: String): Char {
         val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
-        val counts = listOf(',' , ';', '\t').associateWith { ch -> firstLine.count { it == ch } }
-        return counts.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.key ?: ','
+        val commas = firstLine.count { it == ',' }
+        val semis = firstLine.count { it == ';' }
+        val tabs = firstLine.count { it == '\t' }
+        return when {
+            tabs >= commas && tabs >= semis && tabs > 0 -> '\t'
+            semis > commas -> ';'
+            else -> ','
+        }
     }
 
     private fun parseDelimitedText(text: String, delimiter: Char): List<List<String>> {
@@ -286,42 +391,40 @@ object SpreadsheetParser {
         val cell = StringBuilder()
         var inQuotes = false
         var i = 0
-
         while (i < text.length) {
             val ch = text[i]
-            if (inQuotes) {
-                if (ch == '"') {
-                    if (i + 1 < text.length && text[i + 1] == '"') {
-                        cell.append('"')
-                        i += 1
+            when {
+                inQuotes -> {
+                    if (ch == '"') {
+                        if (i + 1 < text.length && text[i + 1] == '"') {
+                            cell.append('"')
+                            i += 1
+                        } else {
+                            inQuotes = false
+                        }
                     } else {
-                        inQuotes = false
+                        cell.append(ch)
                     }
-                } else {
-                    cell.append(ch)
                 }
-            } else {
-                when (ch) {
-                    '"' -> inQuotes = true
-                    delimiter -> {
-                        currentRow.add(cell.toString())
-                        cell.clear()
-                    }
-                    '\r' -> {
-                        if (i + 1 < text.length && text[i + 1] == '\n') i += 1
-                        currentRow.add(cell.toString())
-                        cell.clear()
-                        rows.add(currentRow)
-                        currentRow = ArrayList()
-                    }
-                    '\n' -> {
-                        currentRow.add(cell.toString())
-                        cell.clear()
-                        rows.add(currentRow)
-                        currentRow = ArrayList()
-                    }
-                    else -> cell.append(ch)
+                ch == '"' -> inQuotes = true
+                ch == delimiter -> {
+                    currentRow.add(cell.toString())
+                    cell.setLength(0)
                 }
+                ch == '\r' -> {
+                    if (i + 1 < text.length && text[i + 1] == '\n') i += 1
+                    currentRow.add(cell.toString())
+                    cell.setLength(0)
+                    rows.add(currentRow)
+                    currentRow = ArrayList()
+                }
+                ch == '\n' -> {
+                    currentRow.add(cell.toString())
+                    cell.setLength(0)
+                    rows.add(currentRow)
+                    currentRow = ArrayList()
+                }
+                else -> cell.append(ch)
             }
             i += 1
         }
@@ -329,6 +432,6 @@ object SpreadsheetParser {
             currentRow.add(cell.toString())
             rows.add(currentRow)
         }
-        return rows.filterNot { row -> row.size == 1 && row[0].isEmpty() }
+        return rows
     }
 }

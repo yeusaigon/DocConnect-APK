@@ -42,6 +42,33 @@
     <string name="all_docs_count">All (%1$d)</string>
     <string name="format_count_chip">%1$s (%2$d)</string>
     <string name="filter_pinned">Pinned</string>
+    <string name="word_mode_label">Layout</string>
+    <string name="word_mode_a4">A4 Page</string>
+    <string name="word_mode_mobile">Mobile</string>
+
+    <string name="tools_group_convert">Convert</string>
+    <string name="tools_group_pdf">PDF Toolkit</string>
+    <string name="tools_group_util">Utilities</string>
+    <string name="t_img_pdf">Images → PDF</string>
+    <string name="t_office_pdf">Office → PDF</string>
+    <string name="t_pdf_png">PDF → PNG</string>
+    <string name="t_pdf_txt">PDF → TXT</string>
+    <string name="t_xls_csv">Excel → CSV</string>
+    <string name="t_xls_pdf">Excel → PDF</string>
+    <string name="t_merge_pdf">Merge PDF</string>
+    <string name="t_split_pdf">Split pages</string>
+    <string name="t_rotate_pdf">Rotate PDF</string>
+    <string name="t_watermark_pdf">Watermark</string>
+    <string name="t_pagenum_pdf">Page numbers</string>
+    <string name="t_compress_pdf">Compress PDF</string>
+    <string name="t_protect_pdf">Lock PDF</string>
+    <string name="t_unlock_pdf">Unlock PDF</string>
+    <string name="t_extract_media">Office images</string>
+    <string name="t_tts">Read aloud</string>
+    <string name="t_print">Print A4</string>
+    <string name="t_apply">Apply</string>
+    <string name="t_no_media_found">No embedded images found.</string>
+    <string name="t_media_extracted">✓ Extracted %1$d images (.zip)</string>
 
     <!-- Onboarding & Folder Permission -->
     <string name="no_login_badge">100% Offline · Zero Login · Zero Ads</string>

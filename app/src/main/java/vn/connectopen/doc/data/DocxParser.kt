@@ -6,6 +6,18 @@ import java.util.Locale
 
 object DocxParser {
 
+    private val HIGHLIGHT_HEX = mapOf(
+        "yellow" to "#FEF08A",
+        "green" to "#BBF7D0",
+        "cyan" to "#A5F3FC",
+        "magenta" to "#F5D0FE",
+        "blue" to "#BFDBFE",
+        "red" to "#FECACA",
+        "darkyellow" to "#FDE047",
+        "lightgray" to "#E2E8F0",
+        "darkgray" to "#CBD5E1"
+    )
+
     fun parse(inputStream: InputStream, title: String, sizeBytes: Long): ParsedDocument.WordDocument {
         val entries = XmlHelper.unzipEntries(inputStream)
         val documentBytes = entries["word/document.xml"]
@@ -62,9 +74,9 @@ object DocxParser {
                 }
                 "tbl" -> {
                     numberedCounters = 0
-                    val rows = parseTable(child)
-                    if (rows.isNotEmpty()) {
-                        blocks.add(WordBlock.Table(rows = rows))
+                    val (plainRows, richRows) = parseTable(child)
+                    if (plainRows.isNotEmpty()) {
+                        blocks.add(WordBlock.Table(rows = plainRows, richRows = richRows))
                     }
                 }
             }
@@ -141,8 +153,15 @@ object DocxParser {
         val align = when (jcVal) {
             "center" -> WordAlign.CENTER
             "right", "end" -> WordAlign.END
+            "both", "distribute" -> WordAlign.JUSTIFY
             else -> WordAlign.START
         }
+
+        val indEl = pPr?.firstChildElement("ind")
+        val indentStartPt = ((indEl?.attrByLocalName("left")?.toIntOrNull()
+            ?: indEl?.attrByLocalName("start")?.toIntOrNull() ?: 0) / 20f).coerceIn(0f, 120f)
+        val firstLinePt = ((indEl?.attrByLocalName("firstLine")?.toIntOrNull() ?: 0) / 20f).coerceIn(0f, 60f)
+        val shadingHex = parseColorHex(pPr?.firstChildElement("shd")?.attrByLocalName("fill"))
 
         val numPr = pPr?.firstChildElement("numPr")
         val isListItem = numPr != null
@@ -165,6 +184,12 @@ object DocxParser {
                 it.attrByLocalName("val").lowercase(Locale.ROOT) != "none"
             } ?: false
             val isStrike = hasFlag(rPr, "strike") || hasFlag(rPr, "dstrike")
+            val colorHex = parseColorHex(rPr?.firstChildElement("color")?.attrByLocalName("val"))
+            val hlName = rPr?.firstChildElement("highlight")?.attrByLocalName("val")?.lowercase(Locale.ROOT)
+            val highlightHex = HIGHLIGHT_HEX[hlName]
+                ?: parseColorHex(rPr?.firstChildElement("shd")?.attrByLocalName("fill"))
+            val szHalfPt = rPr?.firstChildElement("sz")?.attrByLocalName("val")?.toFloatOrNull()
+            val fontSizePt = szHalfPt?.div(2f)?.takeIf { it in 7f..72f }
 
             val textBuilder = StringBuilder()
             for (child in rEl.childElements()) {
@@ -199,7 +224,10 @@ object DocxParser {
                     last.bold == isBold &&
                     last.italic == isItalic &&
                     last.underline == isUnderline &&
-                    last.strike == isStrike
+                    last.strike == isStrike &&
+                    last.colorHex == colorHex &&
+                    last.highlightHex == highlightHex &&
+                    last.fontSizePt == fontSizePt
                 ) {
                     runs[runs.lastIndex] = last.copy(text = last.text + text)
                 } else {
@@ -209,7 +237,10 @@ object DocxParser {
                             bold = isBold,
                             italic = isItalic,
                             underline = isUnderline,
-                            strike = isStrike
+                            strike = isStrike,
+                            colorHex = colorHex,
+                            highlightHex = highlightHex,
+                            fontSizePt = fontSizePt
                         )
                     )
                 }
@@ -233,7 +264,10 @@ object DocxParser {
                 headingLevel = headingLevel,
                 isListItem = isListItem,
                 listBullet = listBullet,
-                align = align
+                align = align,
+                indentStartPt = indentStartPt,
+                firstLineIndentPt = firstLinePt,
+                shadingHex = shadingHex
             ),
             imageKeys = imageKeys
         )
@@ -245,28 +279,89 @@ object DocxParser {
         return value != "0" && value != "false"
     }
 
-    private fun parseTable(tblElement: Element): List<List<String>> {
-        val rows = ArrayList<List<String>>()
+    private fun parseColorHex(raw: String?): String? {
+        val cleaned = raw?.trim()?.removePrefix("#").orEmpty()
+        if (cleaned.length != 6 || cleaned.equals("auto", true) || cleaned.equals("FFFFFF", true)) return null
+        return if (cleaned.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            "#${cleaned.uppercase(Locale.ROOT)}"
+        } else null
+    }
+
+    private fun parseTable(tblElement: Element): Pair<List<List<String>>, List<List<WordTableCell>>> {
+        val plainRows = ArrayList<List<String>>()
+        val richRows = ArrayList<MutableList<WordTableCell>>()
+        // Track active vertical-merge anchors by column index
+        val vMergeAnchor = HashMap<Int, Pair<Int, Int>>() // col -> (rowIndex, cellIndexInRow)
+
         for (tr in tblElement.childElements("tr")) {
-            val cells = ArrayList<String>()
+            val plainCells = ArrayList<String>()
+            val richCells = ArrayList<WordTableCell>()
+            var logicalCol = 0
+
             for (tc in tr.childElements("tc")) {
-                val cellLines = ArrayList<String>()
-                for (p in tc.childElements("p")) {
-                    val sb = StringBuilder()
-                    for (t in p.descendantsByLocalName("t")) {
-                        sb.append(t.textContent ?: "")
+                val tcPr = tc.firstChildElement("tcPr")
+                val gridSpan = tcPr?.firstChildElement("gridSpan")?.attrByLocalName("val")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                val vMergeEl = tcPr?.firstChildElement("vMerge")
+                val vMergeVal = vMergeEl?.attrByLocalName("val").orEmpty()
+                val isVMergeContinue = vMergeEl != null && vMergeVal != "restart"
+
+                val fillHex = parseColorHex(tcPr?.firstChildElement("shd")?.attrByLocalName("fill"))
+                val paragraphs = tc.childElements("p")
+                val cellText = paragraphs.mapNotNull { p ->
+                    val txt = p.descendantsByLocalName("t").joinToString("") { it.textContent ?: "" }.trim()
+                    txt.takeIf { it.isNotEmpty() }
+                }.joinToString("\n")
+                plainCells.add(cellText)
+
+                val firstP = paragraphs.firstOrNull()
+                val jc = firstP?.firstChildElement("pPr")?.firstChildElement("jc")?.attrByLocalName("val")?.lowercase(Locale.ROOT)
+                val align = when (jc) {
+                    "center" -> WordAlign.CENTER
+                    "right", "end" -> WordAlign.END
+                    "both" -> WordAlign.JUSTIFY
+                    else -> WordAlign.START
+                }
+                val firstRPr = firstP?.firstChildElement("r")?.firstChildElement("rPr")
+                val isBold = hasFlag(firstRPr, "b") || plainRows.isEmpty()
+                val textColor = parseColorHex(firstRPr?.firstChildElement("color")?.attrByLocalName("val"))
+
+                if (isVMergeContinue) {
+                    val anchor = vMergeAnchor[logicalCol]
+                    if (anchor != null && anchor.first in richRows.indices && anchor.second in richRows[anchor.first].indices) {
+                        val old = richRows[anchor.first][anchor.second]
+                        richRows[anchor.first][anchor.second] = old.copy(rowSpan = old.rowSpan + 1)
                     }
-                    val line = sb.toString().trim()
-                    if (line.isNotEmpty()) {
-                        cellLines.add(line)
+                } else {
+                    val rowIdx = richRows.size
+                    val cellIdx = richCells.size
+                    richCells.add(
+                        WordTableCell(
+                            text = cellText,
+                            colSpan = gridSpan,
+                            rowSpan = 1,
+                            fillHex = fillHex,
+                            textColorHex = textColor,
+                            bold = isBold,
+                            align = align
+                        )
+                    )
+                    if (vMergeEl != null && vMergeVal == "restart") {
+                        for (c in logicalCol until logicalCol + gridSpan) {
+                            vMergeAnchor[c] = rowIdx to cellIdx
+                        }
+                    } else {
+                        for (c in logicalCol until logicalCol + gridSpan) {
+                            vMergeAnchor.remove(c)
+                        }
                     }
                 }
-                cells.add(cellLines.joinToString("\n"))
+                logicalCol += gridSpan
             }
-            if (cells.isNotEmpty()) {
-                rows.add(cells)
+            if (plainCells.isNotEmpty()) {
+                plainRows.add(plainCells)
+                richRows.add(richCells)
             }
         }
-        return rows
+        return plainRows to richRows
     }
 }

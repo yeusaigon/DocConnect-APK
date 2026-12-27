@@ -55,6 +55,12 @@ data class PendingSplitPdfRequest(
     val totalPages: Int
 )
 
+data class PendingPdfToolTarget(
+    val sourceUri: Uri,
+    val sourceFile: File,
+    val displayName: String
+)
+
 data class DocUiState(
     val isPrefsLoaded: Boolean = false,
     val onboardingCompleted: Boolean = true,
@@ -87,6 +93,10 @@ data class DocUiState(
     val pdfJumpRequestPage: Int? = null,
     val pendingPasswordRequest: PendingPasswordRequest? = null,
     val pendingSplitRequest: PendingSplitPdfRequest? = null,
+    val pendingRotatePdf: PendingPdfToolTarget? = null,
+    val pendingWatermarkPdf: PendingPdfToolTarget? = null,
+    val pendingProtectPdf: PendingPdfToolTarget? = null,
+    val pendingUnlockPdf: PendingPdfToolTarget? = null,
     val cacheFileCount: Int = 0,
     val cacheSizeBytes: Long = 0L,
     val isCheckingUpdate: Boolean = false,
@@ -683,6 +693,174 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     ctx.getString(R.string.export_error)
                 }
                 _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    private fun stagePdfTarget(uri: Uri, prefix: String, onReady: (PendingPdfToolTarget) -> Unit) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (name, _) = repo.queryDisplayNameAndSize(uri)
+                val src = repo.copyUrisToTempFiles(listOf(uri), prefix).firstOrNull()
+                    ?: throw IllegalStateException("Cannot copy PDF")
+                PendingPdfToolTarget(uri, src, name)
+            }.onSuccess { target ->
+                _uiState.update { it.copy(isProcessingTool = false) }
+                onReady(target)
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun prepareRotatePdf(uri: Uri) = stagePdfTarget(uri, "rot") { t -> _uiState.update { it.copy(pendingRotatePdf = t) } }
+    fun dismissRotatePdf() = _uiState.update { it.copy(pendingRotatePdf = null) }
+
+    fun executeRotatePdf(degrees: Int) {
+        val target = _uiState.value.pendingRotatePdf ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true, pendingRotatePdf = null) }
+        viewModelScope.launch {
+            runCatching {
+                val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "Rotated_${degrees}_${target.displayName}")
+                PdfToolkit.rotatePdfPages(ctx, target.sourceFile, degrees, out)
+            }.onSuccess { pdfFile ->
+                _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)) }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun prepareWatermarkPdf(uri: Uri) = stagePdfTarget(uri, "wm") { t -> _uiState.update { it.copy(pendingWatermarkPdf = t) } }
+    fun dismissWatermarkPdf() = _uiState.update { it.copy(pendingWatermarkPdf = null) }
+
+    fun executeWatermarkPdf(text: String) {
+        val target = _uiState.value.pendingWatermarkPdf ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true, pendingWatermarkPdf = null) }
+        viewModelScope.launch {
+            runCatching {
+                val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "Watermark_${target.displayName}")
+                PdfToolkit.addWatermarkToPdf(ctx, target.sourceFile, text, out)
+            }.onSuccess { pdfFile ->
+                _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)) }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun addPageNumbersToPdfUri(uri: Uri) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (name, _) = repo.queryDisplayNameAndSize(uri)
+                val src = repo.copyUrisToTempFiles(listOf(uri), "num").firstOrNull() ?: throw IllegalStateException("Copy failed")
+                val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "Numbered_$name")
+                PdfToolkit.addPageNumbersToPdf(ctx, src, out)
+            }.onSuccess { pdfFile ->
+                _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)) }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun compressPdfUri(uri: Uri) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (name, _) = repo.queryDisplayNameAndSize(uri)
+                val src = repo.copyUrisToTempFiles(listOf(uri), "cmp").firstOrNull() ?: throw IllegalStateException("Copy failed")
+                val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "Compact_$name")
+                PdfToolkit.compressPdf(ctx, src, out)
+            }.onSuccess { pdfFile ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingTool = false,
+                        statusMessage = ctx.getString(R.string.tool_done_banner, "${pdfFile.name} (${TextNormalizeUtils.formatFileSize(pdfFile.length())})")
+                    )
+                }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun prepareProtectPdf(uri: Uri) = stagePdfTarget(uri, "lock") { t -> _uiState.update { it.copy(pendingProtectPdf = t) } }
+    fun dismissProtectPdf() = _uiState.update { it.copy(pendingProtectPdf = null) }
+
+    fun executeProtectPdf(password: String) {
+        val target = _uiState.value.pendingProtectPdf ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true, pendingProtectPdf = null) }
+        viewModelScope.launch {
+            runCatching {
+                val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "Protected_${target.displayName}")
+                PdfToolkit.protectPdfWithPassword(ctx, target.sourceFile, password, out)
+            }.onSuccess { pdfFile ->
+                _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)) }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
+            }
+        }
+    }
+
+    fun prepareUnlockPdf(uri: Uri) = stagePdfTarget(uri, "unlk") { t -> _uiState.update { it.copy(pendingUnlockPdf = t) } }
+    fun dismissUnlockPdf() = _uiState.update { it.copy(pendingUnlockPdf = null) }
+
+    fun executeUnlockPdf(password: String) {
+        val target = _uiState.value.pendingUnlockPdf ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true, pendingUnlockPdf = null) }
+        viewModelScope.launch {
+            runCatching {
+                val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "Unlocked_${target.displayName}")
+                PdfToolkit.unlockPdfPermanent(ctx, target.sourceFile, password, out)
+            }.onSuccess { pdfFile ->
+                _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.tool_done_banner, pdfFile.name)) }
+                launchShareIntent(pdfFile, "application/pdf")
+            }.onFailure { err ->
+                val msg = if (err is com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException) {
+                    ctx.getString(R.string.pdf_password_wrong)
+                } else {
+                    ctx.getString(R.string.export_error)
+                }
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = msg) }
+            }
+        }
+    }
+
+    fun extractOfficeMediaUri(uri: Uri) {
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            runCatching {
+                val (name, _) = repo.queryDisplayNameAndSize(uri)
+                val baseName = name.substringBeforeLast('.').ifBlank { "Office" }
+                val outZip = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, "${baseName}_images.zip")
+                val input = ctx.contentResolver.openInputStream(uri) ?: throw IllegalStateException("Cannot read file")
+                input.use { PdfToolkit.extractOfficeMediaZip(it, outZip) }
+            }.onSuccess { (count, zipFile) ->
+                if (count == 0) {
+                    zipFile.delete()
+                    _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.t_no_media_found)) }
+                } else {
+                    _uiState.update { it.copy(isProcessingTool = false, statusMessage = ctx.getString(R.string.t_media_extracted, count)) }
+                    launchShareIntent(zipFile, "application/zip")
+                }
+            }.onFailure {
+                _uiState.update { it.copy(isProcessingTool = false, errorMessage = ctx.getString(R.string.export_error)) }
             }
         }
     }

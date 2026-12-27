@@ -1,6 +1,5 @@
 package vn.connectopen.doc.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.connectopen.doc.R
-import vn.connectopen.doc.ui.components.ConciseBanner
 import vn.connectopen.doc.ui.components.DocConnectLogoImage
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 
@@ -68,30 +66,17 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(palette.brandSky, palette.brandBright, palette.brandDeep)
-                    )
-                )
+                .background(Brush.linearGradient(listOf(palette.brandSky, palette.brandBright, palette.brandDeep)))
                 .statusBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 520.dp),
+                modifier = Modifier.widthIn(max = 480.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.White.copy(alpha = 0.2f)
-                ) {
-                    DocConnectLogoImage(
-                        size = 86.dp,
-                        cornerRadius = 20.dp,
-                        modifier = Modifier.padding(4.dp)
-                    )
-                }
+                DocConnectLogoImage(size = 84.dp, cornerRadius = 22.dp)
                 Text(
                     text = stringResource(R.string.app_name),
                     color = Color.White,
@@ -99,179 +84,107 @@ fun OnboardingScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = stringResource(R.string.app_tagline_full),
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontSize = 14.sp,
+                    text = stringResource(R.string.no_login_badge),
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
-                ) {
-                    Text(
-                        text = stringResource(R.string.no_login_badge),
-                        color = Color.White,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
             }
         }
 
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = palette.surfaceLowest,
-                border = BorderStroke(1.dp, palette.surfaceStroke)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_perm_title),
-                        color = palette.textPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = stringResource(
-                            if (supportsFullDeviceScan) R.string.scan_all_device_desc
-                            else R.string.onboarding_perm_desc
-                        ),
-                        color = palette.textSecondary,
-                        fontSize = 13.5.sp,
-                        lineHeight = 19.sp
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                listOf(
+                    "PDF" to Color(0xFFE11D48),
+                    "Word" to Color(0xFF004BE5),
+                    "Excel" to Color(0xFF059669),
+                    "Slide" to Color(0xFFEA580C)
+                ).forEach { (label, color) ->
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = color.copy(alpha = 0.12f)
                     ) {
-                        listOf("PDF", "Word", "Excel", "Slide").forEach { fmt ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = palette.surface,
-                                border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.2f))
-                            ) {
-                                Text(
-                                    text = fmt,
-                                    color = palette.brandCobalt,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = label,
+                            color = color,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
                     }
                 }
             }
 
-            ConciseBanner(text = stringResource(R.string.onboarding_privacy_note))
-
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             if (supportsFullDeviceScan) {
                 Button(
                     onClick = onRequestFullDeviceScan,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp),
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                     shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.brandCobalt,
-                        contentColor = Color.White
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.brandCobalt, contentColor = Color.White)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ManageSearch,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Icon(Icons.AutoMirrored.Outlined.ManageSearch, contentDescription = null, modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.size(10.dp))
-                    Text(
-                        text = stringResource(R.string.scan_all_device_cta),
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Text(stringResource(R.string.scan_all_device_cta), fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold)
                 }
             } else {
                 Button(
                     onClick = onQuickScanDownload,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 54.dp),
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 54.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.brandCobalt,
-                        contentColor = Color.White
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.brandCobalt, contentColor = Color.White)
                 ) {
-                    Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(21.dp))
+                    Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.size(10.dp))
-                    Text(
-                        text = stringResource(R.string.quick_folder_download),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Text(stringResource(R.string.quick_folder_download), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 FilledTonalButton(
                     onClick = onQuickScanDocuments,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 50.dp),
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 50.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = palette.brandContainer,
                         contentColor = palette.onBrandContainer
                     )
                 ) {
-                    Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.size(10.dp))
-                    Text(
-                        text = stringResource(R.string.quick_folder_documents),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text(stringResource(R.string.quick_folder_documents), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
             FilledTonalButton(
                 onClick = onPickSingleFile,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 50.dp),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 50.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = palette.tonalButtonBg,
                     contentColor = palette.textPrimary
                 )
             ) {
-                Icon(imageVector = Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.size(10.dp))
-                Text(
-                    text = stringResource(R.string.pick_single_file_cta),
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text(stringResource(R.string.pick_single_file_cta), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
             }
 
             TextButton(
                 onClick = onSkipToLibrary,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                Text(
-                    text = stringResource(R.string.skip_to_library),
-                    color = palette.textSecondary,
-                    fontWeight = FontWeight.Bold
-                )
+                Text(stringResource(R.string.skip_to_library), color = palette.textSecondary, fontWeight = FontWeight.Bold)
             }
         }
     }

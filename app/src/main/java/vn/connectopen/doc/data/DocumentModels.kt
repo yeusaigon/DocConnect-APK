@@ -139,14 +139,28 @@ data class WordRun(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val underline: Boolean = false,
-    val strike: Boolean = false
+    val strike: Boolean = false,
+    val colorHex: String? = null,
+    val highlightHex: String? = null,
+    val fontSizePt: Float? = null
 )
 
 enum class WordAlign {
     START,
     CENTER,
-    END
+    END,
+    JUSTIFY
 }
+
+data class WordTableCell(
+    val text: String,
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1,
+    val fillHex: String? = null,
+    val textColorHex: String? = null,
+    val bold: Boolean = false,
+    val align: WordAlign = WordAlign.START
+)
 
 sealed interface WordBlock {
     data class Paragraph(
@@ -154,13 +168,17 @@ sealed interface WordBlock {
         val headingLevel: Int = 0,
         val isListItem: Boolean = false,
         val listBullet: String = "",
-        val align: WordAlign = WordAlign.START
+        val align: WordAlign = WordAlign.START,
+        val indentStartPt: Float = 0f,
+        val firstLineIndentPt: Float = 0f,
+        val shadingHex: String? = null
     ) : WordBlock {
         val plainText: String get() = runs.joinToString("") { it.text }
     }
 
     data class Table(
-        val rows: List<List<String>>
+        val rows: List<List<String>>,
+        val richRows: List<List<WordTableCell>> = emptyList()
     ) : WordBlock
 
     data class Image(
@@ -175,17 +193,54 @@ data class DocHeading(
     val blockIndex: Int
 )
 
+data class SpreadsheetCellStyle(
+    val fillHex: String? = null,
+    val textColorHex: String? = null,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val align: String = "left",
+    val isNumber: Boolean = false
+)
+
+data class SpreadsheetMerge(
+    val startRow: Int,
+    val endRow: Int,
+    val startCol: Int,
+    val endCol: Int
+)
+
 data class SpreadsheetSheet(
     val name: String,
     val rows: List<List<String>>,
     val maxColumns: Int,
-    val truncated: Boolean = false
-)
+    val truncated: Boolean = false,
+    val colWidthsChars: List<Float> = emptyList(),
+    val merges: List<SpreadsheetMerge> = emptyList(),
+    val cellStyles: Map<Long, SpreadsheetCellStyle> = emptyMap()
+) {
+    companion object {
+        fun cellKey(row: Int, col: Int): Long = (row.toLong() shl 20) or (col.toLong() and 0xFFFFFL)
+    }
+}
 
 data class PresentationParagraph(
     val text: String,
     val level: Int = 0,
-    val isBold: Boolean = false
+    val isBold: Boolean = false,
+    val colorHex: String? = null,
+    val fontSizePt: Float? = null,
+    val align: String = "left"
+)
+
+data class SlideElement(
+    val leftFrac: Float,
+    val topFrac: Float,
+    val widthFrac: Float,
+    val heightFrac: Float,
+    val fillHex: String? = null,
+    val borderHex: String? = null,
+    val paragraphs: List<PresentationParagraph> = emptyList(),
+    val imageKey: String? = null
 )
 
 data class PresentationSlide(
@@ -194,5 +249,8 @@ data class PresentationSlide(
     val body: List<PresentationParagraph>,
     val tables: List<List<List<String>>>,
     val imageKeys: List<String>,
-    val speakerNotes: String
+    val speakerNotes: String,
+    val aspectRatio: Float = 16f / 9f,
+    val backgroundHex: String? = null,
+    val elements: List<SlideElement> = emptyList()
 )

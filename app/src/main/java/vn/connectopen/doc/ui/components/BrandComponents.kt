@@ -1,6 +1,7 @@
 package vn.connectopen.doc.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,33 +63,63 @@ fun FormatBadgePill(
     format: DocFormat,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBrandPalette.current
-    val (fg, bg) = when (format) {
-        DocFormat.PDF -> palette.badgePdf to palette.badgePdfBg
-        DocFormat.DOCX -> palette.badgeWord to palette.badgeWordBg
-        DocFormat.XLSX, DocFormat.CSV -> palette.badgeExcel to palette.badgeExcelBg
-        DocFormat.PPTX -> palette.badgeSlides to palette.badgeSlidesBg
-        else -> palette.badgeOther to palette.badgeOtherBg
+    val (c1, c2, shortTag) = when (format) {
+        DocFormat.PDF -> Triple(Color(0xFFFB7185), Color(0xFFE11D48), "PDF")
+        DocFormat.DOCX -> Triple(Color(0xFF3B82F6), Color(0xFF004BE5), "DOC")
+        DocFormat.XLSX, DocFormat.CSV -> Triple(Color(0xFF10B981), Color(0xFF059669), if (format == DocFormat.CSV) "CSV" else "XLS")
+        DocFormat.PPTX -> Triple(Color(0xFFFB923C), Color(0xFFEA580C), "PPT")
+        DocFormat.MARKDOWN -> Triple(Color(0xFF8B5CF6), Color(0xFF6D28D9), "MD")
+        DocFormat.TEXT -> Triple(Color(0xFF8B5CF6), Color(0xFF6D28D9), "TXT")
+        else -> Triple(Color(0xFF64748B), Color(0xFF334155), format.badge.take(4))
     }
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(11.dp),
-        color = bg
+
+    // Commercial gradient folded-corner document thumbnail icon
+    Box(
+        modifier = modifier.size(width = 38.dp, height = 43.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = 48.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = format.badge,
-                color = fg,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val fold = w * 0.28f
+            val r = w * 0.14f
+
+            val sheet = Path().apply {
+                moveTo(r, 0f)
+                lineTo(w - fold, 0f)
+                lineTo(w, fold)
+                lineTo(w, h - r)
+                quadraticTo(w, h, w - r, h)
+                lineTo(r, h)
+                quadraticTo(0f, h, 0f, h - r)
+                lineTo(0f, r)
+                quadraticTo(0f, 0f, r, 0f)
+                close()
+            }
+            drawPath(
+                path = sheet,
+                brush = Brush.linearGradient(colors = listOf(c1, c2))
+            )
+
+            val corner = Path().apply {
+                moveTo(w - fold, 0f)
+                lineTo(w - fold, fold)
+                lineTo(w, fold)
+                close()
+            }
+            drawPath(
+                path = corner,
+                color = Color.White.copy(alpha = 0.42f)
             )
         }
+        Text(
+            text = shortTag,
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            modifier = Modifier.padding(bottom = 7.dp)
+        )
     }
 }
 

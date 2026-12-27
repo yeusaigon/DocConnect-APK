@@ -37,7 +37,9 @@
       background: var(--bg);
       color: var(--fg);
       font-family: 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif;
-      font-size: 13px;
+      font-size: 11pt;
+      text-rendering: geometricPrecision;
+      -webkit-font-smoothing: antialiased;
     }
     body.font-system, body.font-system table { font-family: system-ui, -apple-system, 'Roboto', sans-serif !important; }
     body.font-bevietnam, body.font-bevietnam table { font-family: 'Be Vietnam Pro', 'Arimo', sans-serif !important; }
@@ -50,16 +52,38 @@
     th, td {
       border-right: 1px solid var(--grid);
       border-bottom: 1px solid var(--grid);
-      padding: 6px 8px;
+      padding: 4px 6px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       vertical-align: middle;
+      line-height: 1.32;
+    }
+    td.spill {
+      overflow: visible;
+      text-overflow: clip;
+      position: relative;
+      z-index: 2;
     }
     td.wrap {
       white-space: pre-wrap;
       word-break: break-word;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+    }
+    body.mode-print {
+      background: #FFFFFF !important;
+      color: #0F172A !important;
+      padding: 16px !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body.mode-print #moreBar, body.mode-print #status { display: none !important; }
+    body.mode-print thead th, body.mode-print .rn { position: static !important; }
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      html, body { padding: 0 !important; background: #FFFFFF !important; }
+      #moreBar, #status { display: none !important; }
+      thead th, .rn { position: static !important; }
     }
     thead th {
       position: sticky;
@@ -195,9 +219,17 @@
               if (m.rs > 1) td.rowSpan = m.rs;
             }
             const isNum = val !== '' && /^-?[\d,.\s]+%?$/.test(val.trim());
+            const isWrap = val.indexOf('\n') >= 0;
             if (isNum) td.classList.add('num');
             if (isNum && val.trim().startsWith('-')) td.classList.add('neg');
-            if (val.indexOf('\n') >= 0 || val.length > 44) td.classList.add('wrap');
+            if (isWrap) td.classList.add('wrap');
+            if (!isNum && !isWrap && val !== '') {
+              const spanC = m ? m.cs : 1;
+              const nextC = c + spanC;
+              if (nextC < activeCols && !coveredSet.has(r + ':' + nextC) && (row[nextC] == null || String(row[nextC]) === '')) {
+                td.classList.add('spill');
+              }
+            }
             if (q && val.toLowerCase().indexOf(q) >= 0) {
               td.classList.add('hit');
               searchHits.push(td);
@@ -314,16 +346,19 @@
         for (let c = 0; c < activeCols; c++) {
           const col = document.createElement('col');
           const explicitW = colsMeta[c] && (colsMeta[c].wch || colsMeta[c].width);
-          let px = 110;
-          if (explicitW && explicitW > 1) {
-            px = Math.max(58, Math.min(340, Math.round(explicitW * 8.5)));
+          const explicitPx = colsMeta[c] && colsMeta[c].wpx;
+          let px = 96;
+          if (explicitPx && explicitPx > 20) {
+            px = Math.max(48, Math.min(420, Math.round(explicitPx)));
+          } else if (explicitW && explicitW > 0.5) {
+            px = Math.max(48, Math.min(420, Math.round(explicitW * 7.2 + 12)));
           } else {
             let maxLen = 4;
             for (let r = 0; r < Math.min(activeRows.length, 40); r++) {
               const l = (activeRows[r][c] || '').length;
               if (l > maxLen) maxLen = l;
             }
-            px = Math.max(68, Math.min(280, maxLen * 8 + 24));
+            px = Math.max(64, Math.min(280, maxLen * 7 + 22));
           }
           col.style.width = px + 'px';
           colgroup.appendChild(col);
@@ -373,24 +408,59 @@
       window.nextSearchHit = function () { focusHit(activeHitIdx + 1); };
       window.prevSearchHit = function () { focusHit(activeHitIdx - 1); };
 
+      window.getPrintPageMetrics = function () {
+        const targetW = 1122;
+        const pageH = Math.round(targetW * (595 / 842));
+        const tbl = document.querySelector('#grid table');
+        if (tbl && tbl.scrollWidth > targetW - 32) {
+          const ratio = (targetW - 32) / tbl.scrollWidth;
+          if (ratio >= 0.45 && ratio < 1) {
+            tbl.style.transformOrigin = 'top left';
+            tbl.style.transform = 'scale(' + ratio.toFixed(4) + ')';
+            document.getElementById('grid').style.height = Math.ceil(tbl.scrollHeight * ratio + 32) + 'px';
+          }
+        }
+        const totalW = Math.max(targetW, document.documentElement.scrollWidth || targetW);
+        const totalH = Math.max(pageH, document.documentElement.scrollHeight || pageH);
+        const pages = [];
+        for (let y = 0; y < totalH; y += pageH) {
+          pages.push({ x: 0, y: y, width: targetW, height: Math.min(pageH, totalH - y) });
+        }
+        return { totalWidth: totalW, totalHeight: totalH, pages: pages };
+      };
+
       window.bootSheetJsFromStream = async function (docUrl, opts) {
         try {
-          if (opts) {
+          const isPrint = !!(opts && opts.printMode);
+          if (isPrint) {
+            document.body.classList.add('mode-print');
+            document.body.classList.remove('dark', 'freeze');
+          } else if (opts) {
             window.setSheetTheme(!!opts.dark);
             window.setFreezeHeader(!!opts.freeze);
             if (opts.fontPreset) window.setFontPreset(opts.fontPreset);
             currentQuery = (opts.searchQuery || '').trim();
           }
+          if (isPrint && opts && opts.fontPreset) window.setFontPreset(opts.fontPreset);
+          try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
           const resp = await fetch(docUrl);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const buf = await resp.arrayBuffer();
-          workbook = XLSX.read(new Uint8Array(buf), { type: 'array', cellFormula: true, cellDates: false });
+          workbook = XLSX.read(new Uint8Array(buf), { type: 'array', cellFormula: true, cellDates: false, cellStyles: true });
           if (window.DocBridge && window.DocBridge.onSheetNames) {
             window.DocBridge.onSheetNames(JSON.stringify(workbook.SheetNames || []));
           }
           window.selectSheet((opts && opts.sheetIndex) || 0);
+          if (isPrint && renderedCount < activeRows.length) {
+            appendRows(Math.min(1200, activeRows.length - renderedCount));
+          }
           if (window.DocBridge && window.DocBridge.onRenderReady) {
             window.DocBridge.onRenderReady();
+          }
+          if (isPrint && window.DocBridge && window.DocBridge.onPrintReady) {
+            requestAnimationFrame(function () {
+              window.DocBridge.onPrintReady(JSON.stringify(window.getPrintPageMetrics()));
+            });
           }
         } catch (err) {
           document.getElementById('status').textContent = 'Không thể dựng bảng tính: ' + err;

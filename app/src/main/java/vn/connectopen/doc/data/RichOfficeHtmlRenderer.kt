@@ -5,16 +5,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 100% offline Rich HTML/CSS renderer (v5.0).
- * Key v5.0 upgrades:
- * - ZERO Base64 image bloat: references media directly via https://offline.docconnect.local/media/<key>
- *   (streamed from local memory/disk inside WebView.shouldInterceptRequest — safe for 50MB files!)
- * - Word Safe Fallback / ODT / RTF: respects borderless tables, table indents, metric-compatible Vietnamese fonts,
- *   live search match counter + prev/next jump, and outline heading scroll
- * - Excel (.xlsx/.csv): renders full Theme/Tint/Indexed colors, cell borders, wrapText, row heights, hidden rows/cols,
- *   original formulas (<f>) in fx bar, progressive loading for >5,000 rows, and live search jumping
- * - PowerPoint (.pptx): fixed 960x540 aspect canvas scaled cleanly to any screen/rotation, Master/Layout backgrounds
- *   (solid/gradient/image), styled tables (a:tbl), SVG shapes/arrows/lines, and rotated elements
+ * 100% offline Rich HTML/CSS renderer (v5.2 Original Fidelity + WYSIWYG Print/PDF).
+ * - ZERO Base64 image bloat: streams media via https://offline.docconnect.local/media/<key>
+ * - Word (ODT/RTF/Fallback): exact alignments, indents, borderless tables, metric-compatible VN fonts, print mode
+ * - Excel (.xlsx/.csv): per-cell fontFamily, OOXML exact column widths, natural text spill across empty adjacent cells,
+ *   full Theme/Tint/Indexed colors, borders, wrapText, exact pt sizes, original formulas, and multi-sheet Print HTML
+ * - PowerPoint (.pptx): theme fontScheme + slideMaster txStyles, mixed inline runs, bodyPr vertical alignment & insets,
+ *   exact line spacing, SVG shapes/tables/gradients/backgrounds, and all-slides Print HTML
  */
 object RichOfficeHtmlRenderer {
 
@@ -25,6 +22,30 @@ object RichOfficeHtmlRenderer {
         return "$LOCAL_ORIGIN/media/$encoded"
     }
 
+    internal fun buildFontStack(family: String?): String {
+        val clean = family?.replace(Regex("[\"'\\\\;<>\\r\\n]"), "")?.trim().orEmpty()
+        if (clean.isEmpty()) return "'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"
+        val lower = clean.lowercase(Locale.ROOT)
+        return when {
+            lower == "times new roman" || lower == "times" ->
+                "'Times New Roman', 'Tinos', Georgia, serif"
+            lower.contains("times") || lower.contains("cambria") || lower.contains("georgia") ||
+                lower.contains("serif") || lower.contains("garamond") || lower.contains("palatino") ||
+                lower.contains("vntime") || lower.contains("vni-times") ->
+                "'$clean', 'Times New Roman', 'Tinos', Georgia, serif"
+            lower == "courier new" ->
+                "'Courier New', 'Cousine', monospace"
+            lower.contains("courier") || lower.contains("consolas") || lower.contains("mono") ->
+                "'$clean', 'Courier New', 'Cousine', monospace"
+            lower == "calibri" ->
+                "'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"
+            lower == "arial" ->
+                "'Arial', 'Arimo', sans-serif"
+            else ->
+                "'$clean', 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"
+        }
+    }
+
     fun renderWordHtml(
         doc: ParsedDocument.WordDocument,
         a4PageMode: Boolean,
@@ -32,31 +53,39 @@ object RichOfficeHtmlRenderer {
         sepiaCanvas: Boolean,
         fontSizeSp: Float,
         searchQuery: String,
-        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT,
+        printMode: Boolean = false
     ): String {
+        val effectiveDark = darkCanvas && !printMode
+        val effectiveSepia = sepiaCanvas && !printMode
+        val effectiveA4 = a4PageMode || printMode
+
         val deskBg = when {
-            darkCanvas -> "#0B0F19"
-            sepiaCanvas -> "#E5D9C3"
+            printMode -> "#FFFFFF"
+            effectiveDark -> "#0B0F19"
+            effectiveSepia -> "#E5D9C3"
             else -> "#DCE3EE"
         }
         val paperBg = when {
-            darkCanvas -> "#131A26"
-            sepiaCanvas -> "#FAF3E3"
+            printMode -> "#FFFFFF"
+            effectiveDark -> "#131A26"
+            effectiveSepia -> "#FAF3E3"
             else -> "#FFFFFF"
         }
         val fgColor = when {
-            darkCanvas -> "#E5ECF6"
-            sepiaCanvas -> "#2E2419"
+            printMode -> "#111827"
+            effectiveDark -> "#E5ECF6"
+            effectiveSepia -> "#2E2419"
             else -> "#111827"
         }
-        val borderColor = if (darkCanvas) "#334155" else "#94A3B8"
-        val basePt = fontSizeSp.coerceIn(11f, 32f)
+        val borderColor = if (effectiveDark) "#334155" else "#94A3B8"
+        val basePt = if (printMode) 13.5f else fontSizeSp.coerceIn(11f, 32f)
 
         val wordFontCss = when (fontPreset) {
             ReaderFontPreset.SYSTEM_ANDROID -> "system-ui, -apple-system, 'Roboto', sans-serif"
             ReaderFontPreset.BE_VIETNAM_PRO -> "'Be Vietnam Pro', 'Arimo', sans-serif"
             ReaderFontPreset.CLASSIC_SERIF -> "'Times New Roman', 'Tinos', Georgia, serif"
-            ReaderFontPreset.DOCUMENT_DEFAULT -> if (a4PageMode) {
+            ReaderFontPreset.DOCUMENT_DEFAULT -> if (effectiveA4) {
                 "'Times New Roman', 'Tinos', Georgia, serif"
             } else {
                 "'Be Vietnam Pro', 'Calibri', 'Carlito', 'Arimo', sans-serif"
@@ -76,31 +105,48 @@ object RichOfficeHtmlRenderer {
                 margin: 0; padding: 0;
                 background: $deskBg; color: $fgColor;
                 font-family: $wordFontCss;
-                font-size: ${basePt}px; line-height: 1.54;
+                font-size: ${if (printMode) "13pt" else "${basePt}px"}; line-height: 1.5;
                 -webkit-text-size-adjust: 100%;
+                text-rendering: geometricPrecision;
+                -webkit-font-smoothing: antialiased;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
               }
               .desk {
-                padding: ${if (a4PageMode) "132px 10px 56px" else "132px 12px 56px"};
-                display: flex; justify-content: center;
+                padding: ${if (printMode) "0" else if (effectiveA4) "132px 10px 56px" else "132px 12px 56px"};
+                display: ${if (printMode) "block" else "flex"}; justify-content: center;
               }
               .paper {
-                width: 100%;
-                max-width: ${if (a4PageMode) "794px" else "760px"};
+                width: ${if (printMode) "794px" else "100%"};
+                max-width: ${if (effectiveA4) "794px" else "760px"};
                 background: $paperBg;
-                ${if (a4PageMode) "padding: 28px 26px; border-radius: 5px; box-shadow: 0 8px 24px rgba(15,23,42,0.16), 0 1px 4px rgba(15,23,42,0.08);" else "padding: 16px 14px; border-radius: 12px;"}
-                word-wrap: break-word; overflow-wrap: anywhere;
+                ${
+                    when {
+                        printMode -> "padding: 64px 72px; border-radius: 0; box-shadow: none;"
+                        effectiveA4 -> "padding: 28px 26px; border-radius: 5px; box-shadow: 0 8px 24px rgba(15,23,42,0.16), 0 1px 4px rgba(15,23,42,0.08);"
+                        else -> "padding: 16px 14px; border-radius: 12px;"
+                    }
+                }
+                word-wrap: break-word; overflow-wrap: break-word;
+                hyphens: none;
               }
-              p { margin: 0 0 0.5em 0; }
-              h1 { font-size: 1.38em; font-weight: 700; color: ${if (darkCanvas) "#93C5FD" else "#111827"}; margin: 0.65em 0 0.3em; line-height: 1.28; }
-              h2 { font-size: 1.18em; font-weight: 700; color: ${if (darkCanvas) "#60A5FA" else "#1E293B"}; margin: 0.58em 0 0.25em; line-height: 1.32; }
+              p { margin: 0 0 0.45em 0; }
+              h1 { font-size: 1.38em; font-weight: 700; color: ${if (effectiveDark) "#93C5FD" else "#111827"}; margin: 0.65em 0 0.3em; line-height: 1.28; }
+              h2 { font-size: 1.18em; font-weight: 700; color: ${if (effectiveDark) "#60A5FA" else "#1E293B"}; margin: 0.58em 0 0.25em; line-height: 1.32; }
               h3 { font-size: 1.06em; font-weight: 700; margin: 0.5em 0 0.22em; }
-              .tbl-wrap { width: 100%; overflow-x: auto; margin: 10px 0; }
-              table { width: 100%; border-collapse: collapse; font-size: 0.94em; }
+              .tbl-wrap { width: 100%; overflow-x: ${if (printMode) "visible" else "auto"}; margin: 10px 0; }
+              table { width: 100%; border-collapse: collapse; font-size: 0.96em; }
               table.bordered th, table.bordered td { border: 1px solid $borderColor; padding: 6px 8px; vertical-align: top; }
               table.borderless th, table.borderless td { border: none; padding: 3px 6px; vertical-align: top; }
               img { max-width: 100%; height: auto; display: block; margin: 10px auto; border-radius: 3px; }
               mark.dc-hit { background: #FDE047; color: #111827; padding: 0 2px; border-radius: 2px; font-weight: 700; }
               mark.dc-hit.active { background: #FB923C; color: #FFFFFF; outline: 2px solid #EA580C; }
+              @media print {
+                @page { size: A4 portrait; margin: 16mm 18mm; }
+                html, body { background: #FFFFFF !important; }
+                .desk { padding: 0 !important; display: block !important; }
+                .paper { width: 100% !important; max-width: none !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+              }
             </style>
             <script>
               let hits = [];
@@ -131,16 +177,39 @@ object RichOfficeHtmlRenderer {
                   }
                 }
               };
-              window.addEventListener('DOMContentLoaded', function() {
+              window.getPrintPageMetrics = function() {
+                const paper = document.querySelector('.paper');
+                const w = paper ? Math.max(794, Math.round(paper.scrollWidth)) : 794;
+                const h = paper ? Math.max(1123, Math.round(paper.scrollHeight)) : 1123;
+                const pageH = Math.round(w * (842 / 595));
+                const pages = [];
+                for (let y = 0; y < h; y += pageH) {
+                  pages.push({ x: 0, y: y, width: w, height: Math.min(pageH, h - y) });
+                }
+                return { totalWidth: w, totalHeight: h, pages: pages };
+              };
+              window.addEventListener('load', async function() {
                 hits = Array.prototype.slice.call(document.querySelectorAll('mark.dc-hit'));
                 if (hits.length) focusHit(0); else reportHits();
+                ${
+                    if (printMode) {
+                        """
+                        try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+                        if (window.DocBridge && window.DocBridge.onPrintReady) {
+                          requestAnimationFrame(function() {
+                            window.DocBridge.onPrintReady(JSON.stringify(window.getPrintPageMetrics()));
+                          });
+                        }
+                        """.trimIndent()
+                    } else ""
+                }
               });
             </script>
             </head><body><div class="desk"><div class="paper">
             """.trimIndent()
         )
 
-        val needle = searchQuery.trim()
+        val needle = if (printMode) "" else searchQuery.trim()
         doc.blocks.forEachIndexed { idx, block ->
             when (block) {
                 is WordBlock.Paragraph -> {
@@ -158,11 +227,11 @@ object RichOfficeHtmlRenderer {
                         WordAlign.START -> Unit
                     }
                     val padLeft = block.indentStartPt + if (block.isListItem) 14f else 0f
-                    if (padLeft > 0.5f) styles.add("padding-left:${padLeft.roundToInt()}px")
+                    if (padLeft > 0.5f) styles.add("padding-left:${padLeft.roundToInt()}pt")
                     if (block.firstLineIndentPt > 0.5f && !block.isListItem) {
-                        styles.add("text-indent:${block.firstLineIndentPt.roundToInt()}px")
+                        styles.add("text-indent:${block.firstLineIndentPt.roundToInt()}pt")
                     }
-                    if (!darkCanvas && !block.shadingHex.isNullOrBlank()) {
+                    if (!effectiveDark && !block.shadingHex.isNullOrBlank()) {
                         styles.add("background:${block.shadingHex};padding:6px 8px;border-radius:4px")
                     }
                     val styleAttr = if (styles.isNotEmpty()) " style=\"${styles.joinToString(";")}\"" else ""
@@ -178,15 +247,19 @@ object RichOfficeHtmlRenderer {
                         if (run.underline) decors.add("underline")
                         if (run.strike) decors.add("line-through")
                         if (decors.isNotEmpty()) rStyles.add("text-decoration:${decors.joinToString(" ")}")
-                        if (!darkCanvas && !run.colorHex.isNullOrBlank()) {
+                        if (!effectiveDark && !run.colorHex.isNullOrBlank()) {
                             rStyles.add("color:${run.colorHex}")
                         }
                         if (!run.highlightHex.isNullOrBlank()) {
                             rStyles.add("background:${run.highlightHex};color:#0F172A;padding:0 2px;border-radius:2px")
                         }
-                        if (a4PageMode && run.fontSizePt != null && block.headingLevel == 0) {
-                            val scaled = (run.fontSizePt * (basePt / 13.5f)).coerceIn(10f, 44f)
-                            rStyles.add("font-size:${scaled.roundToInt()}px")
+                        if (effectiveA4 && run.fontSizePt != null && block.headingLevel == 0) {
+                            if (printMode) {
+                                rStyles.add("font-size:${String.format(Locale.US, "%.1f", run.fontSizePt.coerceIn(8f, 48f))}pt")
+                            } else {
+                                val scaled = (run.fontSizePt * (basePt / 13.5f)).coerceIn(10f, 44f)
+                                rStyles.add("font-size:${scaled.roundToInt()}px")
+                            }
                         }
                         val htmlText = highlightHtml(run.text, needle).replace("\n", "<br/>")
                         if (rStyles.isNotEmpty()) {
@@ -199,7 +272,7 @@ object RichOfficeHtmlRenderer {
                 }
                 is WordBlock.Table -> {
                     val tblClass = if (block.hasBorders) "bordered" else "borderless"
-                    val tblStyle = if (block.indentPt > 10f && a4PageMode) {
+                    val tblStyle = if (block.indentPt > 10f && effectiveA4) {
                         " style=\"margin-left:${block.indentPt.roundToInt()}pt;width:auto\""
                     } else ""
                     sb.append("<div class=\"tbl-wrap\"><table class=\"$tblClass\"$tblStyle>")
@@ -211,8 +284,8 @@ object RichOfficeHtmlRenderer {
                                 if (cell.colSpan > 1) attrs.append(" colspan=\"${cell.colSpan}\"")
                                 if (cell.rowSpan > 1) attrs.append(" rowspan=\"${cell.rowSpan}\"")
                                 val cStyles = ArrayList<String>()
-                                if (!darkCanvas && !cell.fillHex.isNullOrBlank()) cStyles.add("background:${cell.fillHex}")
-                                if (!darkCanvas && !cell.textColorHex.isNullOrBlank()) cStyles.add("color:${cell.textColorHex}")
+                                if (!effectiveDark && !cell.fillHex.isNullOrBlank()) cStyles.add("background:${cell.fillHex}")
+                                if (!effectiveDark && !cell.textColorHex.isNullOrBlank()) cStyles.add("color:${cell.textColorHex}")
                                 if (cell.bold) cStyles.add("font-weight:700")
                                 when (cell.align) {
                                     WordAlign.CENTER -> cStyles.add("text-align:center")
@@ -264,45 +337,7 @@ object RichOfficeHtmlRenderer {
         val autoR0Bg = if (darkCanvas) "#0F2B6B" else "#ECFDF5"
         val autoR0Fg = if (darkCanvas) "#DBEAFE" else "#065F46"
 
-        val maxCols = sheet.maxColumns.coerceAtLeast(1)
-        val visibleCols = (0 until maxCols).filter { it !in sheet.hiddenCols }
-        val effectiveCols = if (visibleCols.isEmpty()) (0 until maxCols).toList() else visibleCols
-
-        val mergeByAnchor = HashMap<Long, SpreadsheetMerge>()
-        val coveredCells = HashSet<Long>()
-        for (m in sheet.merges) {
-            mergeByAnchor[SpreadsheetSheet.cellKey(m.startRow, m.startCol)] = m
-            for (r in m.startRow..m.endRow) {
-                for (c in m.startCol..m.endCol) {
-                    if (r != m.startRow || c != m.startCol) {
-                        coveredCells.add(SpreadsheetSheet.cellKey(r, c))
-                    }
-                }
-            }
-        }
-
-        val colPx = HashMap<Int, Int>()
-        for (c in effectiveCols) {
-            val explicit = sheet.colWidthsChars.getOrNull(c) ?: 0f
-            colPx[c] = if (explicit > 1f) {
-                (explicit * 8.4f).roundToInt().coerceIn(54, 340)
-            } else {
-                var maxLen = 4
-                val sampleLimit = minOf(sheet.rows.size, 50)
-                for (r in 0 until sampleLimit) {
-                    val len = sheet.rows[r].getOrNull(c)?.length ?: 0
-                    if (len > maxLen) maxLen = len
-                }
-                (maxLen * 8 + 24).coerceIn(66, 280)
-            }
-        }
-
-        val sheetFontCss = when (fontPreset) {
-            ReaderFontPreset.SYSTEM_ANDROID -> "system-ui, -apple-system, 'Roboto', sans-serif"
-            ReaderFontPreset.BE_VIETNAM_PRO -> "'Be Vietnam Pro', 'Arimo', sans-serif"
-            ReaderFontPreset.CLASSIC_SERIF -> "'Times New Roman', 'Tinos', Georgia, serif"
-            ReaderFontPreset.DOCUMENT_DEFAULT -> "'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"
-        }
+        val sheetFontCss = resolveSheetFontCss(sheet, fontPreset)
 
         val sb = StringBuilder(24576)
         sb.append(
@@ -317,23 +352,32 @@ object RichOfficeHtmlRenderer {
                 margin: 0; padding: 120px 0 48px 0;
                 background: $bg; color: $fg;
                 font-family: $sheetFontCss;
-                font-size: 13px;
+                font-size: 11pt;
+                text-rendering: geometricPrecision;
+                -webkit-font-smoothing: antialiased;
               }
               table { border-collapse: separate; border-spacing: 0; table-layout: fixed; }
               th, td {
                 border-right: 1px solid $border;
                 border-bottom: 1px solid $border;
-                padding: 6px 8px;
+                padding: 4px 6px;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
                 vertical-align: middle;
+                line-height: 1.32;
               }
-              td.wrap { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+              td.spill {
+                overflow: visible;
+                text-overflow: clip;
+                position: relative;
+                z-index: 2;
+              }
+              td.wrap { white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; }
               thead th {
                 position: sticky; top: 0; z-index: 4;
                 background: $headerBg; color: $headerFg;
-                font-weight: 700; font-size: 11.5px; text-align: center; height: 28px;
+                font-weight: 700; font-size: 11px; text-align: center; height: 28px;
               }
               .rn {
                 position: sticky; left: 0; z-index: 3;
@@ -400,28 +444,223 @@ object RichOfficeHtmlRenderer {
                 if (hits.length) focusHit(0); else reportHits();
               });
             </script>
-            </head><body><table><colgroup><col style="width:44px"/>
+            </head><body>
             """.trimIndent()
         )
-        for (c in effectiveCols) {
-            sb.append("<col style=\"width:${colPx[c] ?: 100}px\"/>")
-        }
-        sb.append("</colgroup><thead><tr><th class=\"rn\">#</th>")
-        for (c in effectiveCols) {
-            sb.append("<th>${TextNormalizeUtils.columnIndexToName(c)}</th>")
-        }
-        sb.append("</tr></thead><tbody>")
 
-        val needle = searchQuery.trim()
-        val initialVisibleLimit = 450
-        val totalRows = minOf(sheet.rows.size, 6000)
+        val deferredRows = appendSpreadsheetTable(
+            sb = sb,
+            sheet = sheet,
+            darkCanvas = darkCanvas,
+            autoR0Bg = autoR0Bg,
+            autoR0Fg = autoR0Fg,
+            searchQuery = searchQuery,
+            fontPreset = fontPreset,
+            printMode = false,
+            initialVisibleLimit = 450,
+            maxRows = 6000
+        )
+        if (deferredRows > 0) {
+            sb.append("<div id=\"moreBar\"><button id=\"moreBtn\" type=\"button\" onclick=\"showMoreRows()\">Tải thêm dòng (còn $deferredRows dòng)</button></div>")
+        }
+        sb.append("</body></html>")
+        return sb.toString()
+    }
+
+    /**
+     * Clean multi-sheet Print / Export-to-PDF HTML for Excel (.xlsx/.csv) preserving original
+     * fonts, colors, borders, merges, column widths, and natural text overflow.
+     */
+    fun renderSpreadsheetPrintHtml(
+        doc: ParsedDocument.SpreadsheetDocument,
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
+    ): String {
+        val defaultFont = doc.sheets.firstOrNull()?.let { resolveSheetFontCss(it, fontPreset) }
+            ?: "'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif"
+        val sb = StringBuilder(24576)
+        sb.append(
+            """
+            <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/assets/engines/fonts.css"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/user-fonts/custom.css"/>
+            <style>
+              * { box-sizing: border-box; }
+              @page { size: A4 landscape; margin: 10mm; }
+              html, body {
+                margin: 0; padding: 16px;
+                background: #FFFFFF; color: #0F172A;
+                font-family: $defaultFont;
+                font-size: 10.5pt;
+                text-rendering: geometricPrecision;
+                -webkit-font-smoothing: antialiased;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+              .sheet-section { page-break-after: always; break-after: page; margin-bottom: 18px; }
+              .sheet-section:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
+              .sheet-title {
+                font-size: 11pt; font-weight: 700; color: #1E293B;
+                margin: 0 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #CBD5E1;
+              }
+              table { border-collapse: collapse; table-layout: fixed; }
+              td {
+                border: 1px solid #E2E8F0;
+                padding: 4px 6px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                vertical-align: middle;
+                line-height: 1.3;
+              }
+              td.spill { overflow: visible; text-overflow: clip; position: relative; z-index: 2; }
+              td.wrap { white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; }
+              .zebra td { background: #F8FAFC; }
+              .num { text-align: right; font-variant-numeric: tabular-nums; }
+              .neg { color: #DC2626 !important; font-weight: 700; }
+              @media print {
+                html, body { padding: 0 !important; background: #FFFFFF !important; }
+              }
+            </style>
+            <script>
+              window.getPrintPageMetrics = function() {
+                const targetW = 1122;
+                const pageH = Math.round(targetW * (595 / 842));
+                const sections = Array.prototype.slice.call(document.querySelectorAll('.sheet-section'));
+                sections.forEach(sec => {
+                  const tbl = sec.querySelector('table');
+                  if (tbl && tbl.scrollWidth > targetW - 32) {
+                    const ratio = (targetW - 32) / tbl.scrollWidth;
+                    if (ratio >= 0.45 && ratio < 1) {
+                      tbl.style.transformOrigin = 'top left';
+                      tbl.style.transform = 'scale(' + ratio.toFixed(4) + ')';
+                      sec.style.height = Math.ceil(tbl.scrollHeight * ratio + 36) + 'px';
+                    }
+                  }
+                });
+                const totalW = Math.max(targetW, document.documentElement.scrollWidth || targetW);
+                const totalH = Math.max(pageH, document.documentElement.scrollHeight || pageH);
+                const pages = [];
+                for (let y = 0; y < totalH; y += pageH) {
+                  pages.push({ x: 0, y: y, width: targetW, height: Math.min(pageH, totalH - y) });
+                }
+                return { totalWidth: totalW, totalHeight: totalH, pages: pages };
+              };
+              window.addEventListener('load', async function() {
+                try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+                if (window.DocBridge && window.DocBridge.onPrintReady) {
+                  requestAnimationFrame(function() {
+                    window.DocBridge.onPrintReady(JSON.stringify(window.getPrintPageMetrics()));
+                  });
+                }
+              });
+            </script>
+            </head><body>
+            """.trimIndent()
+        )
+        doc.sheets.forEach { sheet ->
+            if (sheet.rows.isEmpty()) return@forEach
+            val sFont = resolveSheetFontCss(sheet, fontPreset)
+            sb.append("<div class=\"sheet-section\" style=\"font-family:$sFont\">")
+            if (doc.sheets.size > 1) {
+                sb.append("<div class=\"sheet-title\">${escapeHtml(sheet.name)}</div>")
+            }
+            appendSpreadsheetTable(
+                sb = sb,
+                sheet = sheet,
+                darkCanvas = false,
+                autoR0Bg = "#ECFDF5",
+                autoR0Fg = "#065F46",
+                searchQuery = "",
+                fontPreset = fontPreset,
+                printMode = true,
+                initialVisibleLimit = 1500,
+                maxRows = 1500
+            )
+            sb.append("</div>")
+        }
+        sb.append("</body></html>")
+        return sb.toString()
+    }
+
+    private fun resolveSheetFontCss(sheet: SpreadsheetSheet, fontPreset: ReaderFontPreset): String = when (fontPreset) {
+        ReaderFontPreset.SYSTEM_ANDROID -> "system-ui, -apple-system, 'Roboto', sans-serif"
+        ReaderFontPreset.BE_VIETNAM_PRO -> "'Be Vietnam Pro', 'Arimo', sans-serif"
+        ReaderFontPreset.CLASSIC_SERIF -> "'Times New Roman', 'Tinos', Georgia, serif"
+        ReaderFontPreset.DOCUMENT_DEFAULT -> buildFontStack(sheet.defaultFontFamily)
+    }
+
+    private fun appendSpreadsheetTable(
+        sb: StringBuilder,
+        sheet: SpreadsheetSheet,
+        darkCanvas: Boolean,
+        autoR0Bg: String,
+        autoR0Fg: String,
+        searchQuery: String,
+        fontPreset: ReaderFontPreset,
+        printMode: Boolean,
+        initialVisibleLimit: Int,
+        maxRows: Int
+    ): Int {
+        val maxCols = sheet.maxColumns.coerceAtLeast(1)
+        val visibleCols = (0 until maxCols).filter { it !in sheet.hiddenCols }
+        val effectiveCols = if (visibleCols.isEmpty()) (0 until maxCols).toList() else visibleCols
+
+        val mergeByAnchor = HashMap<Long, SpreadsheetMerge>()
+        val coveredCells = HashSet<Long>()
+        for (m in sheet.merges) {
+            mergeByAnchor[SpreadsheetSheet.cellKey(m.startRow, m.startCol)] = m
+            for (r in m.startRow..m.endRow) {
+                for (c in m.startCol..m.endCol) {
+                    if (r != m.startRow || c != m.startCol) {
+                        coveredCells.add(SpreadsheetSheet.cellKey(r, c))
+                    }
+                }
+            }
+        }
+
+        // Exact Excel OOXML column width conversion (MDW-7 formula: w * 7 + 12 px)
+        val colPx = HashMap<Int, Int>()
+        for (c in effectiveCols) {
+            val explicit = sheet.colWidthsChars.getOrNull(c) ?: 0f
+            colPx[c] = if (explicit > 0.5f) {
+                ((explicit * 7.2f) + 12f).roundToInt().coerceIn(48, 420)
+            } else {
+                var maxLen = 4
+                val sampleLimit = minOf(sheet.rows.size, 50)
+                for (r in 0 until sampleLimit) {
+                    val key = SpreadsheetSheet.cellKey(r, c)
+                    if (mergeByAnchor.containsKey(key) || coveredCells.contains(key)) continue
+                    val len = sheet.rows[r].getOrNull(c)?.length ?: 0
+                    if (len > maxLen) maxLen = len
+                }
+                (maxLen * 7 + 22).coerceIn(64, 280)
+            }
+        }
+
+        sb.append("<table><colgroup>")
+        if (!printMode) sb.append("<col style=\"width:44px\"/>")
+        for (c in effectiveCols) {
+            sb.append("<col style=\"width:${colPx[c] ?: 96}px\"/>")
+        }
+        sb.append("</colgroup>")
+        if (!printMode) {
+            sb.append("<thead><tr><th class=\"rn\">#</th>")
+            for (c in effectiveCols) {
+                sb.append("<th>${TextNormalizeUtils.columnIndexToName(c)}</th>")
+            }
+            sb.append("</tr></thead>")
+        }
+        sb.append("<tbody>")
+
+        val needle = if (printMode) "" else searchQuery.trim()
+        val totalRows = minOf(sheet.rows.size, maxRows)
         var visibleRowCounter = 0
         var deferredRows = 0
 
         for (r in 0 until totalRows) {
             if (r in sheet.hiddenRows) continue
             val row = sheet.rows[r]
-            val isDeferred = visibleRowCounter >= initialVisibleLimit
+            val isDeferred = !printMode && visibleRowCounter >= initialVisibleLimit
             if (isDeferred) deferredRows++
             visibleRowCounter++
 
@@ -431,13 +670,15 @@ object RichOfficeHtmlRenderer {
             if (isDeferred) trClasses.add("deferred")
 
             val rowHeight = sheet.rowHeightsPt[r]
-            val trStyle = if (rowHeight != null) " style=\"height:${(rowHeight * 1.33f).roundToInt()}px\"" else ""
+            val trStyle = if (rowHeight != null) " style=\"height:${(rowHeight * 1.333f).roundToInt()}px\"" else ""
 
             sb.append("<tr")
             if (trClasses.isNotEmpty()) sb.append(" class=\"${trClasses.joinToString(" ")}\"")
-            sb.append("$trStyle><td class=\"rn\">${r + 1}</td>")
+            sb.append("$trStyle>")
+            if (!printMode) sb.append("<td class=\"rn\">${r + 1}</td>")
 
-            for (c in effectiveCols) {
+            for (pos in effectiveCols.indices) {
+                val c = effectiveCols[pos]
                 val key = SpreadsheetSheet.cellKey(r, c)
                 if (key in coveredCells) continue
 
@@ -447,10 +688,27 @@ object RichOfficeHtmlRenderer {
                 val colSpan = merge?.let { it.endCol - it.startCol + 1 } ?: 1
                 val rowSpan = merge?.let { it.endRow - it.startRow + 1 } ?: 1
 
+                val isWrap = style?.wrapText == true || value.contains('\n')
+                val isNum = style?.isNumber == true
+                val align = style?.align ?: if (isNum) "right" else "left"
+
+                // Natural Excel text overflow across empty adjacent cells (prevents premature "..." truncation!)
+                val canSpillRight = !isWrap && !isNum && align == "left" && value.isNotEmpty() && run {
+                    val nextColIdx = c + colSpan
+                    val nextPos = effectiveCols.indexOf(nextColIdx)
+                    if (nextPos < 0) false
+                    else {
+                        val nextKey = SpreadsheetSheet.cellKey(r, nextColIdx)
+                        val nextVal = row.getOrElse(nextColIdx) { "" }
+                        nextVal.isEmpty() && nextKey !in coveredCells && sheet.cellStyles[nextKey]?.fillHex == null
+                    }
+                }
+
                 val classes = ArrayList<String>()
-                if (style?.isNumber == true) classes.add("num")
-                if (style?.isNumber == true && value.startsWith("-")) classes.add("neg")
-                if (style?.wrapText == true || value.contains('\n')) classes.add("wrap")
+                if (isNum) classes.add("num")
+                if (isNum && value.startsWith("-")) classes.add("neg")
+                if (isWrap) classes.add("wrap")
+                if (canSpillRight) classes.add("spill")
                 if (needle.isNotEmpty() && value.contains(needle, ignoreCase = true)) classes.add("hit")
 
                 val inline = ArrayList<String>()
@@ -459,7 +717,6 @@ object RichOfficeHtmlRenderer {
                 } else if (style != null) {
                     if (!darkCanvas && !style.fillHex.isNullOrBlank()) {
                         inline.add("background:${style.fillHex}")
-                        // Auto-ensure contrast when cell has dark fill & default text color
                         if (style.textColorHex.isNullOrBlank() && isDarkHex(style.fillHex)) {
                             inline.add("color:#FFFFFF")
                         }
@@ -470,7 +727,12 @@ object RichOfficeHtmlRenderer {
                     if (style.bold) inline.add("font-weight:700")
                     if (style.italic) inline.add("font-style:italic")
                     if (style.underline) inline.add("text-decoration:underline")
-                    if (style.fontSizePt != null) inline.add("font-size:${(style.fontSizePt * 1.18f).roundToInt()}px")
+                    if (style.fontSizePt != null) {
+                        inline.add("font-size:${String.format(Locale.US, "%.1f", style.fontSizePt)}pt")
+                    }
+                    if (fontPreset == ReaderFontPreset.DOCUMENT_DEFAULT && !style.fontFamily.isNullOrBlank()) {
+                        inline.add("font-family:${buildFontStack(style.fontFamily)}")
+                    }
                     if (style.vAlign != "middle") inline.add("vertical-align:${style.vAlign}")
                     if (!darkCanvas) {
                         style.borderTop?.let { inline.add("border-top:$it") }
@@ -483,28 +745,26 @@ object RichOfficeHtmlRenderer {
                     inline.add("text-align:${style.align}")
                 }
 
-                val ref = "${TextNormalizeUtils.columnIndexToName(c)}${r + 1}"
-                val formula = sheet.formulas[key]
-                val fxPayload = if (!formula.isNullOrBlank()) "$formula  →  $value" else value
-                val jsVal = escapeJsString(fxPayload)
-
                 sb.append("<td")
                 if (colSpan > 1) sb.append(" colspan=\"$colSpan\"")
                 if (rowSpan > 1) sb.append(" rowspan=\"$rowSpan\"")
                 if (classes.isNotEmpty()) sb.append(" class=\"${classes.joinToString(" ")}\"")
                 if (inline.isNotEmpty()) sb.append(" style=\"${inline.joinToString(";")}\"")
-                sb.append(" onclick=\"pickCell(this,'$ref','$jsVal')\">")
+                if (!printMode) {
+                    val ref = "${TextNormalizeUtils.columnIndexToName(c)}${r + 1}"
+                    val formula = sheet.formulas[key]
+                    val fxPayload = if (!formula.isNullOrBlank()) "$formula  →  $value" else value
+                    val jsVal = escapeJsString(fxPayload)
+                    sb.append(" onclick=\"pickCell(this,'$ref','$jsVal')\"")
+                }
+                sb.append(">")
                 sb.append(escapeHtml(value))
                 sb.append("</td>")
             }
             sb.append("</tr>")
         }
         sb.append("</tbody></table>")
-        if (deferredRows > 0) {
-            sb.append("<div id=\"moreBar\"><button id=\"moreBtn\" type=\"button\" onclick=\"showMoreRows()\">Tải thêm dòng (còn $deferredRows dòng)</button></div>")
-        }
-        sb.append("</body></html>")
-        return sb.toString()
+        return deferredRows
     }
 
     fun renderSlideHtml(
@@ -513,20 +773,8 @@ object RichOfficeHtmlRenderer {
         darkStage: Boolean
     ): String {
         val stageBg = if (darkStage) "#090D16" else "#DCE3EE"
-        val slideBgHex = slide.backgroundHex ?: "#FFFFFF"
-        val darkSlideBg = slide.backgroundGradientCss == null && slide.backgroundImageKey == null && isDarkHex(slideBgHex)
-        val defaultFg = if (darkSlideBg) "#F8FAFC" else "#0F172A"
         val baseW = 960
         val baseH = (baseW / slide.aspectRatio.coerceIn(1.2f, 2.2f)).roundToInt()
-
-        val slideBgCss = when {
-            !slide.backgroundImageKey.isNullOrBlank() && media.containsKey(slide.backgroundImageKey) ->
-                "background:$slideBgHex url('${mediaUrl(slide.backgroundImageKey)}') center/cover no-repeat"
-            !slide.backgroundGradientCss.isNullOrBlank() ->
-                "background:${slide.backgroundGradientCss}"
-            else ->
-                "background:$slideBgHex"
-        }
 
         val sb = StringBuilder(6144)
         sb.append(
@@ -543,33 +791,19 @@ object RichOfficeHtmlRenderer {
                 display: flex; align-items: center; justify-content: center;
                 overflow: hidden;
                 font-family: 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif;
+                text-rendering: geometricPrecision;
+                -webkit-font-smoothing: antialiased;
               }
               #frame {
                 width: ${baseW}px;
                 height: ${baseH}px;
-                $slideBgCss;
-                color: $defaultFg;
                 border-radius: 10px;
                 position: relative;
                 overflow: hidden;
                 transform-origin: center center;
                 box-shadow: 0 16px 36px rgba(0,0,0,0.34), 0 0 0 1px rgba(148,163,184,0.28);
               }
-              .el { position: absolute; overflow: hidden; word-wrap: break-word; }
-              .el.text-box { padding: 6px 10px; }
-              .el img { width: 100%; height: 100%; object-fit: contain; display: block; }
-              .el table { width: 100%; height: 100%; border-collapse: collapse; font-size: 13px; background: rgba(255,255,255,0.92); }
-              .el td { border: 1px solid #CBD5E1; padding: 5px 8px; vertical-align: middle; color: #0F172A; }
-              .fallback {
-                width: 100%; height: 100%;
-                padding: 54px 64px;
-                display: flex; flex-direction: column; justify-content: center; gap: 14px;
-                background: linear-gradient(135deg, #0F2354 0%, #004BE5 58%, #0284C7 100%);
-                color: #FFFFFF;
-              }
-              .fb-kicker { font-size: 14px; font-weight: 800; color: #7DD3FC; letter-spacing: 1px; }
-              .fb-title { font-size: 38px; font-weight: 800; line-height: 1.24; }
-              .fb-body { font-size: 20px; line-height: 1.5; color: #E0F2FE; }
+              ${slideCanvasSharedCss()}
             </style>
             <script>
               function fitSlide() {
@@ -582,9 +816,137 @@ object RichOfficeHtmlRenderer {
               window.addEventListener('resize', fitSlide);
               window.addEventListener('DOMContentLoaded', fitSlide);
             </script>
-            </head><body><div id="frame">
+            </head><body>
             """.trimIndent()
         )
+        appendSlideCanvas(sb, slide, media, baseW, baseH, idAttr = " id=\"frame\"", extraClass = "")
+        sb.append("</body></html>")
+        return sb.toString()
+    }
+
+    /**
+     * All-slides Print / Export-to-PDF HTML for PowerPoint (.pptx): preserves backgrounds,
+     * gradients, embedded media, exact fonts, mixed inline runs, tables, and shapes across every slide.
+     */
+    fun renderPresentationPrintHtml(
+        doc: ParsedDocument.PresentationDocument
+    ): String {
+        val firstAspect = doc.slides.firstOrNull()?.aspectRatio?.coerceIn(1.2f, 2.2f) ?: (16f / 9f)
+        val baseW = 960
+        val baseH = (baseW / firstAspect).roundToInt()
+
+        val sb = StringBuilder(16384)
+        sb.append(
+            """
+            <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/assets/engines/fonts.css"/>
+            <link rel="stylesheet" href="$LOCAL_ORIGIN/user-fonts/custom.css"/>
+            <style>
+              * { box-sizing: border-box; margin: 0; padding: 0; }
+              @page { size: A4 landscape; margin: 0; }
+              html, body {
+                margin: 0; padding: 0;
+                background: #FFFFFF;
+                font-family: 'Calibri', 'Carlito', 'Arial', 'Arimo', sans-serif;
+                text-rendering: geometricPrecision;
+                -webkit-font-smoothing: antialiased;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+              .slide-page {
+                width: ${baseW}px;
+                height: ${baseH}px;
+                position: relative;
+                overflow: hidden;
+                page-break-after: always;
+                break-after: page;
+              }
+              .slide-page:last-child { page-break-after: auto; break-after: auto; }
+              ${slideCanvasSharedCss()}
+            </style>
+            <script>
+              window.getPrintPageMetrics = function() {
+                const nodes = Array.prototype.slice.call(document.querySelectorAll('.slide-page'));
+                const pages = nodes.map(el => {
+                  const r = el.getBoundingClientRect();
+                  return {
+                    x: Math.round(r.left + window.scrollX),
+                    y: Math.round(r.top + window.scrollY),
+                    width: Math.max(1, Math.round(el.offsetWidth || $baseW)),
+                    height: Math.max(1, Math.round(el.offsetHeight || $baseH))
+                  };
+                });
+                const totalW = pages.reduce((m, p) => Math.max(m, p.x + p.width), $baseW);
+                const totalH = pages.reduce((m, p) => Math.max(m, p.y + p.height), $baseH);
+                return { totalWidth: totalW, totalHeight: totalH, pages: pages };
+              };
+              window.addEventListener('load', async function() {
+                try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+                const imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+                if (imgs.length) {
+                  await Promise.race([
+                    Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => { img.onload = res; img.onerror = res; }))),
+                    new Promise(r => setTimeout(r, 2500))
+                  ]);
+                }
+                if (window.DocBridge && window.DocBridge.onPrintReady) {
+                  requestAnimationFrame(function() {
+                    window.DocBridge.onPrintReady(JSON.stringify(window.getPrintPageMetrics()));
+                  });
+                }
+              });
+            </script>
+            </head><body>
+            """.trimIndent()
+        )
+        for (slide in doc.slides) {
+            val sH = (baseW / slide.aspectRatio.coerceIn(1.2f, 2.2f)).roundToInt()
+            appendSlideCanvas(sb, slide, doc.media, baseW, sH, idAttr = "", extraClass = "slide-page")
+        }
+        sb.append("</body></html>")
+        return sb.toString()
+    }
+
+    private fun slideCanvasSharedCss(): String = """
+        .el { position: absolute; overflow: hidden; word-wrap: break-word; overflow-wrap: break-word; }
+        .el.text-box { display: flex; flex-direction: column; }
+        .el img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .el table { width: 100%; height: 100%; border-collapse: collapse; font-size: 13px; background: rgba(255,255,255,0.92); }
+        .el td { border: 1px solid #CBD5E1; padding: 5px 8px; vertical-align: middle; color: #0F172A; }
+        .fallback {
+          width: 100%; height: 100%;
+          padding: 54px 64px;
+          display: flex; flex-direction: column; justify-content: center; gap: 14px;
+          background: linear-gradient(135deg, #0F2354 0%, #004BE5 58%, #0284C7 100%);
+          color: #FFFFFF;
+        }
+        .fb-kicker { font-size: 14px; font-weight: 800; color: #7DD3FC; letter-spacing: 1px; }
+        .fb-title { font-size: 38px; font-weight: 800; line-height: 1.24; }
+        .fb-body { font-size: 20px; line-height: 1.5; color: #E0F2FE; }
+    """.trimIndent()
+
+    private fun appendSlideCanvas(
+        sb: StringBuilder,
+        slide: PresentationSlide,
+        media: Map<String, ByteArray>,
+        baseW: Int,
+        baseH: Int,
+        idAttr: String,
+        extraClass: String
+    ) {
+        val slideBgHex = slide.backgroundHex ?: "#FFFFFF"
+        val darkSlideBg = slide.backgroundGradientCss == null && slide.backgroundImageKey == null && isDarkHex(slideBgHex)
+        val defaultFg = if (darkSlideBg) "#F8FAFC" else "#0F172A"
+        val slideBgCss = when {
+            !slide.backgroundImageKey.isNullOrBlank() && media.containsKey(slide.backgroundImageKey) ->
+                "background:$slideBgHex url('${mediaUrl(slide.backgroundImageKey)}') center/cover no-repeat"
+            !slide.backgroundGradientCss.isNullOrBlank() ->
+                "background:${slide.backgroundGradientCss}"
+            else ->
+                "background:$slideBgHex"
+        }
+        val clsAttr = if (extraClass.isNotBlank()) " class=\"$extraClass\"" else ""
+        sb.append("<div$idAttr$clsAttr style=\"width:${baseW}px;height:${baseH}px;$slideBgCss;color:$defaultFg\">")
 
         if (slide.elements.isNotEmpty()) {
             for (el in slide.elements) {
@@ -612,6 +974,10 @@ object RichOfficeHtmlRenderer {
                         "ellipse", "oval" -> styles.add("border-radius:50%")
                         else -> if (!el.fillHex.isNullOrBlank() || !el.gradientCss.isNullOrBlank()) styles.add("border-radius:4px")
                     }
+                }
+                if (el.paragraphs.isNotEmpty()) {
+                    styles.add("justify-content:${el.vAlign}")
+                    styles.add("padding:${el.padTopPx}px ${el.padRightPx}px ${el.padBottomPx}px ${el.padLeftPx}px")
                 }
 
                 val cls = if (el.paragraphs.isNotEmpty()) "el text-box" else "el"
@@ -660,16 +1026,48 @@ object RichOfficeHtmlRenderer {
                         for (p in el.paragraphs) {
                             val pStyles = ArrayList<String>()
                             pStyles.add("text-align:${p.align}")
-                            pStyles.add("margin-bottom:5px")
-                            pStyles.add("line-height:1.3")
-                            if (p.isBold) pStyles.add("font-weight:700")
-                            if (p.isItalic) pStyles.add("font-style:italic")
-                            val txtColor = p.colorHex ?: if (boxDark) "#FFFFFF" else null
-                            if (!txtColor.isNullOrBlank()) pStyles.add("color:$txtColor")
-                            val pxSize = ((p.fontSizePt ?: 16f) * 1.28f).coerceIn(11f, 64f).roundToInt()
-                            pStyles.add("font-size:${pxSize}px")
+                            if (p.spaceBeforePt > 0.5f) pStyles.add("margin-top:${(p.spaceBeforePt * 1.2f).roundToInt()}px")
+                            pStyles.add("margin-bottom:${(p.spaceAfterPt * 1.2f).roundToInt()}px")
+                            val lh = p.lineSpacingMult ?: 1.22f
+                            pStyles.add("line-height:${String.format(Locale.US, "%.2f", lh)}")
+                            if (!p.fontFamily.isNullOrBlank()) pStyles.add("font-family:${buildFontStack(p.fontFamily)}")
                             if (p.level > 0) pStyles.add("padding-left:${p.level * 18}px")
-                            sb.append("<div style=\"${pStyles.joinToString(";")}\">${escapeHtml(p.bulletChar + p.text).replace("\n", "<br/>")}</div>")
+
+                            if (p.runs.isNotEmpty()) {
+                                sb.append("<div style=\"${pStyles.joinToString(";")}\">")
+                                if (p.bulletChar.isNotEmpty()) {
+                                    val bPx = ((p.fontSizePt ?: 16f) * 1.28f).coerceIn(11f, 64f).roundToInt()
+                                    val bCol = p.colorHex ?: if (boxDark) "#FFFFFF" else null
+                                    val bStyle = buildString {
+                                        append("font-size:${bPx}px;")
+                                        if (!bCol.isNullOrBlank()) append("color:$bCol;")
+                                    }
+                                    sb.append("<span style=\"$bStyle\">${escapeHtml(p.bulletChar)}</span>")
+                                }
+                                for (run in p.runs) {
+                                    val rStyles = ArrayList<String>()
+                                    if (run.bold) rStyles.add("font-weight:700")
+                                    if (run.italic) rStyles.add("font-style:italic")
+                                    if (run.underline) rStyles.add("text-decoration:underline")
+                                    val txtColor = run.colorHex ?: if (boxDark) "#FFFFFF" else null
+                                    if (!txtColor.isNullOrBlank()) rStyles.add("color:$txtColor")
+                                    val pxSize = ((run.fontSizePt ?: p.fontSizePt ?: 16f) * 1.28f).coerceIn(10f, 72f).roundToInt()
+                                    rStyles.add("font-size:${pxSize}px")
+                                    if (!run.fontFamily.isNullOrBlank()) {
+                                        rStyles.add("font-family:${buildFontStack(run.fontFamily)}")
+                                    }
+                                    sb.append("<span style=\"${rStyles.joinToString(";")}\">${escapeHtml(run.text).replace("\n", "<br/>")}</span>")
+                                }
+                                sb.append("</div>")
+                            } else {
+                                if (p.isBold) pStyles.add("font-weight:700")
+                                if (p.isItalic) pStyles.add("font-style:italic")
+                                val txtColor = p.colorHex ?: if (boxDark) "#FFFFFF" else null
+                                if (!txtColor.isNullOrBlank()) pStyles.add("color:$txtColor")
+                                val pxSize = ((p.fontSizePt ?: 16f) * 1.28f).coerceIn(10f, 72f).roundToInt()
+                                pStyles.add("font-size:${pxSize}px")
+                                sb.append("<div style=\"${pStyles.joinToString(";")}\">${escapeHtml(p.bulletChar + p.text).replace("\n", "<br/>")}</div>")
+                            }
                         }
                     }
                 }
@@ -687,8 +1085,7 @@ object RichOfficeHtmlRenderer {
             sb.append("</div>")
         }
 
-        sb.append("</div></body></html>")
-        return sb.toString()
+        sb.append("</div>")
     }
 
     internal fun isDarkHex(hex: String): Boolean {

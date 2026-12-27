@@ -36,7 +36,21 @@ object DocumentExporter {
     private const val MARGIN = 44f
     private const val CONTENT_WIDTH = (A4_WIDTH - MARGIN * 2).toInt()
 
-    suspend fun exportToPdf(context: Context, doc: ParsedDocument): File = withContext(Dispatchers.IO) {
+    /**
+     * Primary WYSIWYG Office-to-PDF export (v5.2): preserves original fonts, tables, colors,
+     * images, and page layout via offscreen WebView + PdfDocument, with safe native fallback.
+     */
+    suspend fun exportToPdf(
+        context: Context,
+        doc: ParsedDocument,
+        fontPreset: ReaderFontPreset = ReaderFontPreset.DOCUMENT_DEFAULT
+    ): File = WebViewPdfExporter.exportToPdfFile(context, doc, fontPreset)
+
+    /**
+     * Fast pure-Android Canvas fallback PDF writer for plain text, legacy 97-03 text dumps,
+     * and resilience when offscreen WebView rendering is unavailable.
+     */
+    suspend fun exportFallbackPdf(context: Context, doc: ParsedDocument): File = withContext(Dispatchers.IO) {
         val outDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val baseName = sanitizeBaseName(doc.title)
         val outFile = File(outDir, "${baseName}_converted.pdf")

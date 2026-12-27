@@ -37,6 +37,7 @@ import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.data.RecentDocEntry
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.ThemeMode
+import vn.connectopen.doc.data.WebViewPdfExporter
 import java.io.File
 
 enum class MainTab {
@@ -613,11 +614,12 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
 
     fun convertOfficeUriToPdf(uri: Uri) {
         val ctx = getApplication<Application>()
+        val fontPreset = _uiState.value.readerFontPreset
         _uiState.update { it.copy(isProcessingTool = true) }
         viewModelScope.launch {
             runCatching {
                 val (_, parsed) = repo.importAndOpenUri(uri)
-                DocumentExporter.exportToPdf(ctx, parsed)
+                DocumentExporter.exportToPdf(ctx, parsed, fontPreset)
             }.onSuccess { pdfFile ->
                 _uiState.update {
                     it.copy(
@@ -665,6 +667,7 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
 
     fun convertExcelUri(uri: Uri, toCsv: Boolean) {
         val ctx = getApplication<Application>()
+        val fontPreset = _uiState.value.readerFontPreset
         _uiState.update { it.copy(isProcessingTool = true) }
         viewModelScope.launch {
             runCatching {
@@ -672,7 +675,7 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                 if (toCsv && parsed is ParsedDocument.SpreadsheetDocument) {
                     DocumentExporter.exportToCsv(ctx, parsed, 0) to "text/csv"
                 } else {
-                    DocumentExporter.exportToPdf(ctx, parsed) to "application/pdf"
+                    DocumentExporter.exportToPdf(ctx, parsed, fontPreset) to "application/pdf"
                 }
             }.onSuccess { (outFile, mime) ->
                 _uiState.update {
@@ -689,19 +692,14 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun printUriDirectly(uri: Uri, activityContext: android.content.Context) {
+        val fontPreset = _uiState.value.readerFontPreset
         _uiState.update { it.copy(isProcessingTool = true) }
         viewModelScope.launch {
             runCatching {
                 val (_, parsed) = repo.importAndOpenUri(uri)
-                val pdfFile = if (parsed is ParsedDocument.PdfHandle) {
-                    File(parsed.renderFilePath)
-                } else {
-                    DocumentExporter.exportToPdf(activityContext, parsed)
-                }
-                parsed.title to pdfFile
-            }.onSuccess { (title, pdfFile) ->
+                WebViewPdfExporter.printDocumentWithVectorPdf(activityContext, parsed, fontPreset)
+            }.onSuccess {
                 _uiState.update { it.copy(isProcessingTool = false) }
-                DocumentExporter.printPdfFile(activityContext, pdfFile, title)
             }.onFailure { err ->
                 val msg = if (err is PdfPasswordRequiredException) {
                     activityContext.getString(R.string.pdf_locked_for_tool_error)
@@ -963,11 +961,12 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
 
     fun convertAndShareActiveAsPdf() {
         val doc = _uiState.value.activeDocument ?: return
+        val fontPreset = _uiState.value.readerFontPreset
         val ctx = getApplication<Application>()
         _uiState.update { it.copy(isProcessingTool = true) }
         viewModelScope.launch {
             runCatching {
-                DocumentExporter.exportToPdf(ctx, doc)
+                DocumentExporter.exportToPdf(ctx, doc, fontPreset)
             }.onSuccess { file ->
                 _uiState.update {
                     it.copy(
@@ -1055,18 +1054,13 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
 
     fun printActiveDocument(activityContext: android.content.Context) {
         val doc = _uiState.value.activeDocument ?: return
+        val fontPreset = _uiState.value.readerFontPreset
         _uiState.update { it.copy(isProcessingTool = true) }
         viewModelScope.launch {
             runCatching {
-                val pdfFile = if (doc is ParsedDocument.PdfHandle) {
-                    File(doc.renderFilePath)
-                } else {
-                    DocumentExporter.exportToPdf(activityContext, doc)
-                }
-                pdfFile
-            }.onSuccess { pdfFile ->
+                WebViewPdfExporter.printDocumentWithVectorPdf(activityContext, doc, fontPreset)
+            }.onSuccess {
                 _uiState.update { it.copy(isProcessingTool = false) }
-                DocumentExporter.printPdfFile(activityContext, pdfFile, doc.title)
             }.onFailure {
                 _uiState.update {
                     it.copy(

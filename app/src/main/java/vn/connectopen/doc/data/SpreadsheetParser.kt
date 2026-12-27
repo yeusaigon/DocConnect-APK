@@ -67,7 +67,8 @@ object SpreadsheetParser {
     private data class ParsedStyles(
         val xfNumFmtCodes: Map<Int, String>,
         val xfStyles: Map<Int, SpreadsheetCellStyle>,
-        val dateStyleIndices: Set<Int>
+        val dateStyleIndices: Set<Int>,
+        val defaultFontFamily: String? = null
     )
 
     fun parseXlsx(
@@ -285,16 +286,19 @@ object SpreadsheetParser {
             val italic: Boolean,
             val underline: Boolean,
             val colorHex: String?,
-            val sizePt: Float?
+            val sizePt: Float?,
+            val family: String?
         )
         val fonts = doc.documentElement.firstChildElement("fonts")?.childElements("font")?.map { f ->
             val bold = f.firstChildElement("b")?.let { it.attrByLocalName("val") != "0" } ?: false
             val italic = f.firstChildElement("i")?.let { it.attrByLocalName("val") != "0" } ?: false
             val underline = f.firstChildElement("u")?.let { it.attrByLocalName("val").lowercase(Locale.ROOT) != "none" } ?: false
             val colorHex = resolveColorElement(f.firstChildElement("color"), themeColors)
-            val sz = f.firstChildElement("sz")?.attrByLocalName("val")?.toFloatOrNull()?.takeIf { it in 7f..36f }
-            FontMeta(bold, italic, underline, colorHex, sz)
+            val sz = f.firstChildElement("sz")?.attrByLocalName("val")?.toFloatOrNull()?.takeIf { it in 7f..48f }
+            val family = f.firstChildElement("name")?.attrByLocalName("val")?.trim()?.takeIf { it.isNotEmpty() }
+            FontMeta(bold, italic, underline, colorHex, sz, family)
         }.orEmpty()
+        val defaultFontFamily = fonts.firstOrNull()?.family
 
         val fills = doc.documentElement.firstChildElement("fills")?.childElements("fill")?.map { fill ->
             val pf = fill.firstChildElement("patternFill")
@@ -366,8 +370,9 @@ object SpreadsheetParser {
             val wrapText = alignEl?.attrByLocalName("wrapText") == "1" ||
                 alignEl?.attrByLocalName("wrapText").equals("true", true)
 
+            val hasCustomFont = font?.family != null && !font.family.equals(defaultFontFamily, ignoreCase = true)
             if (fillHex != null || font?.bold == true || font?.italic == true || font?.underline == true ||
-                font?.colorHex != null || font?.sizePt != null || align != "left" || wrapText ||
+                font?.colorHex != null || font?.sizePt != null || hasCustomFont || align != "left" || wrapText ||
                 border?.top != null || border?.right != null || border?.bottom != null || border?.left != null
             ) {
                 xfStyles[idx] = SpreadsheetCellStyle(
@@ -380,6 +385,7 @@ object SpreadsheetParser {
                     vAlign = vAlign,
                     wrapText = wrapText,
                     fontSizePt = font?.sizePt,
+                    fontFamily = font?.family,
                     borderTop = border?.top,
                     borderRight = border?.right,
                     borderBottom = border?.bottom,
@@ -387,7 +393,7 @@ object SpreadsheetParser {
                 )
             }
         }
-        return ParsedStyles(xfNumFmtCodes, xfStyles, dateXfIndices)
+        return ParsedStyles(xfNumFmtCodes, xfStyles, dateXfIndices, defaultFontFamily)
     }
 
     private fun normalizeArgbToHex(raw: String?): String? {
@@ -499,7 +505,10 @@ object SpreadsheetParser {
                 }
                 val styleIdx = cEl.attrByLocalName("s").toIntOrNull()
                 val baseStyle = styleIdx?.let { styles.xfStyles[it] }
-                if (baseStyle?.fillHex != null || baseStyle?.bold == true) {
+                if (baseStyle?.fillHex != null || baseStyle?.bold == true ||
+                    baseStyle?.borderTop != null || baseStyle?.borderBottom != null ||
+                    baseStyle?.borderLeft != null || baseStyle?.borderRight != null
+                ) {
                     hasExplicitStyles = true
                 }
                 if (baseStyle != null || isNumeric) {
@@ -546,7 +555,8 @@ object SpreadsheetParser {
             rowHeightsPt = rowHeightsPt,
             hiddenRows = hiddenRows,
             hiddenCols = hiddenCols,
-            hasExplicitStyles = hasExplicitStyles
+            hasExplicitStyles = hasExplicitStyles,
+            defaultFontFamily = styles.defaultFontFamily
         )
     }
 

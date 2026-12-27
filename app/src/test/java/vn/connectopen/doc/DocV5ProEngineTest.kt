@@ -19,6 +19,7 @@ import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.data.SpreadsheetParser
 import vn.connectopen.doc.data.SpreadsheetSheet
 import vn.connectopen.doc.data.TextNormalizeUtils
+import vn.connectopen.doc.data.WebViewPdfExporter
 import vn.connectopen.doc.data.WordAlign
 import vn.connectopen.doc.data.WordBlock
 import vn.connectopen.doc.data.WordRun
@@ -424,5 +425,196 @@ class DocV5ProEngineTest {
         // 7) Returning to top zone restores chrome cleanly
         assertEquals(ScrollChromeGuard.Decision.HIDE_CHROME, guard.onScroll(scrollY = 2500, maxScrollY = 2500, nowMs = 2600L))
         assertEquals(ScrollChromeGuard.Decision.SHOW_CHROME, guard.onScroll(scrollY = 8, maxScrollY = 2500, nowMs = 2700L))
+    }
+
+    @Test
+    fun spreadsheetV52_preservesOriginalFontsSpillIntoEmptyCellsAndPrintHtml() {
+        val xlsxBytes = createZip(
+            mapOf(
+                "xl/workbook.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                      <sheets><sheet name="DuToan" sheetId="1" r:id="rId1"/></sheets>
+                    </workbook>
+                """.trimIndent().toByteArray(),
+                "xl/_rels/workbook.xml.rels" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+                    </Relationships>
+                """.trimIndent().toByteArray(),
+                "xl/styles.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <fonts count="2">
+                        <font><sz val="12"/><name val="Times New Roman"/></font>
+                        <font><b/><sz val="14"/><name val="Arial"/><color rgb="FF1D4ED8"/></font>
+                      </fonts>
+                      <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+                      <borders count="2">
+                        <border><left/><right/><top/><bottom/></border>
+                        <border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border>
+                      </borders>
+                      <cellXfs count="2">
+                        <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+                        <xf numFmtId="0" fontId="1" fillId="0" borderId="1"/>
+                      </cellXfs>
+                    </styleSheet>
+                """.trimIndent().toByteArray(),
+                "xl/worksheets/sheet1.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <cols><col min="1" max="1" width="14"/><col min="2" max="2" width="12"/></cols>
+                      <sheetData>
+                        <row r="1">
+                          <c r="A1" t="inlineStr" s="1"><is><t>BẢNG TỔNG HỢP KINH PHÍ THỰC HIỆN NĂM 2026</t></is></c>
+                          <c r="B1" t="inlineStr"><is><t></t></is></c>
+                        </row>
+                        <row r="2">
+                          <c r="A2" t="inlineStr" s="0"><is><t>Hạng mục 1</t></is></c>
+                          <c r="B2"><v>500000</v></c>
+                        </row>
+                      </sheetData>
+                    </worksheet>
+                """.trimIndent().toByteArray()
+            )
+        )
+
+        val parsed = SpreadsheetParser.parseXlsx(ByteArrayInputStream(xlsxBytes), "DuToan.xlsx", xlsxBytes.size.toLong())
+        val sheet = parsed.sheets.single()
+        assertEquals("Times New Roman", sheet.defaultFontFamily)
+        assertTrue(sheet.hasExplicitStyles)
+        val a1Style = sheet.cellStyles[SpreadsheetSheet.cellKey(0, 0)]
+        assertNotNull(a1Style)
+        assertEquals("Arial", a1Style?.fontFamily)
+        assertEquals(14f, a1Style?.fontSizePt)
+
+        val html = RichOfficeHtmlRenderer.renderSpreadsheetHtml(sheet, darkCanvas = false, freezeHeader = true, searchQuery = "")
+        assertTrue(html.contains("'Times New Roman', 'Tinos'"))
+        assertTrue(html.contains("font-family:'Arial'"))
+        assertTrue(html.contains("class=\"spill\""))
+        assertTrue(html.contains("font-size:14.0pt"))
+
+        val printHtml = RichOfficeHtmlRenderer.renderSpreadsheetPrintHtml(parsed)
+        assertTrue(printHtml.contains("@page { size: A4 landscape"))
+        assertTrue(printHtml.contains("onPrintReady"))
+        assertTrue(printHtml.contains("BẢNG TỔNG HỢP KINH PHÍ"))
+    }
+
+    @Test
+    fun pptxV52_preservesThemeFontSchemeMixedRunsBodyPrVerticalAlignAndAllSlidesPrintHtml() {
+        val pptxBytes = createZip(
+            mapOf(
+                "ppt/presentation.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                                    xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                      <p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>
+                      <p:sldSz cx="12192000" cy="6858000"/>
+                    </p:presentation>
+                """.trimIndent().toByteArray(),
+                "ppt/_rels/presentation.xml.rels" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+                    </Relationships>
+                """.trimIndent().toByteArray(),
+                "ppt/theme/theme1.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                      <a:themeElements>
+                        <a:clrScheme name="Office">
+                          <a:dk1><a:srgbClr val="111827"/></a:dk1>
+                          <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+                          <a:accent1><a:srgbClr val="004BE5"/></a:accent1>
+                        </a:clrScheme>
+                        <a:fontScheme name="VN">
+                          <a:majorFont><a:latin typeface="Times New Roman"/></a:majorFont>
+                          <a:minorFont><a:latin typeface="Arial"/></a:minorFont>
+                        </a:fontScheme>
+                      </a:themeElements>
+                    </a:theme>
+                """.trimIndent().toByteArray(),
+                "ppt/slides/slide1.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                           xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                      <p:cSld>
+                        <p:spTree>
+                          <p:sp>
+                            <p:nvSpPr><p:cNvPr id="2" name="Box"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+                            <p:spPr>
+                              <a:xfrm><a:off x="600000" y="500000"/><a:ext cx="10900000" cy="1800000"/></a:xfrm>
+                            </p:spPr>
+                            <p:txBody>
+                              <a:bodyPr anchor="ctr" lIns="127000" rIns="127000" tIns="63500" bIns="63500"/>
+                              <a:p>
+                                <a:pPr algn="ctr"><a:lnSpc><a:spcPct val="130000"/></a:lnSpc></a:pPr>
+                                <a:r><a:rPr b="1" sz="3200"><a:latin typeface="+mj-lt"/><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:rPr><a:t>Báo cáo </a:t></a:r>
+                                <a:r><a:rPr b="0" i="1" sz="2400"><a:latin typeface="+mn-lt"/></a:rPr><a:t>Tổng kết 2026</a:t></a:r>
+                              </a:p>
+                            </p:txBody>
+                          </p:sp>
+                        </p:spTree>
+                      </p:cSld>
+                    </p:sld>
+                """.trimIndent().toByteArray()
+            )
+        )
+
+        val pres = PptxParser.parse(ByteArrayInputStream(pptxBytes), "Report.pptx", pptxBytes.size.toLong())
+        val slide = pres.slides.single()
+        val el = slide.elements.single()
+        assertEquals("center", el.vAlign)
+        val p = el.paragraphs.single()
+        assertEquals(2, p.runs.size)
+        assertEquals("Times New Roman", p.runs[0].fontFamily)
+        assertTrue(p.runs[0].bold)
+        assertEquals("#004BE5", p.runs[0].colorHex)
+        assertEquals("Arial", p.runs[1].fontFamily)
+        assertFalse(p.runs[1].bold)
+        assertTrue(p.runs[1].italic)
+        assertEquals(1.3f, p.lineSpacingMult ?: 0f, 0.01f)
+
+        val printHtml = RichOfficeHtmlRenderer.renderPresentationPrintHtml(pres)
+        assertTrue(printHtml.contains("class=\"slide-page\""))
+        assertTrue(printHtml.contains("justify-content:center"))
+        assertTrue(printHtml.contains("font-family:'Times New Roman', 'Tinos'"))
+        assertTrue(printHtml.contains("font-family:'Arial'"))
+        assertTrue(printHtml.contains("onPrintReady"))
+    }
+
+    @Test
+    fun webViewPdfExporter_parsesPageMetricsAndComputesExactAspectPageSizes() {
+        val rawJson = """
+            {"totalWidth":794,"totalHeight":2246,"pages":[
+              {"x":0,"y":0,"width":794,"height":1123},
+              {"x":0,"y":1123,"width":816,"height":1056}
+            ]}
+        """.trimIndent()
+        val metrics = WebViewPdfExporter.parsePageMetricsJson(rawJson, 794, 1123)
+        assertEquals(794, metrics.totalWidth)
+        assertEquals(2246, metrics.totalHeight)
+        assertEquals(2, metrics.pages.size)
+
+        val (a4W, a4H) = WebViewPdfExporter.computePdfPageSizePt(metrics.pages[0], forceLandscape = false)
+        assertEquals(595, a4W)
+        assertEquals(842, a4H)
+
+        val (letterW, letterH) = WebViewPdfExporter.computePdfPageSizePt(metrics.pages[1], forceLandscape = false)
+        assertEquals(595, letterW)
+        assertEquals(770, letterH)
+
+        val (slideW, slideH) = WebViewPdfExporter.computePdfPageSizePt(
+            WebViewPdfExporter.PrintPageRect(0, 0, 960, 540),
+            forceLandscape = true
+        )
+        assertEquals(842, slideW)
+        assertEquals(474, slideH)
+
+        val fallback = WebViewPdfExporter.parsePageMetricsJson("invalid_json", 794, 1123)
+        assertEquals(1, fallback.pages.size)
+        assertEquals(794, fallback.pages[0].width)
     }
 }

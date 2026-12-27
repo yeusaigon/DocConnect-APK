@@ -231,6 +231,7 @@ data class SpreadsheetCellStyle(
     val vAlign: String = "middle",
     val wrapText: Boolean = false,
     val fontSizePt: Float? = null,
+    val fontFamily: String? = null,
     val borderTop: String? = null,
     val borderRight: String? = null,
     val borderBottom: String? = null,
@@ -257,12 +258,23 @@ data class SpreadsheetSheet(
     val rowHeightsPt: Map<Int, Float> = emptyMap(),
     val hiddenRows: Set<Int> = emptySet(),
     val hiddenCols: Set<Int> = emptySet(),
-    val hasExplicitStyles: Boolean = false
+    val hasExplicitStyles: Boolean = false,
+    val defaultFontFamily: String? = null
 ) {
     companion object {
         fun cellKey(row: Int, col: Int): Long = (row.toLong() shl 20) or (col.toLong() and 0xFFFFFL)
     }
 }
+
+data class SlideTextRun(
+    val text: String,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val underline: Boolean = false,
+    val colorHex: String? = null,
+    val fontSizePt: Float? = null,
+    val fontFamily: String? = null
+)
 
 data class PresentationParagraph(
     val text: String,
@@ -271,8 +283,13 @@ data class PresentationParagraph(
     val isItalic: Boolean = false,
     val colorHex: String? = null,
     val fontSizePt: Float? = null,
+    val fontFamily: String? = null,
     val align: String = "left",
-    val bulletChar: String = ""
+    val bulletChar: String = "",
+    val lineSpacingMult: Float? = null,
+    val spaceBeforePt: Float = 0f,
+    val spaceAfterPt: Float = 4f,
+    val runs: List<SlideTextRun> = emptyList()
 )
 
 data class SlideTableCell(
@@ -296,6 +313,11 @@ data class SlideElement(
     val borderWidthPx: Float = 1f,
     val shapePreset: String = "rect",
     val rotationDeg: Float = 0f,
+    val vAlign: String = "flex-start",
+    val padLeftPx: Int = 7,
+    val padRightPx: Int = 7,
+    val padTopPx: Int = 4,
+    val padBottomPx: Int = 4,
     val paragraphs: List<PresentationParagraph> = emptyList(),
     val imageKey: String? = null,
     val tableRows: List<List<SlideTableCell>> = emptyList()

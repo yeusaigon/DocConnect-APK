@@ -13,7 +13,6 @@
       --paper-shadow: 0 6px 24px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
       --font-scale: 1;
     }
-    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
@@ -21,6 +20,7 @@
       color: var(--paper-fg);
       font-family: 'Times New Roman', 'Tinos', Georgia, serif;
       -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
       overflow-x: auto;
     }
     body.theme-sepia {
@@ -35,16 +35,29 @@
       --paper-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
     }
     #stage {
+      box-sizing: border-box;
       width: 100%;
+      max-width: 100vw;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       padding: 132px 0 56px;
+      overflow-x: hidden;
+    }
+    #scaleFrame {
+      box-sizing: border-box;
+      position: relative;
+      margin: 0 auto;
+      overflow: hidden;
+      max-width: 100%;
     }
     #zoomHost {
-      transform-origin: top center;
-      width: auto;
+      transform-origin: top left;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: max-content;
     }
     .docx-wrapper {
       background: transparent !important;
@@ -60,7 +73,18 @@
       box-shadow: var(--paper-shadow) !important;
       border-radius: 4px !important;
       margin: 0 !important;
-      overflow-wrap: break-word;
+      text-rendering: geometricPrecision;
+      -webkit-font-smoothing: antialiased;
+      font-kerning: normal;
+    }
+    /* Prevent unwanted automatic hyphenation in Vietnamese documents while preserving exact original line breaks */
+    .docx-wrapper .docx,
+    .docx-wrapper .docx p,
+    .docx-wrapper .docx span,
+    .docx-wrapper .docx td,
+    .docx-wrapper .docx th {
+      hyphens: none !important;
+      -webkit-hyphens: none !important;
     }
     body.theme-dark .docx-wrapper > section.docx,
     body.theme-dark .docx-wrapper > section.docx p,
@@ -106,9 +130,13 @@
       padding: 132px 8px 56px;
       align-items: stretch;
     }
-    body.mode-mobile #zoomHost {
+    body.mode-mobile #scaleFrame {
       width: 100% !important;
-      zoom: 1 !important;
+      height: auto !important;
+    }
+    body.mode-mobile #zoomHost {
+      position: static !important;
+      width: 100% !important;
       transform: none !important;
     }
     body.mode-mobile .docx-wrapper > section.docx {
@@ -117,6 +145,7 @@
       min-height: auto !important;
       padding: 18px 16px !important;
       border-radius: 10px !important;
+      overflow-wrap: break-word;
     }
     body.mode-mobile .docx-wrapper > section.docx p,
     body.mode-mobile .docx-wrapper > section.docx li,
@@ -129,7 +158,7 @@
       margin-left: 0 !important;
       width: 100% !important;
     }
-    /* Search highlighting */
+    /* Explicit font preset overrides (only active when user switches away from Document Default) */
     body.font-system .docx-wrapper > section.docx,
     body.font-system .docx-wrapper > section.docx p,
     body.font-system .docx-wrapper > section.docx span,
@@ -163,6 +192,7 @@
       outline: 2px solid #EA580C;
     }
     #loading {
+      box-sizing: border-box;
       padding: 40px 20px;
       font-family: -apple-system, 'Arimo', sans-serif;
       font-size: 14px;
@@ -170,6 +200,97 @@
       text-align: center;
     }
     body.theme-dark #loading { color: #94A3B8; }
+
+    /* Clean WYSIWYG Print / Export-to-PDF mode: 100% original page dimensions, white paper, exact fonts */
+    body.mode-print,
+    body.mode-print html {
+      background: #FFFFFF !important;
+      overflow: visible !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body.mode-print #stage {
+      padding: 0 !important;
+      min-height: 0 !important;
+      display: block !important;
+      background: #FFFFFF !important;
+    }
+    body.mode-print #loading { display: none !important; }
+    body.mode-print #scaleFrame {
+      width: auto !important;
+      height: auto !important;
+      margin: 0 !important;
+      opacity: 1 !important;
+    }
+    body.mode-print #zoomHost {
+      position: static !important;
+      transform: none !important;
+      width: auto !important;
+    }
+    body.mode-print .docx-wrapper {
+      gap: 0 !important;
+      padding: 0 !important;
+      align-items: flex-start !important;
+      background: #FFFFFF !important;
+    }
+    body.mode-print .docx-wrapper > section.docx {
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      page-break-after: always !important;
+      break-after: page !important;
+    }
+    body.mode-print .docx-wrapper > section.docx:last-child {
+      page-break-after: auto !important;
+      break-after: auto !important;
+    }
+
+    @media print {
+      @page {
+        margin: 0;
+      }
+      html, body {
+        background: #FFFFFF !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #stage {
+        padding: 0 !important;
+        min-height: 0 !important;
+        display: block !important;
+        background: #FFFFFF !important;
+      }
+      #loading { display: none !important; }
+      #scaleFrame {
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        opacity: 1 !important;
+      }
+      #zoomHost {
+        position: static !important;
+        transform: none !important;
+        width: auto !important;
+      }
+      .docx-wrapper {
+        gap: 0 !important;
+        padding: 0 !important;
+        align-items: flex-start !important;
+        background: #FFFFFF !important;
+      }
+      .docx-wrapper > section.docx {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .docx-wrapper > section.docx:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+    }
   </style>
   <script src="https://offline.docconnect.local/assets/engines/jszip.min.js"></script>
   <script src="https://offline.docconnect.local/assets/engines/docx-preview.min.js"></script>
@@ -177,8 +298,10 @@
 <body class="mode-a4">
   <div id="stage">
     <div id="loading">Đang dựng trang tài liệu...</div>
-    <div id="zoomHost">
-      <div id="container"></div>
+    <div id="scaleFrame">
+      <div id="zoomHost">
+        <div id="container"></div>
+      </div>
     </div>
   </div>
   <script>
@@ -186,6 +309,7 @@
       const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
       const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
       let currentMode = 'a4';
+      let isPrintMode = false;
       let currentFontScale = 1;
       let searchHits = [];
       let activeHitIdx = -1;
@@ -252,7 +376,7 @@
         const y2 = parsePt(toStr[1]);
         const dx = Math.abs(x2 - x1);
         const dy = Math.abs(y2 - y1);
-        if (dx < 16 || dy > 8) return null; // only horizontal rules
+        if (dx < 16 || dy > 8) return null;
         let weightPt = parsePt(lineEl.getAttribute('strokeweight') || '');
         if (!weightPt) {
           const strokeEl = firstLocal(lineEl, 'stroke');
@@ -314,7 +438,7 @@
       }
 
       async function preprocessDocx(arrayBuffer) {
-        const meta = { tableIndents: [] };
+        const meta = { tableIndents: [], hasTabs: false };
         try {
           const zip = await JSZip.loadAsync(arrayBuffer);
           const docEntry = zip.file('word/document.xml');
@@ -327,7 +451,9 @@
             return { buffer: arrayBuffer, meta };
           }
 
-          // 1) Collect table indents (<w:tblInd>) & floating/centered tables in exact document order
+          meta.hasTabs = allLocal(xmlDoc.documentElement, 'tab').length > 0;
+
+          // 1) Collect table indents (<w:tblInd>) in exact document order
           const allTables = allLocal(xmlDoc.documentElement, 'tbl');
           allTables.forEach((tbl, idx) => {
             const tblPr = firstLocal(tbl, 'tblPr');
@@ -350,14 +476,13 @@
             const markerRun = makeMarkerRun(xmlDoc, spec);
             if (parentP.localName === 'p') {
               parentP.removeChild(runToRemove);
-              // Append at END of paragraph so horizontal rules anchored at run 0 with posV > 0 sit BELOW the text
               parentP.appendChild(markerRun);
             } else {
               parentP.replaceChild(markerRun, runToRemove);
             }
           }
 
-          // 2) Convert VML <v:line> & DrawingML line shapes into crisp centered markers
+          // 2) Convert VML <v:line> & DrawingML horizontal line shapes into crisp centered markers
           const altContents = allLocal(xmlDoc.documentElement, 'AlternateContent');
           altContents.forEach(ac => {
             const vLine = allLocal(ac, 'line')[0];
@@ -368,7 +493,6 @@
             }
           });
 
-          // Direct <w:pict> outside AlternateContent
           const directPicts = allLocal(xmlDoc.documentElement, 'pict');
           directPicts.forEach(pict => {
             const vLine = allLocal(pict, 'line')[0];
@@ -401,7 +525,6 @@
 
               if (anchors.length === 0) return;
 
-              // Measure remaining text in paragraph excluding the anchor runs
               let pText = '';
               runs.forEach(r => {
                 if (!anchors.some(a => a.run === r)) {
@@ -414,8 +537,6 @@
               const pPr = firstLocal(p, 'pPr');
               const jcEl = pPr ? firstLocal(pPr, 'jc') : null;
               const isCenteredCaption = jcEl && attrLocal(jcEl, 'val').toLowerCase() === 'center';
-
-              // Place after paragraph when body text precedes a lower-offset photo; place before when caption/stacked
               const placeAfter = trimmedText.length >= 30 && !isCenteredCaption && anchors[0].posOffset > 280000;
 
               let insertRef = placeAfter ? p.nextSibling : p;
@@ -443,7 +564,6 @@
                 }
               });
 
-              // Remove now-empty wrapper paragraph so it doesn't leave awkward blank gap
               if (trimmedText.length === 0 && byLocal(p, 'r').length === 0 && p.parentNode === body) {
                 body.removeChild(p);
               }
@@ -460,7 +580,6 @@
       }
 
       function postprocessDom(container, meta) {
-        // 1) Replace horizontal line markers with centered crisp CSS rules
         const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
         const markerNodes = [];
         let node;
@@ -497,7 +616,6 @@
           }
         });
 
-        // 2) Apply exact <w:tblInd> left margin to tables (fixes right-aligned signature tables!)
         const tables = container.querySelectorAll('table');
         tables.forEach((tbl, idx) => {
           const info = meta.tableIndents[idx];
@@ -506,7 +624,6 @@
           }
         });
 
-        // 3) Mark standalone image paragraphs cleanly & index headings for outline jumping
         container.querySelectorAll('p').forEach(p => {
           if (p.querySelector('img') && (p.textContent || '').trim().length === 0) {
             p.classList.add('dc-img-block');
@@ -517,42 +634,125 @@
         );
       }
 
-      let lastFittedWidth = 0;
-
-      function fitA4ToViewport(force) {
-        const host = document.getElementById('zoomHost');
-        const firstPage = document.querySelector('.docx-wrapper > section.docx');
-        if (!host || !firstPage) return;
-        const winW = window.innerWidth || 360;
-        if (!force && Math.abs(winW - lastFittedWidth) < 2) return;
-        lastFittedWidth = winW;
-
-        if (currentMode !== 'a4') {
-          host.style.zoom = '';
-          host.style.width = '100%';
-          return;
-        }
-        host.style.zoom = '';
-        const pageW = firstPage.offsetWidth || 794;
-        const availW = Math.max(300, winW - 16);
-        if (pageW > availW) {
-          const ratio = availW / pageW;
-          host.style.zoom = String(ratio);
-        } else {
-          host.style.zoom = '1';
+      async function waitForFontsAndImages(container) {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await Promise.race([
+              document.fonts.ready,
+              new Promise(r => setTimeout(r, 1500))
+            ]);
+          }
+        } catch (e) {}
+        if (!container) return;
+        const imgs = Array.prototype.slice.call(container.querySelectorAll('img'));
+        if (imgs.length > 0) {
+          await Promise.race([
+            Promise.all(imgs.map(img => {
+              if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+              return new Promise(res => {
+                img.addEventListener('load', res, { once: true });
+                img.addEventListener('error', res, { once: true });
+              });
+            })),
+            new Promise(r => setTimeout(r, 2500))
+          ]);
         }
       }
+
+      let lastFittedWidth = 0;
+
+      /**
+       * True GPU transform scaling (v5.2):
+       * Lays out the A4/Letter page at 100% original PC width/pt first (preventing FreeType sub-pixel
+       * glyph advance inflation & uneven stroke weights caused by CSS zoom), then scales smoothly
+       * inside #scaleFrame whose explicit width/height matches the scaled bounding box.
+       */
+      function fitA4ToViewport(force) {
+        const frame = document.getElementById('scaleFrame');
+        const host = document.getElementById('zoomHost');
+        const firstPage = document.querySelector('.docx-wrapper > section.docx');
+        if (!frame || !host || !firstPage) return;
+
+        if (isPrintMode) {
+          host.style.position = 'static';
+          host.style.transform = 'none';
+          frame.style.width = 'auto';
+          frame.style.height = 'auto';
+          frame.style.overflow = 'visible';
+          return;
+        }
+
+        const winW = Math.min(
+          document.documentElement.clientWidth || 9999,
+          window.innerWidth || 9999
+        );
+        const safeWinW = (winW > 100 && winW < 9000) ? winW : 360;
+        if (!force && Math.abs(safeWinW - lastFittedWidth) < 2) return;
+        lastFittedWidth = safeWinW;
+
+        if (currentMode !== 'a4') {
+          host.style.position = 'static';
+          host.style.transform = 'none';
+          host.style.width = '100%';
+          frame.style.width = '100%';
+          frame.style.height = 'auto';
+          frame.style.overflow = 'visible';
+          return;
+        }
+
+        host.style.position = 'absolute';
+        host.style.top = '0';
+        host.style.left = '0';
+        host.style.transform = 'none';
+        host.style.width = 'max-content';
+
+        const pageW = firstPage.offsetWidth || 794;
+        const naturalH = Math.max(host.scrollHeight || 0, firstPage.offsetHeight || 1123);
+        const availW = Math.max(280, safeWinW - 16);
+
+        if (pageW > availW) {
+          const ratio = availW / pageW;
+          host.style.transform = 'scale(' + ratio.toFixed(6) + ')';
+          frame.style.width = Math.round(pageW * ratio) + 'px';
+          frame.style.height = Math.ceil(naturalH * ratio) + 'px';
+          frame.style.overflow = 'hidden';
+        } else {
+          host.style.position = 'relative';
+          host.style.transform = 'none';
+          frame.style.width = pageW + 'px';
+          frame.style.height = naturalH + 'px';
+          frame.style.overflow = 'visible';
+        }
+      }
+
+      window.getPrintPageMetrics = function () {
+        const pages = Array.prototype.slice.call(document.querySelectorAll('.docx-wrapper > section.docx'));
+        const rects = pages.map(sec => {
+          const r = sec.getBoundingClientRect();
+          return {
+            x: Math.round(r.left + window.scrollX),
+            y: Math.round(r.top + window.scrollY),
+            width: Math.max(1, Math.round(sec.offsetWidth || r.width || 794)),
+            height: Math.max(1, Math.round(sec.offsetHeight || r.height || 1123))
+          };
+        });
+        const totalW = rects.reduce((m, r) => Math.max(m, r.x + r.width), 794);
+        const totalH = rects.reduce((m, r) => Math.max(m, r.y + r.height), 1123);
+        return { totalWidth: totalW, totalHeight: totalH, pages: rects };
+      };
 
       window.addEventListener('resize', function () { fitA4ToViewport(false); });
 
       // Native bridge commands
       window.setDocTheme = function (theme) {
+        if (isPrintMode) return;
         document.body.classList.remove('theme-sepia', 'theme-dark');
         if (theme === 'sepia') document.body.classList.add('theme-sepia');
         if (theme === 'dark') document.body.classList.add('theme-dark');
       };
 
       window.setDocMode = function (mode) {
+        if (isPrintMode) return;
         currentMode = mode === 'mobile' ? 'mobile' : 'a4';
         document.body.classList.toggle('mode-mobile', currentMode === 'mobile');
         document.body.classList.toggle('mode-a4', currentMode === 'a4');
@@ -569,6 +769,9 @@
         if (preset === 'system') document.body.classList.add('font-system');
         else if (preset === 'bevietnam') document.body.classList.add('font-bevietnam');
         else if (preset === 'serif') document.body.classList.add('font-serif');
+        if (!isPrintMode && currentMode === 'a4') {
+          setTimeout(function () { fitA4ToViewport(true); }, 40);
+        }
       };
 
       function clearSearchHighlights() {
@@ -655,15 +858,34 @@
 
       window.renderDocxFromBuffer = async function (rawBuffer, initOpts) {
         const loading = document.getElementById('loading');
+        const frame = document.getElementById('scaleFrame');
+        const host = document.getElementById('zoomHost');
         const container = document.getElementById('container');
         try {
+          isPrintMode = !!(initOpts && initOpts.printMode);
+          if (isPrintMode) {
+            document.body.classList.remove('theme-sepia', 'theme-dark', 'mode-mobile');
+            document.body.classList.add('mode-a4', 'mode-print');
+          }
           if (initOpts) {
-            if (initOpts.theme) window.setDocTheme(initOpts.theme);
-            if (initOpts.mode) window.setDocMode(initOpts.mode);
+            if (!isPrintMode && initOpts.theme) window.setDocTheme(initOpts.theme);
+            if (!isPrintMode && initOpts.mode) window.setDocMode(initOpts.mode);
             if (initOpts.fontScale) window.setFontScale(initOpts.fontScale);
             if (initOpts.fontPreset) window.setFontPreset(initOpts.fontPreset);
           }
+
+          // Ensure metric-compatible office fonts & custom fonts are loaded BEFORE layout/tab measurement
+          await waitForFontsAndImages(null);
+
           const { buffer, meta } = await preprocessDocx(rawBuffer);
+
+          // Keep unscaled during docx-preview's internal 500ms tab-stop pass when tabs exist
+          if (meta.hasTabs && !isPrintMode && frame && host) {
+            frame.style.opacity = '0';
+            host.style.position = 'absolute';
+            host.style.transform = 'none';
+          }
+
           container.innerHTML = '';
           await docx.renderAsync(buffer, container, null, {
             className: 'docx',
@@ -671,6 +893,8 @@
             ignoreWidth: false,
             ignoreHeight: false,
             ignoreFonts: false,
+            ignoreLastRenderedPageBreak: false,
+            experimental: meta.hasTabs,
             breakPages: true,
             renderHeaders: true,
             renderFooters: true,
@@ -679,15 +903,31 @@
             useBase64URL: false
           });
           postprocessDom(container, meta);
+          await waitForFontsAndImages(container);
+
+          if (meta.hasTabs) {
+            // Allow docx-preview's 500ms unscaled tab-stop calculation to finish before applying GPU scale
+            await new Promise(r => setTimeout(r, 560));
+          }
+
           if (loading) loading.style.display = 'none';
           fitA4ToViewport(true);
-          if (initOpts && initOpts.searchQuery) {
+          if (frame) frame.style.opacity = '1';
+
+          if (!isPrintMode && initOpts && initOpts.searchQuery) {
             window.setSearchQuery(initOpts.searchQuery);
           }
           if (window.DocBridge && window.DocBridge.onRenderReady) {
             window.DocBridge.onRenderReady();
           }
+          if (isPrintMode && window.DocBridge && window.DocBridge.onPrintReady) {
+            requestAnimationFrame(function () {
+              const metrics = window.getPrintPageMetrics();
+              window.DocBridge.onPrintReady(JSON.stringify(metrics));
+            });
+          }
         } catch (err) {
+          if (frame) frame.style.opacity = '1';
           if (loading) loading.textContent = 'Đang chuyển sang chế độ đọc an toàn...';
           if (window.DocBridge && window.DocBridge.onRenderError) {
             window.DocBridge.onRenderError(String(err || 'render_error'));
@@ -695,7 +935,6 @@
         }
       };
 
-      // Boot: fetch streamed local DOCX directly (0 Base64!) when running inside Android WebView
       window.bootFromStream = async function (docUrl, initOpts) {
         try {
           const resp = await fetch(docUrl);

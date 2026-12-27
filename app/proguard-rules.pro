@@ -8,6 +8,6 @@
 -dontwarn com.gemalto.jp2.**
 -keep class com.tom_roush.pdfbox.** { *; }
 -keep class com.tom_roush.fontbox.** { *; }
--keepclassmembers class vn.connectopen.doc.ui.components.OfflineCellJsBridge {
+-keepclassmembers class vn.connectopen.doc.** {
     @android.webkit.JavascriptInterface <methods>;
 }

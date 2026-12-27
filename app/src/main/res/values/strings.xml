@@ -67,7 +67,7 @@
     <string name="t_unlock_pdf">Gỡ mật khẩu</string>
     <string name="t_extract_media">Lấy ảnh Office</string>
     <string name="t_tts">Đọc TTS</string>
-    <string name="t_print">In A4</string>
+    <string name="t_print">In / PDF Vector</string>
     <string name="t_apply">Thực hiện</string>
     <string name="t_no_media_found">Tệp này không có ảnh nhúng.</string>
     <string name="t_media_extracted">✓ Đã trích %1$d ảnh (.zip)</string>
@@ -198,11 +198,11 @@
     <!-- Convert / Share / Print / TTS -->
     <string name="convert_and_share">Chuyển đổi &amp; Chia sẻ</string>
     <string name="share_original">Chia sẻ tệp gốc</string>
-    <string name="convert_to_pdf">Xuất &amp; gửi PDF A4</string>
+    <string name="convert_to_pdf">Xuất &amp; gửi PDF (giữ nguyên gốc)</string>
     <string name="export_to_txt">Xuất văn bản (.txt)</string>
     <string name="export_sheet_csv">Xuất bảng hiện tại (.csv)</string>
     <string name="export_pdf_page_png">Xuất trang hiện tại dạng ảnh (.png)</string>
-    <string name="print_document">In tài liệu / Lưu PDF hệ thống</string>
+    <string name="print_document">In / Lưu PDF Vector (chọn được chữ)</string>
     <string name="converting_status">Đang xử lý tệp...</string>
     <string name="export_error">Không thể xử lý tệp này.</string>
     <string name="tts_read_aloud">Đọc thành tiếng</string>

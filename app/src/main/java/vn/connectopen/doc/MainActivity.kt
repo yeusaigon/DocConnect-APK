@@ -114,6 +114,7 @@ import vn.connectopen.doc.data.DevicePostureResolver
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.HingeGeometry
 import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.WebViewPdfExporter
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.DocViewModel
 import vn.connectopen.doc.ui.MainTab
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        WebViewPdfExporter.enableWholeDocumentDrawing()
         enableEdgeToEdge()
 
         handleIncomingIntent(intent)
@@ -182,6 +184,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingIntent(intent)
+    }
+
+    override fun onDestroy() {
+        WebViewPdfExporter.releasePrintSession()
+        super.onDestroy()
     }
 
     private fun handleIncomingIntent(intent: Intent?) {

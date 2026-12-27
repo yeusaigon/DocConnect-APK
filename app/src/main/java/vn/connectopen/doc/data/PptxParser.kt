@@ -33,20 +33,36 @@ object PptxParser {
         val imageKey: String? = null
     )
 
+    private data class FontScheme(
+        val majorFont: String = "Calibri",
+        val minorFont: String = "Calibri"
+    )
+
+    private data class TextStyleDefaults(
+        val fontSizePt: Float? = null,
+        val colorHex: String? = null,
+        val fontFamily: String? = null,
+        val bold: Boolean = false
+    )
+
     private data class PlaceholderDefaults(
         val bounds: FracBounds,
         val fillHex: String? = null,
         val gradientCss: String? = null,
         val borderHex: String? = null,
         val defaultFontSizePt: Float? = null,
-        val defaultColorHex: String? = null
+        val defaultColorHex: String? = null,
+        val defaultFontFamily: String? = null
     )
 
     private data class InheritedLayer(
         val bg: BgSpec,
         val placeholders: Map<String, PlaceholderDefaults>,
         val decorativeElements: List<SlideElement>,
-        val themeColors: Map<String, String>
+        val themeColors: Map<String, String>,
+        val fontScheme: FontScheme = FontScheme(),
+        val titleStyle: TextStyleDefaults = TextStyleDefaults(),
+        val bodyStyle: TextStyleDefaults = TextStyleDefaults()
     )
 
     fun parse(
@@ -64,6 +80,7 @@ object PptxParser {
         }
 
         val defaultTheme = parseThemeScheme(entries["ppt/theme/theme1.xml"])
+        val defaultFontScheme = parseFontScheme(entries["ppt/theme/theme1.xml"])
         val (slideCx, slideCy) = resolveSlideDimensions(entries["ppt/presentation.xml"])
         val aspectRatio = (slideCx / slideCy.coerceAtLeast(1f)).coerceIn(1.2f, 2.2f)
         val slidePaths = resolveOrderedSlidePaths(entries)
@@ -84,6 +101,7 @@ object PptxParser {
                     slideCy = slideCy,
                     aspectRatio = aspectRatio,
                     defaultTheme = defaultTheme,
+                    defaultFontScheme = defaultFontScheme,
                     masterCache = masterCache,
                     layoutCache = layoutCache
                 )
@@ -134,6 +152,50 @@ object PptxParser {
         return map
     }
 
+    private fun parseFontScheme(themeBytes: ByteArray?): FontScheme {
+        if (themeBytes == null) return FontScheme()
+        val doc = runCatching { XmlHelper.parseXml(themeBytes) }.getOrNull() ?: return FontScheme()
+        val fontScheme = doc.documentElement.descendantsByLocalName("fontScheme").firstOrNull() ?: return FontScheme()
+        val major = fontScheme.firstChildElement("majorFont")
+            ?.firstChildElement("latin")
+            ?.attrByLocalName("typeface")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "Calibri"
+        val minor = fontScheme.firstChildElement("minorFont")
+            ?.firstChildElement("latin")
+            ?.attrByLocalName("typeface")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "Calibri"
+        return FontScheme(majorFont = major, minorFont = minor)
+    }
+
+    private fun resolveFontTypeface(raw: String?, scheme: FontScheme): String? {
+        val cleaned = raw?.trim().orEmpty()
+        if (cleaned.isEmpty()) return null
+        return when (cleaned) {
+            "+mj-lt", "+mj-ea", "+mj-cs" -> scheme.majorFont
+            "+mn-lt", "+mn-ea", "+mn-cs" -> scheme.minorFont
+            else -> cleaned
+        }
+    }
+
+    private fun extractMasterTextStyle(
+        styleContainer: Element?,
+        theme: Map<String, String>,
+        scheme: FontScheme
+    ): TextStyleDefaults {
+        if (styleContainer == null) return TextStyleDefaults()
+        val lvl1 = styleContainer.firstChildElement("lvl1pPr") ?: styleContainer.firstChildElement("defPPr")
+        val defRPr = lvl1?.firstChildElement("defRPr") ?: return TextStyleDefaults()
+        val sz = defRPr.attrByLocalName("sz").toFloatOrNull()?.div(100f)?.takeIf { it in 8f..96f }
+        val color = extractSolidColorHex(defRPr, theme)
+        val face = resolveFontTypeface(defRPr.firstChildElement("latin")?.attrByLocalName("typeface"), scheme)
+        val bold = defRPr.attrByLocalName("b").let { it == "1" || it.equals("true", true) }
+        return TextStyleDefaults(sz, color, face, bold)
+    }
+
     private fun loadMasterLayer(
         masterPath: String,
         entries: Map<String, ByteArray>,
@@ -141,19 +203,24 @@ object PptxParser {
         slideCx: Float,
         slideCy: Float,
         defaultTheme: Map<String, String>,
+        defaultFontScheme: FontScheme,
         cache: MutableMap<String, InheritedLayer>
     ): InheritedLayer {
         cache[masterPath]?.let { return it }
         val bytes = entries[masterPath]
-            ?: return InheritedLayer(BgSpec(), emptyMap(), emptyList(), defaultTheme)
+            ?: return InheritedLayer(BgSpec(), emptyMap(), emptyList(), defaultTheme, defaultFontScheme)
         val fileName = masterPath.substringAfterLast('/')
         val folder = masterPath.substringBeforeLast('/', "ppt/slideMasters")
         val rels = XmlHelper.parseRelationships(entries["$folder/_rels/$fileName.rels"], folder)
         val themePath = rels.values.firstOrNull { it.contains("theme/") && entries.containsKey(it) }
         val theme = if (themePath != null) parseThemeScheme(entries[themePath]) else defaultTheme
+        val fontScheme = if (themePath != null) parseFontScheme(entries[themePath]) else defaultFontScheme
 
         val doc = runCatching { XmlHelper.parseXml(bytes) }.getOrNull()
-            ?: return InheritedLayer(BgSpec(), emptyMap(), emptyList(), theme)
+            ?: return InheritedLayer(BgSpec(), emptyMap(), emptyList(), theme, fontScheme)
+        val txStyles = doc.documentElement.firstChildElement("txStyles")
+        val titleStyle = extractMasterTextStyle(txStyles?.firstChildElement("titleStyle"), theme, fontScheme)
+        val bodyStyle = extractMasterTextStyle(txStyles?.firstChildElement("bodyStyle"), theme, fontScheme)
         val cSld = doc.documentElement.firstChildElement("cSld")
         val bg = extractBackground(cSld?.firstChildElement("bg"), rels, media, theme)
         val placeholders = LinkedHashMap<String, PlaceholderDefaults>()
@@ -162,7 +229,8 @@ object PptxParser {
         if (spTree != null) {
             collectLayerItems(spTree, rels, media, theme, slideCx, slideCy, placeholders, decorative)
         }
-        return InheritedLayer(bg, placeholders, decorative, theme).also { cache[masterPath] = it }
+        return InheritedLayer(bg, placeholders, decorative, theme, fontScheme, titleStyle, bodyStyle)
+            .also { cache[masterPath] = it }
     }
 
     private fun loadLayoutLayer(
@@ -172,23 +240,27 @@ object PptxParser {
         slideCx: Float,
         slideCy: Float,
         defaultTheme: Map<String, String>,
+        defaultFontScheme: FontScheme,
         masterCache: MutableMap<String, InheritedLayer>,
         layoutCache: MutableMap<String, InheritedLayer>
     ): InheritedLayer {
         layoutCache[layoutPath]?.let { return it }
         val bytes = entries[layoutPath]
-            ?: return InheritedLayer(BgSpec(), emptyMap(), emptyList(), defaultTheme)
+            ?: return InheritedLayer(BgSpec(), emptyMap(), emptyList(), defaultTheme, defaultFontScheme)
         val fileName = layoutPath.substringAfterLast('/')
         val folder = layoutPath.substringBeforeLast('/', "ppt/slideLayouts")
         val rels = XmlHelper.parseRelationships(entries["$folder/_rels/$fileName.rels"], folder)
         val masterPath = rels.values.firstOrNull { it.contains("slideMasters/") && entries.containsKey(it) }
         val master = masterPath?.let {
-            loadMasterLayer(it, entries, media, slideCx, slideCy, defaultTheme, masterCache)
+            loadMasterLayer(it, entries, media, slideCx, slideCy, defaultTheme, defaultFontScheme, masterCache)
         }
         val theme = master?.themeColors ?: defaultTheme
+        val fontScheme = master?.fontScheme ?: defaultFontScheme
+        val titleStyle = master?.titleStyle ?: TextStyleDefaults()
+        val bodyStyle = master?.bodyStyle ?: TextStyleDefaults()
 
         val doc = runCatching { XmlHelper.parseXml(bytes) }.getOrNull()
-            ?: return master ?: InheritedLayer(BgSpec(), emptyMap(), emptyList(), theme)
+            ?: return master ?: InheritedLayer(BgSpec(), emptyMap(), emptyList(), theme, fontScheme, titleStyle, bodyStyle)
         val cSld = doc.documentElement.firstChildElement("cSld")
         val layoutBg = extractBackground(cSld?.firstChildElement("bg"), rels, media, theme)
         val mergedBg = BgSpec(
@@ -204,7 +276,8 @@ object PptxParser {
         if (spTree != null) {
             collectLayerItems(spTree, rels, media, theme, slideCx, slideCy, mergedPlaceholders, decorative)
         }
-        return InheritedLayer(mergedBg, mergedPlaceholders, decorative, theme).also { layoutCache[layoutPath] = it }
+        return InheritedLayer(mergedBg, mergedPlaceholders, decorative, theme, fontScheme, titleStyle, bodyStyle)
+            .also { layoutCache[layoutPath] = it }
     }
 
     private fun collectLayerItems(
@@ -322,6 +395,7 @@ object PptxParser {
         slideCy: Float,
         aspectRatio: Float,
         defaultTheme: Map<String, String>,
+        defaultFontScheme: FontScheme,
         masterCache: MutableMap<String, InheritedLayer>,
         layoutCache: MutableMap<String, InheritedLayer>
     ): PresentationSlide {
@@ -331,9 +405,12 @@ object PptxParser {
 
         val layoutPath = slideRels.values.firstOrNull { it.contains("slideLayouts/") && entries.containsKey(it) }
         val inherited = layoutPath?.let {
-            loadLayoutLayer(it, entries, media, slideCx, slideCy, defaultTheme, masterCache, layoutCache)
+            loadLayoutLayer(it, entries, media, slideCx, slideCy, defaultTheme, defaultFontScheme, masterCache, layoutCache)
         }
         val theme = inherited?.themeColors ?: defaultTheme
+        val fontScheme = inherited?.fontScheme ?: defaultFontScheme
+        val titleStyle = inherited?.titleStyle ?: TextStyleDefaults()
+        val bodyStyle = inherited?.bodyStyle ?: TextStyleDefaults()
 
         val doc = XmlHelper.parseXml(slideBytes)
         val root = doc.documentElement
@@ -409,8 +486,24 @@ object PptxParser {
                             .ifBlank { if (child.localTagName() == "cxnSp") "line" else "rect" }
 
                         val txBody = child.firstChildElement("txBody")
-                        val defaultPt = if (isTitlePlaceholder) 28f else 16f
-                        val paragraphs = txBody?.let { extractParagraphs(it, theme, defaultPt) }.orEmpty()
+                        val styleDef = if (isTitlePlaceholder) titleStyle else bodyStyle
+                        val defaultPt = styleDef.fontSizePt ?: if (isTitlePlaceholder) 28f else 16f
+                        val defaultFont = styleDef.fontFamily ?: if (isTitlePlaceholder) fontScheme.majorFont else fontScheme.minorFont
+                        val defaultColor = styleDef.colorHex
+                        val bodyPr = txBody?.firstChildElement("bodyPr")
+                        val vAlign = when (bodyPr?.attrByLocalName("anchor")?.lowercase(Locale.ROOT)) {
+                            "ctr" -> "center"
+                            "b" -> "flex-end"
+                            else -> "flex-start"
+                        }
+                        val emuToCanvasPx = 960f / slideCx.coerceAtLeast(1f)
+                        val padL = ((bodyPr?.attrByLocalName("lIns")?.toFloatOrNull() ?: 91440f) * emuToCanvasPx).roundToInt().coerceIn(0, 40)
+                        val padR = ((bodyPr?.attrByLocalName("rIns")?.toFloatOrNull() ?: 91440f) * emuToCanvasPx).roundToInt().coerceIn(0, 40)
+                        val padT = ((bodyPr?.attrByLocalName("tIns")?.toFloatOrNull() ?: 45720f) * emuToCanvasPx).roundToInt().coerceIn(0, 32)
+                        val padB = ((bodyPr?.attrByLocalName("bIns")?.toFloatOrNull() ?: 45720f) * emuToCanvasPx).roundToInt().coerceIn(0, 32)
+                        val paragraphs = txBody?.let {
+                            extractParagraphs(it, theme, fontScheme, defaultPt, defaultFont, defaultColor, styleDef.bold)
+                        }.orEmpty()
 
                         if (paragraphs.isNotEmpty()) {
                             if (isTitlePlaceholder && titleText.isBlank()) {
@@ -433,6 +526,11 @@ object PptxParser {
                                     borderWidthPx = borderW,
                                     shapePreset = preset,
                                     rotationDeg = bounds.rotationDeg,
+                                    vAlign = vAlign,
+                                    padLeftPx = padL,
+                                    padRightPx = padR,
+                                    padTopPx = padT,
+                                    padBottomPx = padB,
                                     paragraphs = paragraphs
                                 )
                             )
@@ -461,7 +559,7 @@ object PptxParser {
                         val tbl = child.descendantsByLocalName("tbl").firstOrNull() ?: continue
                         val rawBounds = extractBoundsFracFromXfrm(child.firstChildElement("xfrm"), slideCx, slideCy)
                         val bounds = rawBounds?.let { mapBounds(it) } ?: FracBounds(0.06f, 0.2f, 0.88f, 0.65f)
-                        val (plainRows, richRows) = parseSlideTable(tbl, theme)
+                        val (plainRows, richRows) = parseSlideTable(tbl, theme, fontScheme)
                         if (plainRows.isNotEmpty()) {
                             tables.add(plainRows)
                             elements.add(
@@ -513,7 +611,7 @@ object PptxParser {
         }
 
         val notesPath = slideRels.values.firstOrNull { it.contains("notesSlides/") && entries.containsKey(it) }
-        val notesText = notesPath?.let { parseNotes(entries[it], theme) }.orEmpty()
+        val notesText = notesPath?.let { parseNotes(entries[it], theme, fontScheme) }.orEmpty()
 
         return PresentationSlide(
             number = slideNumber,
@@ -532,10 +630,14 @@ object PptxParser {
 
     private fun parseSlideTable(
         tbl: Element,
-        theme: Map<String, String>
+        theme: Map<String, String>,
+        fontScheme: FontScheme
     ): Pair<List<List<String>>, List<List<SlideTableCell>>> {
         val plainRows = ArrayList<List<String>>()
         val richRows = ArrayList<List<SlideTableCell>>()
+        val tblPr = tbl.firstChildElement("tblPr")
+        val hasHeaderRowStyle = tblPr?.attrByLocalName("firstRow") == "1" ||
+            tblPr?.attrByLocalName("firstRow").equals("true", true)
         tbl.childElements("tr").forEachIndexed { rIdx, tr ->
             val pRow = ArrayList<String>()
             val rRow = ArrayList<SlideTableCell>()
@@ -546,16 +648,19 @@ object PptxParser {
                 val tcPr = tc.firstChildElement("tcPr")
                 val fillHex = extractSolidColorHex(tcPr, theme)
                 val txBody = tc.firstChildElement("txBody")
-                val paras = txBody?.let { extractParagraphs(it, theme, 13f) }.orEmpty()
+                val paras = txBody?.let {
+                    extractParagraphs(it, theme, fontScheme, 13f, fontScheme.minorFont, null, false)
+                }.orEmpty()
                 val txt = paras.joinToString("\n") { it.text }
                 val firstP = paras.firstOrNull()
+                val applyAccentHeader = rIdx == 0 && hasHeaderRowStyle && fillHex == null
                 pRow.add(txt)
                 rRow.add(
                     SlideTableCell(
                         text = txt,
-                        fillHex = fillHex ?: if (rIdx == 0) theme["accent1"] else null,
-                        textColorHex = firstP?.colorHex ?: if (rIdx == 0) "#FFFFFF" else null,
-                        bold = firstP?.isBold == true || rIdx == 0,
+                        fillHex = fillHex ?: if (applyAccentHeader) theme["accent1"] else null,
+                        textColorHex = firstP?.colorHex ?: if (applyAccentHeader) "#FFFFFF" else null,
+                        bold = firstP?.isBold == true || applyAccentHeader,
                         align = firstP?.align ?: "left",
                         colSpan = colSpan,
                         rowSpan = rowSpan
@@ -681,7 +786,11 @@ object PptxParser {
     private fun extractParagraphs(
         txBody: Element,
         theme: Map<String, String>,
-        defaultSizePt: Float
+        fontScheme: FontScheme,
+        defaultSizePt: Float,
+        defaultFontFamily: String?,
+        defaultColorHex: String?,
+        defaultBold: Boolean
     ): List<PresentationParagraph> {
         val result = ArrayList<PresentationParagraph>()
         for (p in txBody.childElements("p")) {
@@ -699,28 +808,89 @@ object PptxParser {
                 pPr?.firstChildElement("buAutoNum") != null -> "• "
                 else -> ""
             }
+            val lnSpcPct = pPr?.firstChildElement("lnSpc")
+                ?.firstChildElement("spcPct")
+                ?.attrByLocalName("val")
+                ?.toFloatOrNull()
+                ?.div(100_000f)
+                ?.coerceIn(0.9f, 2.4f)
+            val spcBefPt = pPr?.firstChildElement("spcBef")
+                ?.firstChildElement("spcPts")
+                ?.attrByLocalName("val")
+                ?.toFloatOrNull()
+                ?.div(100f)
+                ?.coerceIn(0f, 36f)
+                ?: 0f
+            val spcAftPt = pPr?.firstChildElement("spcAft")
+                ?.firstChildElement("spcPts")
+                ?.attrByLocalName("val")
+                ?.toFloatOrNull()
+                ?.div(100f)
+                ?.coerceIn(0f, 36f)
+                ?: 4f
+
+            val defRPr = pPr?.firstChildElement("defRPr")
+            val pDefSize = defRPr?.attrByLocalName("sz")?.toFloatOrNull()?.div(100f)?.takeIf { it in 8f..96f } ?: defaultSizePt
+            val pDefColor = extractSolidColorHex(defRPr, theme) ?: defaultColorHex
+            val pDefFont = resolveFontTypeface(defRPr?.firstChildElement("latin")?.attrByLocalName("typeface"), fontScheme) ?: defaultFontFamily
+
             val sb = StringBuilder()
+            val runs = ArrayList<SlideTextRun>()
             var anyBold = false
             var anyItalic = false
-            var colorHex: String? = null
-            var fontSizePt: Float? = null
+            var firstColorHex: String? = null
+            var firstFontSizePt: Float? = null
+            var firstFontFamily: String? = null
 
             for (child in p.childElements()) {
                 when (child.localTagName()) {
                     "r" -> {
                         val rPr = child.firstChildElement("rPr")
-                        val b = rPr?.attrByLocalName("b")
-                        if (b == "1" || b.equals("true", ignoreCase = true)) anyBold = true
-                        val itAttr = rPr?.attrByLocalName("i")
-                        if (itAttr == "1" || itAttr.equals("true", ignoreCase = true)) anyItalic = true
-                        if (colorHex == null) colorHex = extractSolidColorHex(rPr, theme)
-                        if (fontSizePt == null) {
-                            fontSizePt = rPr?.attrByLocalName("sz")?.toFloatOrNull()?.div(100f)?.takeIf { it in 8f..96f }
+                        val bAttr = rPr?.attrByLocalName("b")
+                        val isBold = when {
+                            bAttr == "1" || bAttr.equals("true", ignoreCase = true) -> true
+                            bAttr == "0" || bAttr.equals("false", ignoreCase = true) -> false
+                            else -> defaultBold
                         }
-                        sb.append(child.firstChildElement("t")?.textContent.orEmpty())
+                        val itAttr = rPr?.attrByLocalName("i")
+                        val isItalic = itAttr == "1" || itAttr.equals("true", ignoreCase = true)
+                        val uAttr = rPr?.attrByLocalName("u")?.lowercase(Locale.ROOT).orEmpty()
+                        val isUnder = uAttr.isNotEmpty() && uAttr != "none"
+                        val rColor = extractSolidColorHex(rPr, theme) ?: pDefColor
+                        val rSize = rPr?.attrByLocalName("sz")?.toFloatOrNull()?.div(100f)?.takeIf { it in 8f..96f } ?: pDefSize
+                        val rFont = resolveFontTypeface(rPr?.firstChildElement("latin")?.attrByLocalName("typeface"), fontScheme) ?: pDefFont
+                        val txt = child.firstChildElement("t")?.textContent.orEmpty()
+                        if (txt.isNotEmpty()) {
+                            if (isBold) anyBold = true
+                            if (isItalic) anyItalic = true
+                            if (firstColorHex == null && rColor != null) firstColorHex = rColor
+                            if (firstFontSizePt == null) firstFontSizePt = rSize
+                            if (firstFontFamily == null && rFont != null) firstFontFamily = rFont
+                            runs.add(
+                                SlideTextRun(
+                                    text = txt,
+                                    bold = isBold,
+                                    italic = isItalic,
+                                    underline = isUnder,
+                                    colorHex = rColor,
+                                    fontSizePt = rSize,
+                                    fontFamily = rFont
+                                )
+                            )
+                            sb.append(txt)
+                        }
                     }
-                    "fld" -> sb.append(child.firstChildElement("t")?.textContent.orEmpty())
-                    "br" -> sb.append('\n')
+                    "fld" -> {
+                        val txt = child.firstChildElement("t")?.textContent.orEmpty()
+                        if (txt.isNotEmpty()) {
+                            runs.add(SlideTextRun(text = txt, colorHex = pDefColor, fontSizePt = pDefSize, fontFamily = pDefFont))
+                            sb.append(txt)
+                        }
+                    }
+                    "br" -> {
+                        runs.add(SlideTextRun(text = "\n", colorHex = pDefColor, fontSizePt = pDefSize, fontFamily = pDefFont))
+                        sb.append('\n')
+                    }
                 }
             }
             val text = sb.toString().trim()
@@ -731,10 +901,15 @@ object PptxParser {
                         level = lvl,
                         isBold = anyBold,
                         isItalic = anyItalic,
-                        colorHex = colorHex,
-                        fontSizePt = fontSizePt ?: defaultSizePt,
+                        colorHex = firstColorHex ?: pDefColor,
+                        fontSizePt = firstFontSizePt ?: pDefSize,
+                        fontFamily = firstFontFamily ?: pDefFont,
                         align = algn,
-                        bulletChar = bulletChar
+                        bulletChar = bulletChar,
+                        lineSpacingMult = lnSpcPct,
+                        spaceBeforePt = spcBefPt,
+                        spaceAfterPt = spcAftPt,
+                        runs = runs
                     )
                 )
             }
@@ -742,7 +917,7 @@ object PptxParser {
         return result
     }
 
-    private fun parseNotes(bytes: ByteArray?, theme: Map<String, String>): String {
+    private fun parseNotes(bytes: ByteArray?, theme: Map<String, String>, fontScheme: FontScheme): String {
         if (bytes == null) return ""
         val doc = runCatching { XmlHelper.parseXml(bytes) }.getOrNull() ?: return ""
         val lines = ArrayList<String>()
@@ -755,7 +930,8 @@ object PptxParser {
                 .orEmpty()
             if (phType == "sldimg" || phType == "sldnum") continue
             val txBody = sp.firstChildElement("txBody") ?: continue
-            val text = extractParagraphs(txBody, theme, 14f).joinToString("\n") { it.text }.trim()
+            val text = extractParagraphs(txBody, theme, fontScheme, 14f, fontScheme.minorFont, null, false)
+                .joinToString("\n") { it.text }.trim()
             if (text.isNotEmpty()) lines.add(text)
         }
         return lines.joinToString("\n\n")

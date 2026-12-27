@@ -8,13 +8,17 @@ import org.junit.Test
 import vn.connectopen.doc.data.CustomFontEntry
 import vn.connectopen.doc.data.CustomFontManager
 import vn.connectopen.doc.data.DocFormat
+import vn.connectopen.doc.data.DocHeading
 import vn.connectopen.doc.data.DocxParser
 import vn.connectopen.doc.data.GitHubUpdateChecker
 import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.OdtRtfParser
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PptxParser
+import vn.connectopen.doc.data.PresentationSlide
 import vn.connectopen.doc.data.ReaderFontPreset
+import vn.connectopen.doc.data.ReaderOutlineHelper
+import vn.connectopen.doc.data.ReaderOutlineKind
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.data.SpreadsheetParser
@@ -733,5 +737,82 @@ class DocV5ProEngineTest {
             "https://github.com/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_release.apk",
             picked
         )
+    }
+
+    @Test
+    fun readerOutlineHelper_buildsEntriesOnlyWhenDocumentHasNavigableStructure() {
+        val wordWithOutline = ParsedDocument.WordDocument(
+            title = "BaoCao.docx",
+            sizeBytes = 1024L,
+            blocks = emptyList(),
+            outline = listOf(
+                DocHeading("I. Tổng quan", level = 1, blockIndex = 0),
+                DocHeading("1.1 Mục tiêu", level = 2, blockIndex = 4)
+            ),
+            media = emptyMap()
+        )
+        val wordEmptyOutline = wordWithOutline.copy(outline = emptyList())
+        assertTrue(ReaderOutlineHelper.hasNavigableOutline(wordWithOutline))
+        assertFalse(ReaderOutlineHelper.hasNavigableOutline(wordEmptyOutline))
+
+        val wordEntries = ReaderOutlineHelper.buildOutlineEntries(wordWithOutline, activeWordHeadingIndex = 1)
+        assertEquals(2, wordEntries.size)
+        assertEquals(ReaderOutlineKind.HEADING, wordEntries[0].kind)
+        assertEquals(1, wordEntries[0].level)
+        assertFalse(wordEntries[0].isActive)
+        assertTrue(wordEntries[1].isActive)
+        assertEquals(2, wordEntries[1].level)
+
+        val singlePagePdf = ParsedDocument.PdfHandle(
+            title = "Don.pdf",
+            sizeBytes = 500L,
+            cacheFilePath = "/tmp/a.pdf",
+            renderFilePath = "/tmp/a.pdf",
+            pageCount = 1
+        )
+        assertFalse(ReaderOutlineHelper.hasNavigableOutline(singlePagePdf))
+        assertTrue(ReaderOutlineHelper.buildOutlineEntries(singlePagePdf).isEmpty())
+
+        val multiPagePdf = singlePagePdf.copy(pageCount = 4)
+        assertTrue(ReaderOutlineHelper.hasNavigableOutline(multiPagePdf))
+        val pdfEntries = ReaderOutlineHelper.buildOutlineEntries(multiPagePdf, currentPdfPage = 2)
+        assertEquals(4, pdfEntries.size)
+        assertEquals("Trang 3", pdfEntries[2].label)
+        assertTrue(pdfEntries[2].isActive)
+
+        val singleSheetExcel = ParsedDocument.SpreadsheetDocument(
+            title = "Bang.xlsx",
+            format = DocFormat.XLSX,
+            sizeBytes = 512L,
+            sheets = listOf(SpreadsheetSheet(name = "Sheet1", rows = emptyList(), maxColumns = 1))
+        )
+        assertFalse(ReaderOutlineHelper.hasNavigableOutline(singleSheetExcel))
+
+        val multiSheetExcel = singleSheetExcel.copy(
+            sheets = listOf(
+                SpreadsheetSheet(name = "TongHop", rows = emptyList(), maxColumns = 1),
+                SpreadsheetSheet(name = "ChiTiet", rows = emptyList(), maxColumns = 1)
+            )
+        )
+        assertTrue(ReaderOutlineHelper.hasNavigableOutline(multiSheetExcel))
+        val sheetEntries = ReaderOutlineHelper.buildOutlineEntries(multiSheetExcel, activeSheetIndex = 1)
+        assertEquals(2, sheetEntries.size)
+        assertEquals("ChiTiet", sheetEntries[1].label)
+        assertTrue(sheetEntries[1].isActive)
+
+        val slidesDoc = ParsedDocument.PresentationDocument(
+            title = "Deck.pptx",
+            sizeBytes = 900L,
+            slides = listOf(
+                PresentationSlide(1, "Mở đầu", emptyList(), emptyList(), emptyList(), ""),
+                PresentationSlide(2, "", emptyList(), emptyList(), emptyList(), "")
+            ),
+            media = emptyMap()
+        )
+        assertTrue(ReaderOutlineHelper.hasNavigableOutline(slidesDoc))
+        val slideEntries = ReaderOutlineHelper.buildOutlineEntries(slidesDoc, currentSlideIndex = 1)
+        assertEquals("S1 · Mở đầu", slideEntries[0].label)
+        assertEquals("Slide 2", slideEntries[1].label)
+        assertTrue(slideEntries[1].isActive)
     }
 }

@@ -86,7 +86,6 @@ fun PdfReaderPane(
     surface: ReaderSurfaceColors,
     invertInDark: Boolean,
     fitWidthLocked: Boolean,
-    showTabletPageRail: Boolean,
     hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
@@ -154,45 +153,6 @@ fun PdfReaderPane(
     val pageColorFilter = if (applyInvert) ColorFilter.colorMatrix(NightInvertColorMatrix) else null
 
     Row(modifier = modifier.fillMaxSize().background(surface.background)) {
-        if (showTabletPageRail && doc.pageCount > 1 && chromeVisible) {
-            Surface(
-                modifier = Modifier.width(120.dp).fillMaxHeight(),
-                color = palette.surfaceLowest,
-                border = BorderStroke(1.dp, palette.surfaceStroke)
-            ) {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 76.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(doc.pageCount) { idx ->
-                        val active = idx == currentPage
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 42.dp)
-                                .clickable {
-                                    scope.launch { listState.animateScrollToItem(idx) }
-                                },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) palette.brandCobalt else palette.surface
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.page_label, idx + 1),
-                                    color = if (active) Color.White else palette.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)

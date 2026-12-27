@@ -50,8 +50,9 @@ import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
 fun PresentationReaderPane(
     doc: ParsedDocument.PresentationDocument,
     initialSlideIndex: Int,
+    jumpToSlideRequest: Int? = null,
+    onSlideJumpHandled: () -> Unit = {},
     surface: ReaderSurfaceColors,
-    showTabletSlideRail: Boolean,
     isTabletopPosture: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
@@ -78,6 +79,14 @@ fun PresentationReaderPane(
 
     LaunchedEffect(pagerState.currentPage) {
         onSlideChanged(pagerState.currentPage)
+    }
+
+    LaunchedEffect(jumpToSlideRequest) {
+        val req = jumpToSlideRequest
+        if (req != null && req in doc.slides.indices) {
+            pagerState.animateScrollToPage(req)
+            onSlideJumpHandled()
+        }
     }
 
     // Foldable Tabletop Mode: Top half = crisp 16:9 slide, Bottom half = speaker notes + quick controls!
@@ -159,48 +168,6 @@ fun PresentationReaderPane(
     }
 
     Row(modifier = modifier.fillMaxSize().background(if (surface.isDarkSurface) Color(0xFF090D16) else Color(0xFFE3EAF4))) {
-        if (showTabletSlideRail && doc.slides.size > 1 && chromeVisible) {
-            Surface(
-                modifier = Modifier.width(196.dp).fillMaxHeight(),
-                color = palette.surfaceLowest,
-                border = BorderStroke(1.dp, palette.surfaceStroke)
-            ) {
-                LazyColumn(
-                    contentPadding = PaddingValues(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(doc.slides) { idx, slide ->
-                        val active = idx == pagerState.currentPage
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clickable { scope.launch { pagerState.animateScrollToPage(idx) } },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (active) palette.badgeSlides else palette.surface
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text(
-                                    text = "Slide ${slide.number}",
-                                    color = if (active) Color.White.copy(alpha = 0.88f) else palette.textSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = slide.title.ifBlank { "—" },
-                                    color = if (active) Color.White else palette.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             HorizontalPager(
                 state = pagerState,

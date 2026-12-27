@@ -1,33 +1,44 @@
 package vn.connectopen.doc.ui.screens
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
@@ -61,6 +72,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,17 +85,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderFontPreset
+import vn.connectopen.doc.data.ReaderOutlineEntry
+import vn.connectopen.doc.data.ReaderOutlineHelper
+import vn.connectopen.doc.data.ReaderOutlineKind
 import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.components.ConciseBanner
@@ -128,6 +145,7 @@ fun ReaderScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
+    val context = LocalContext.current
     val doc = state.activeDocument
     val entry = state.activeEntry
     val surface = resolveReaderSurfaceColors(state.readerCanvasTheme, palette)
@@ -139,12 +157,36 @@ fun ReaderScreen(
     var inDocQuery by rememberSaveable { mutableStateOf("") }
     var showReaderMenuSheet by rememberSaveable { mutableStateOf(false) }
     var showJumpPageDialog by rememberSaveable { mutableStateOf(false) }
+    var showOutlineDrawer by rememberSaveable(entry?.id) { mutableStateOf(false) }
+    var isOutlinePinned by rememberSaveable { mutableStateOf(false) }
 
     var activeSheetIndex by rememberSaveable(entry?.id) { mutableIntStateOf(0) }
     var currentPdfPage by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
+    var currentSlideIndex by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
+    var jumpToSlideRequest by remember(entry?.id) { mutableStateOf<Int?>(null) }
+    var activeWordHeadingIndex by rememberSaveable(entry?.id) { mutableIntStateOf(-1) }
     var webSearchCurrent by remember(entry?.id) { mutableIntStateOf(0) }
     var webSearchTotal by remember(entry?.id) { mutableIntStateOf(0) }
     val webController = remember(entry?.id) { OfflineWebViewController() }
+
+    val hasOutline = remember(doc) { ReaderOutlineHelper.hasNavigableOutline(doc) }
+    val outlineEntries = remember(
+        doc,
+        currentPdfPage,
+        currentSlideIndex,
+        activeSheetIndex,
+        activeWordHeadingIndex
+    ) {
+        ReaderOutlineHelper.buildOutlineEntries(
+            doc = doc,
+            currentPdfPage = currentPdfPage,
+            currentSlideIndex = currentSlideIndex,
+            activeSheetIndex = activeSheetIndex,
+            activeWordHeadingIndex = activeWordHeadingIndex,
+            pageLabelFormatter = { num -> context.getString(R.string.page_label, num) },
+            slideFallbackFormatter = { num -> "Slide $num" }
+        )
+    }
 
     val toggleChrome = {
         if (!showSearchBar) showChrome = !showChrome
@@ -164,309 +206,441 @@ fun ReaderScreen(
         DocFormat.TEXT, DocFormat.MARKDOWN -> listOf(Color(0xFF7C3AED), Color(0xFF5B21B6))
         else -> listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
     }
+    val outlineAccent = headerColors.first()
 
     // Reader panes ALWAYS stay full-size (never resize when TopBar hides/shows!) to prevent WebView/LazyColumn scroll-jitter feedback loops!
     val hasStatusBarInset = showBackButton
+    val showPinnedRail = isTabletExpanded && isOutlinePinned && outlineEntries.isNotEmpty() && !state.isLoadingDocument
 
-    Box(modifier = modifier.fillMaxSize().background(surface.background)) {
-        when {
-            state.isLoadingDocument -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = palette.brandCobalt)
-                }
+    val onSelectOutlineItem: (Int, ReaderOutlineEntry) -> Unit = { idx, item ->
+        when (item.kind) {
+            ReaderOutlineKind.HEADING -> {
+                activeWordHeadingIndex = idx
+                val headingTitle = item.scrollHeadingQuery ?: item.label
+                webController.evaluateJs("window.scrollToHeading && window.scrollToHeading(${JSONObject.quote(headingTitle)});")
             }
-            doc == null -> {
-                Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.tablet_select_prompt_title),
-                        color = surface.textSecondary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            ReaderOutlineKind.PAGE -> {
+                onJumpPdfPage(item.targetIndex)
             }
-            doc is ParsedDocument.PdfHandle -> {
-                PdfReaderPane(
-                    doc = doc,
-                    initialPage = entry?.lastPageOrSlide ?: 0,
-                    jumpToPageRequest = state.pdfJumpRequestPage,
-                    onJumpHandled = onPdfJumpHandled,
-                    surface = surface,
-                    invertInDark = state.pdfNightInvert,
-                    fitWidthLocked = state.fitWidthLocked,
-                    showTabletPageRail = isTabletExpanded,
-                    hasStatusBarInset = hasStatusBarInset,
-                    chromeVisible = showChrome,
-                    onToggleChrome = toggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    onRequestJumpDialog = { showJumpPageDialog = true },
-                    onRenderPage = onRenderPdfPage,
-                    onCurrentPageChanged = { page ->
-                        currentPdfPage = page
-                        onProgressChange(page, doc.pageCount)
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+            ReaderOutlineKind.SLIDE -> {
+                currentSlideIndex = item.targetIndex
+                jumpToSlideRequest = item.targetIndex
             }
-            doc is ParsedDocument.WordDocument -> {
-                WordReaderPane(
-                    doc = doc,
-                    surface = surface,
-                    canvasTheme = state.readerCanvasTheme,
-                    fontPreset = state.readerFontPreset,
-                    fontSizeSp = state.fontSizeSp,
-                    searchQuery = inDocQuery,
-                    webController = webController,
-                    onSearchMatches = { cur, tot ->
-                        webSearchCurrent = cur
-                        webSearchTotal = tot
-                    },
-                    showTabletOutlineRail = isTabletExpanded,
-                    hasStatusBarInset = hasStatusBarInset,
-                    chromeVisible = showChrome && !showSearchBar,
-                    onToggleChrome = toggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            doc is ParsedDocument.SpreadsheetDocument -> {
-                SpreadsheetReaderPane(
-                    doc = doc,
-                    activeSheetIndex = activeSheetIndex,
-                    onSelectSheet = { activeSheetIndex = it },
-                    surface = surface,
-                    fontPreset = state.readerFontPreset,
-                    freezeHeaderRow = state.freezeHeaderRow,
-                    searchQuery = inDocQuery,
-                    webController = webController,
-                    onSearchMatches = { cur, tot ->
-                        webSearchCurrent = cur
-                        webSearchTotal = tot
-                    },
-                    hasStatusBarInset = hasStatusBarInset,
-                    chromeVisible = showChrome && !showSearchBar,
-                    onToggleChrome = toggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            doc is ParsedDocument.PresentationDocument -> {
-                PresentationReaderPane(
-                    doc = doc,
-                    initialSlideIndex = entry?.lastPageOrSlide ?: 0,
-                    surface = surface,
-                    showTabletSlideRail = isTabletExpanded,
-                    isTabletopPosture = isTabletopPosture,
-                    chromeVisible = showChrome,
-                    onToggleChrome = toggleChrome,
-                    onToggleReadAloud = onToggleReadAloud,
-                    onSlideChanged = { idx -> onProgressChange(idx, doc.slides.size) },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            doc is ParsedDocument.PlainTextDocument -> {
-                PlainTextReaderPane(
-                    lines = doc.lines,
-                    isMarkdown = doc.isMarkdown,
-                    legacyExtension = null,
-                    surface = surface,
-                    fontSizeSp = state.fontSizeSp,
-                    searchQuery = inDocQuery,
-                    hasStatusBarInset = hasStatusBarInset,
-                    onToggleChrome = toggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    onFontSizeChange = onFontSizeChange,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            doc is ParsedDocument.LegacyOfficeDocument -> {
-                PlainTextReaderPane(
-                    lines = doc.extractedLines,
-                    isMarkdown = false,
-                    legacyExtension = doc.originalExtension,
-                    surface = surface,
-                    fontSizeSp = state.fontSizeSp,
-                    searchQuery = inDocQuery,
-                    hasStatusBarInset = hasStatusBarInset,
-                    onToggleChrome = toggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    onFontSizeChange = onFontSizeChange,
-                    modifier = Modifier.fillMaxSize()
-                )
+            ReaderOutlineKind.SHEET -> {
+                activeSheetIndex = item.targetIndex
             }
         }
+        if (!(isTabletExpanded && isOutlinePinned)) {
+            showOutlineDrawer = false
+        }
+    }
 
-        // Auto-hiding format-colored TopAppBar overlay
-        AnimatedVisibility(
-            visible = showChrome || showSearchBar,
-            enter = slideInVertically { -it } + fadeIn(),
-            exit = slideOutVertically { -it } + fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
+    BackHandler(enabled = showOutlineDrawer) {
+        showOutlineDrawer = false
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(surface.background)) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (showPinnedRail) {
+                Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.linearGradient(colors = headerColors))
-                        .then(if (showBackButton) Modifier.statusBarsPadding() else Modifier)
+                        .width(256.dp)
+                        .fillMaxHeight()
+                        .then(if (hasStatusBarInset) Modifier.background(palette.surfaceLowest).statusBarsPadding() else Modifier),
+                    color = palette.surfaceLowest,
+                    border = BorderStroke(1.dp, palette.surfaceStroke)
                 ) {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            titleContentColor = Color.White,
-                            navigationIconContentColor = Color.White,
-                            actionIconContentColor = Color.White
-                        ),
-                        navigationIcon = {
-                            if (showBackButton) {
-                                IconButton(onClick = onBack, modifier = Modifier.size(46.dp)) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = stringResource(R.string.back)
-                                    )
-                                }
-                            }
-                        },
-                        title = {
+                    ReaderOutlinePanel(
+                        entries = outlineEntries,
+                        accentColor = outlineAccent,
+                        showPinToggle = true,
+                        isPinned = true,
+                        onTogglePin = { isOutlinePinned = false },
+                        onClose = { isOutlinePinned = false },
+                        onSelectEntry = onSelectOutlineItem
+                    )
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                when {
+                    state.isLoadingDocument -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = palette.brandCobalt)
+                        }
+                    }
+                    doc == null -> {
+                        Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
-                                text = doc?.title ?: entry?.displayName.orEmpty(),
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = stringResource(R.string.tablet_select_prompt_title),
+                                color = surface.textSecondary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                        },
-                        actions = {
-                            if (doc is ParsedDocument.PdfHandle ||
-                                doc is ParsedDocument.WordDocument ||
-                                doc is ParsedDocument.SpreadsheetDocument ||
-                                doc is ParsedDocument.PlainTextDocument
-                            ) {
-                                IconButton(
-                                    onClick = { showSearchBar = !showSearchBar },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Search,
-                                        contentDescription = stringResource(R.string.search_in_doc)
-                                    )
-                                }
-                            }
-                            if (doc != null) {
-                                IconButton(
-                                    onClick = { showReaderMenuSheet = true },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.MoreVert,
-                                        contentDescription = stringResource(R.string.reader_menu_more)
-                                    )
-                                }
-                            }
                         }
-                    )
+                    }
+                    doc is ParsedDocument.PdfHandle -> {
+                        PdfReaderPane(
+                            doc = doc,
+                            initialPage = entry?.lastPageOrSlide ?: 0,
+                            jumpToPageRequest = state.pdfJumpRequestPage,
+                            onJumpHandled = onPdfJumpHandled,
+                            surface = surface,
+                            invertInDark = state.pdfNightInvert,
+                            fitWidthLocked = state.fitWidthLocked,
+                            hasStatusBarInset = hasStatusBarInset,
+                            chromeVisible = showChrome,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            onRequestJumpDialog = { showJumpPageDialog = true },
+                            onRenderPage = onRenderPdfPage,
+                            onCurrentPageChanged = { page ->
+                                currentPdfPage = page
+                                onProgressChange(page, doc.pageCount)
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.WordDocument -> {
+                        WordReaderPane(
+                            doc = doc,
+                            surface = surface,
+                            canvasTheme = state.readerCanvasTheme,
+                            fontPreset = state.readerFontPreset,
+                            fontSizeSp = state.fontSizeSp,
+                            searchQuery = inDocQuery,
+                            webController = webController,
+                            onSearchMatches = { cur, tot ->
+                                webSearchCurrent = cur
+                                webSearchTotal = tot
+                            },
+                            hasStatusBarInset = hasStatusBarInset,
+                            chromeVisible = showChrome && !showSearchBar,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.SpreadsheetDocument -> {
+                        SpreadsheetReaderPane(
+                            doc = doc,
+                            activeSheetIndex = activeSheetIndex,
+                            onSelectSheet = { activeSheetIndex = it },
+                            surface = surface,
+                            fontPreset = state.readerFontPreset,
+                            freezeHeaderRow = state.freezeHeaderRow,
+                            searchQuery = inDocQuery,
+                            webController = webController,
+                            onSearchMatches = { cur, tot ->
+                                webSearchCurrent = cur
+                                webSearchTotal = tot
+                            },
+                            hasStatusBarInset = hasStatusBarInset,
+                            chromeVisible = showChrome && !showSearchBar,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.PresentationDocument -> {
+                        PresentationReaderPane(
+                            doc = doc,
+                            initialSlideIndex = entry?.lastPageOrSlide ?: 0,
+                            jumpToSlideRequest = jumpToSlideRequest,
+                            onSlideJumpHandled = { jumpToSlideRequest = null },
+                            surface = surface,
+                            isTabletopPosture = isTabletopPosture,
+                            chromeVisible = showChrome,
+                            onToggleChrome = toggleChrome,
+                            onToggleReadAloud = onToggleReadAloud,
+                            onSlideChanged = { idx ->
+                                currentSlideIndex = idx
+                                onProgressChange(idx, doc.slides.size)
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.PlainTextDocument -> {
+                        PlainTextReaderPane(
+                            lines = doc.lines,
+                            isMarkdown = doc.isMarkdown,
+                            legacyExtension = null,
+                            surface = surface,
+                            fontSizeSp = state.fontSizeSp,
+                            searchQuery = inDocQuery,
+                            hasStatusBarInset = hasStatusBarInset,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            onFontSizeChange = onFontSizeChange,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.LegacyOfficeDocument -> {
+                        PlainTextReaderPane(
+                            lines = doc.extractedLines,
+                            isMarkdown = false,
+                            legacyExtension = doc.originalExtension,
+                            surface = surface,
+                            fontSizeSp = state.fontSizeSp,
+                            searchQuery = inDocQuery,
+                            hasStatusBarInset = hasStatusBarInset,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            onFontSizeChange = onFontSizeChange,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
-                if (state.isProcessingTool) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = palette.brandCobalt)
-                }
-
-                if (isSpeaking) {
-                    ConciseBanner(
-                        text = stringResource(R.string.tts_playing_banner),
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                            .clickable(onClick = onToggleReadAloud)
-                    )
-                }
-
-                if (showSearchBar && doc != null) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(palette.surfaceLowest)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Auto-hiding format-colored TopAppBar overlay
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showChrome || showSearchBar,
+                    enter = slideInVertically { -it } + fadeIn(),
+                    exit = slideOutVertically { -it } + fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Brush.linearGradient(colors = headerColors))
+                                .then(if (showBackButton) Modifier.statusBarsPadding() else Modifier)
                         ) {
-                            OutlinedTextField(
-                                value = inDocQuery,
-                                onValueChange = {
-                                    inDocQuery = it
-                                    if (doc is ParsedDocument.PdfHandle) onSearchPdf(it)
+                            TopAppBar(
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = Color.Transparent,
+                                    titleContentColor = Color.White,
+                                    navigationIconContentColor = Color.White,
+                                    actionIconContentColor = Color.White
+                                ),
+                                navigationIcon = {
+                                    if (showBackButton) {
+                                        IconButton(onClick = onBack, modifier = Modifier.size(46.dp)) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                                contentDescription = stringResource(R.string.back)
+                                            )
+                                        }
+                                    }
                                 },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                placeholder = { Text(stringResource(R.string.search_in_doc_hint), fontSize = 13.5.sp) }
+                                title = {
+                                    Text(
+                                        text = doc?.title ?: entry?.displayName.orEmpty(),
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                actions = {
+                                    if (hasOutline) {
+                                        IconButton(
+                                            onClick = {
+                                                if (showPinnedRail) {
+                                                    isOutlinePinned = false
+                                                } else {
+                                                    showOutlineDrawer = !showOutlineDrawer
+                                                }
+                                            },
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.FormatListBulleted,
+                                                contentDescription = stringResource(R.string.outline_toc)
+                                            )
+                                        }
+                                    }
+                                    if (doc is ParsedDocument.PdfHandle ||
+                                        doc is ParsedDocument.WordDocument ||
+                                        doc is ParsedDocument.SpreadsheetDocument ||
+                                        doc is ParsedDocument.PlainTextDocument
+                                    ) {
+                                        IconButton(
+                                            onClick = { showSearchBar = !showSearchBar },
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Search,
+                                                contentDescription = stringResource(R.string.search_in_doc)
+                                            )
+                                        }
+                                    }
+                                    if (doc != null) {
+                                        IconButton(
+                                            onClick = { showReaderMenuSheet = true },
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.MoreVert,
+                                                contentDescription = stringResource(R.string.reader_menu_more)
+                                            )
+                                        }
+                                    }
+                                }
                             )
-                            if (doc is ParsedDocument.PdfHandle) {
-                                Button(
-                                    onClick = { onSearchPdf(inDocQuery) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 46.dp),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) { Icon(Icons.Outlined.Search, contentDescription = null) }
-                            } else if ((doc is ParsedDocument.WordDocument || doc is ParsedDocument.SpreadsheetDocument) && inDocQuery.isNotBlank()) {
-                                Text(
-                                    text = "$webSearchCurrent/$webSearchTotal",
-                                    color = palette.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                IconButton(
-                                    onClick = { webController.evaluateJs("window.prevSearchHit && window.prevSearchHit();") },
-                                    enabled = webSearchTotal > 0,
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = stringResource(R.string.search_prev))
-                                }
-                                IconButton(
-                                    onClick = { webController.evaluateJs("window.nextSearchHit && window.nextSearchHit();") },
-                                    enabled = webSearchTotal > 0,
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.search_next))
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    inDocQuery = ""
-                                    webSearchCurrent = 0
-                                    webSearchTotal = 0
-                                    if (doc is ParsedDocument.PdfHandle) onSearchPdf("")
-                                    showSearchBar = false
-                                }
-                            ) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
                         }
 
-                        if (doc is ParsedDocument.PdfHandle && state.pdfSearchHits.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        if (state.isProcessingTool) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = palette.brandCobalt)
+                        }
+
+                        if (isSpeaking) {
+                            ConciseBanner(
+                                text = stringResource(R.string.tts_playing_banner),
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .clickable(onClick = onToggleReadAloud)
+                            )
+                        }
+
+                        if (showSearchBar && doc != null) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(palette.surfaceLowest)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                state.pdfSearchHits.forEach { hit ->
-                                    Surface(
-                                        modifier = Modifier.clickable { onJumpPdfPage(hit.pageIndex) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = palette.brandContainer
-                                    ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = inDocQuery,
+                                        onValueChange = {
+                                            inDocQuery = it
+                                            if (doc is ParsedDocument.PdfHandle) onSearchPdf(it)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        placeholder = { Text(stringResource(R.string.search_in_doc_hint), fontSize = 13.5.sp) }
+                                    )
+                                    if (doc is ParsedDocument.PdfHandle) {
+                                        Button(
+                                            onClick = { onSearchPdf(inDocQuery) },
+                                            modifier = Modifier.defaultMinSize(minHeight = 46.dp),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) { Icon(Icons.Outlined.Search, contentDescription = null) }
+                                    } else if ((doc is ParsedDocument.WordDocument || doc is ParsedDocument.SpreadsheetDocument) && inDocQuery.isNotBlank()) {
                                         Text(
-                                            text = stringResource(R.string.pdf_search_page_chip, hit.pageIndex + 1),
-                                            color = palette.brandCobalt,
+                                            text = "$webSearchCurrent/$webSearchTotal",
+                                            color = palette.textSecondary,
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            fontWeight = FontWeight.Bold
                                         )
+                                        IconButton(
+                                            onClick = { webController.evaluateJs("window.prevSearchHit && window.prevSearchHit();") },
+                                            enabled = webSearchTotal > 0,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = stringResource(R.string.search_prev))
+                                        }
+                                        IconButton(
+                                            onClick = { webController.evaluateJs("window.nextSearchHit && window.nextSearchHit();") },
+                                            enabled = webSearchTotal > 0,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.search_next))
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            inDocQuery = ""
+                                            webSearchCurrent = 0
+                                            webSearchTotal = 0
+                                            if (doc is ParsedDocument.PdfHandle) onSearchPdf("")
+                                            showSearchBar = false
+                                        }
+                                    ) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
+                                }
+
+                                if (doc is ParsedDocument.PdfHandle && state.pdfSearchHits.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        state.pdfSearchHits.forEach { hit ->
+                                            Surface(
+                                                modifier = Modifier.clickable { onJumpPdfPage(hit.pageIndex) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = palette.brandContainer
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.pdf_search_page_chip, hit.pageIndex + 1),
+                                                    color = palette.brandCobalt,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            HorizontalDivider(color = palette.dividerSep)
                         }
                     }
-                    HorizontalDivider(color = palette.dividerSep)
+                }
+            }
+        }
+
+        // Non-disruptive left slide-out Outline Drawer (overlay scrim -> zero document width reflow)
+        AnimatedVisibility(
+            visible = showOutlineDrawer && !showPinnedRail && outlineEntries.isNotEmpty(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showOutlineDrawer = false }
+                    )
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showOutlineDrawer && !showPinnedRail && outlineEntries.isNotEmpty(),
+            enter = slideInHorizontally { -it } + fadeIn(),
+            exit = slideOutHorizontally { -it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight()
+        ) {
+            Surface(
+                modifier = Modifier
+                    .width(284.dp)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    ),
+                color = palette.surfaceLowest,
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, palette.surfaceStroke)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (hasStatusBarInset) Modifier.statusBarsPadding() else Modifier)
+                ) {
+                    ReaderOutlinePanel(
+                        entries = outlineEntries,
+                        accentColor = outlineAccent,
+                        showPinToggle = isTabletExpanded,
+                        isPinned = false,
+                        onTogglePin = {
+                            isOutlinePinned = true
+                            showOutlineDrawer = false
+                        },
+                        onClose = { showOutlineDrawer = false },
+                        onSelectEntry = onSelectOutlineItem
+                    )
                 }
             }
         }
@@ -775,6 +949,156 @@ private fun SheetActionRow(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
+        }
+    }
+}
+
+@Composable
+private fun ReaderOutlinePanel(
+    entries: List<ReaderOutlineEntry>,
+    accentColor: Color,
+    showPinToggle: Boolean,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
+    onClose: () -> Unit,
+    onSelectEntry: (Int, ReaderOutlineEntry) -> Unit
+) {
+    val palette = LocalBrandPalette.current
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(entries.size, isPinned) {
+        val activeIdx = entries.indexOfFirst { it.isActive }
+        if (activeIdx >= 0) {
+            listState.scrollToItem((activeIdx - 2).coerceAtLeast(0))
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.FormatListBulleted,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(19.dp)
+            )
+            Text(
+                text = stringResource(R.string.outline_toc),
+                color = palette.textPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = accentColor.copy(alpha = 0.12f)
+            ) {
+                Text(
+                    text = stringResource(R.string.outline_items_count, entries.size),
+                    color = accentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            if (showPinToggle) {
+                Surface(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 32.dp)
+                        .clickable(onClick = onTogglePin),
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (isPinned) accentColor.copy(alpha = 0.14f) else palette.tonalButtonBg
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = null,
+                            tint = if (isPinned) accentColor else palette.textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(if (isPinned) R.string.action_unpin else R.string.action_pin),
+                            color = if (isPinned) accentColor else palette.textPrimary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            if (!isPinned) {
+                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.close),
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = palette.dividerSep)
+
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            itemsIndexed(entries) { idx, item ->
+                val indentStart = when {
+                    item.kind == ReaderOutlineKind.HEADING -> ((item.level - 1) * 12 + 10).dp
+                    else -> 12.dp
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 42.dp)
+                        .clickable { onSelectEntry(idx, item) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (item.isActive) accentColor.copy(alpha = 0.12f) else Color.Transparent
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = indentStart, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (item.isActive) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(18.dp)
+                                    .background(accentColor, RoundedCornerShape(2.dp))
+                            )
+                        }
+                        Text(
+                            text = item.label,
+                            color = if (item.isActive) accentColor else palette.textPrimary,
+                            fontSize = if (item.level == 1) 13.5.sp else 12.5.sp,
+                            fontWeight = when {
+                                item.isActive -> FontWeight.Bold
+                                item.level == 1 -> FontWeight.SemiBold
+                                else -> FontWeight.Normal
+                            },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
         }
     }
 }

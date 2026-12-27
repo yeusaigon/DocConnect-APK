@@ -63,7 +63,6 @@ fun WordReaderPane(
     searchQuery: String,
     webController: OfflineWebViewController,
     onSearchMatches: (Int, Int) -> Unit,
-    showTabletOutlineRail: Boolean,
     hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
@@ -106,62 +105,7 @@ fun WordReaderPane(
     }
 
     Row(modifier = modifier.fillMaxSize().background(surface.background)) {
-        if (showTabletOutlineRail && doc.outline.isNotEmpty() && chromeVisible) {
-            Surface(
-                modifier = Modifier.width(220.dp).fillMaxHeight(),
-                color = palette.surfaceLowest,
-                border = BorderStroke(1.dp, palette.surfaceStroke)
-            ) {
-                LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = if (hasStatusBarInset) 98.dp else 74.dp,
-                        bottom = 20.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.outline_toc).uppercase(),
-                            color = palette.textSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
-                    itemsIndexed(doc.outline) { _, item ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 40.dp)
-                                .clickable {
-                                    webController.evaluateJs("window.scrollToHeading(${JSONObject.quote(item.title)});")
-                                },
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.surface
-                        ) {
-                            Text(
-                                text = item.title,
-                                color = palette.textPrimary,
-                                fontSize = if (item.level == 1) 13.sp else 12.sp,
-                                fontWeight = if (item.level == 1) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(
-                                    start = ((item.level - 1) * 10 + 10).dp,
-                                    end = 10.dp,
-                                    top = 8.dp,
-                                    bottom = 8.dp
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Fixed-size Box container: WebView NEVER resizes when floating sub-bar hides/shows (zero scroll jitter!)
+        // Fixed-size Box container: WebView NEVER resizes when chrome/outline toggles (zero scroll jitter!)
         val subBarTopMod = if (hasStatusBarInset) {
             Modifier.statusBarsPadding().padding(top = 64.dp)
         } else {

@@ -24,8 +24,8 @@ android {
         applicationId = "vn.connectopen.doc"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "5.3.0"
+        versionCode = 10
+        versionName = "5.3.1"
 
         val buildDate = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")

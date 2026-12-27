@@ -179,8 +179,24 @@ object GitHubUpdateChecker {
 
     internal fun extractApkUrlFromExpandedAssetsHtml(html: String): String? {
         val regex = Regex("""/yeusaigon/DocConnect-APK/releases/download/[^"'\s<>]+\.apk""", RegexOption.IGNORE_CASE)
-        val match = regex.find(html)?.value ?: return null
-        return "https://github.com$match"
+        val urls = regex.findAll(html).map { "https://github.com${it.value}" }.toList()
+        return pickPreferredGithubApkUrl(urls)
+    }
+
+    internal fun pickPreferredGithubApkUrl(urls: List<String>): String? {
+        val valid = urls.filter { it.startsWith("https://") && it.endsWith(".apk", ignoreCase = true) }
+        if (valid.isEmpty()) return null
+        val nonPlay = valid.filterNot { isPlayFlavorApkName(it) }
+        val pool = if (nonPlay.isNotEmpty()) nonPlay else valid
+        return pool.firstOrNull { url ->
+            val lower = url.lowercase()
+            lower.endsWith("_release.apk") || lower.endsWith("_github.apk") || lower.endsWith("-release.apk")
+        } ?: pool.first()
+    }
+
+    private fun isPlayFlavorApkName(nameOrUrl: String): Boolean {
+        val fileName = nameOrUrl.substringAfterLast('/').lowercase()
+        return fileName.contains("_play.apk") || fileName.contains("-play.apk")
     }
 
     private fun describeNetworkError(e: Exception): String = when (e) {
@@ -207,7 +223,7 @@ object GitHubUpdateChecker {
         val notes = if (rawBody.length > 420) rawBody.take(420).trimEnd() + "…" else rawBody
         val htmlUrl = obj.optString("html_url").trim().ifEmpty { RELEASES_URL }
 
-        var apkUrl: String? = null
+        val candidateApkUrls = ArrayList<String>()
         val assets = obj.optJSONArray("assets")
         if (assets != null) {
             for (i in 0 until assets.length()) {
@@ -215,11 +231,11 @@ object GitHubUpdateChecker {
                 val name = asset.optString("name")
                 val dl = asset.optString("browser_download_url")
                 if (name.endsWith(".apk", ignoreCase = true) && dl.startsWith("https://")) {
-                    apkUrl = dl
-                    break
+                    candidateApkUrls.add(dl)
                 }
             }
         }
+        val apkUrl = pickPreferredGithubApkUrl(candidateApkUrls)
         return GitHubReleaseInfo(
             tagName = tag,
             title = title,

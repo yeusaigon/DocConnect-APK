@@ -9,6 +9,7 @@ import vn.connectopen.doc.data.CustomFontEntry
 import vn.connectopen.doc.data.CustomFontManager
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocxParser
+import vn.connectopen.doc.data.GitHubUpdateChecker
 import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.OdtRtfParser
 import vn.connectopen.doc.data.ParsedDocument
@@ -616,5 +617,33 @@ class DocV5ProEngineTest {
         val fallback = WebViewPdfExporter.parsePageMetricsJson("invalid_json", 794, 1123)
         assertEquals(1, fallback.pages.size)
         assertEquals(794, fallback.pages[0].width)
+    }
+
+    @Test
+    fun githubUpdateChecker_neverPicksPlayApkWhenReleaseApkExists() {
+        val json = """
+            {
+              "tag_name": "v5.2.0",
+              "name": "Doc Connect v5.2.0",
+              "html_url": "https://github.com/yeusaigon/DocConnect-APK/releases/tag/v5.2.0",
+              "assets": [
+                {"name": "Doc-Connect_2026-12-27_v5.2.0_play.apk", "browser_download_url": "https://github.com/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_play.apk"},
+                {"name": "Doc-Connect_2026-12-27_v5.2.0_release.apk", "browser_download_url": "https://github.com/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_release.apk"}
+              ]
+            }
+        """.trimIndent()
+        val info = GitHubUpdateChecker.parseReleaseJson(json)
+        assertNotNull(info)
+        assertTrue(info!!.apkDownloadUrl!!.endsWith("_release.apk"))
+
+        val html = """
+            <a href="/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_play.apk">play</a>
+            <a href="/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_release.apk">release</a>
+        """.trimIndent()
+        val picked = GitHubUpdateChecker.extractApkUrlFromExpandedAssetsHtml(html)
+        assertEquals(
+            "https://github.com/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_release.apk",
+            picked
+        )
     }
 }

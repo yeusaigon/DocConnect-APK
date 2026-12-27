@@ -18,7 +18,12 @@ object DocxParser {
         "darkgray" to "#CBD5E1"
     )
 
-    fun parse(inputStream: InputStream, title: String, sizeBytes: Long): ParsedDocument.WordDocument {
+    fun parse(
+        inputStream: InputStream,
+        title: String,
+        sizeBytes: Long,
+        sourceFilePath: String? = null
+    ): ParsedDocument.WordDocument {
         val entries = XmlHelper.unzipEntries(inputStream)
         val documentBytes = entries["word/document.xml"]
             ?: throw IllegalArgumentException("Missing word/document.xml")
@@ -74,9 +79,16 @@ object DocxParser {
                 }
                 "tbl" -> {
                     numberedCounters = 0
-                    val (plainRows, richRows) = parseTable(child)
-                    if (plainRows.isNotEmpty()) {
-                        blocks.add(WordBlock.Table(rows = plainRows, richRows = richRows))
+                    val tblResult = parseTable(child)
+                    if (tblResult.plainRows.isNotEmpty()) {
+                        blocks.add(
+                            WordBlock.Table(
+                                rows = tblResult.plainRows,
+                                richRows = tblResult.richRows,
+                                hasBorders = tblResult.hasBorders,
+                                indentPt = tblResult.indentPt
+                            )
+                        )
                     }
                 }
             }
@@ -87,7 +99,9 @@ object DocxParser {
             sizeBytes = sizeBytes,
             blocks = blocks,
             outline = outline,
-            media = media
+            media = media,
+            sourceFilePath = sourceFilePath,
+            docFormat = DocFormat.DOCX
         )
     }
 
@@ -287,11 +301,30 @@ object DocxParser {
         } else null
     }
 
-    private fun parseTable(tblElement: Element): Pair<List<List<String>>, List<List<WordTableCell>>> {
+    private data class ParsedTableResult(
+        val plainRows: List<List<String>>,
+        val richRows: List<List<WordTableCell>>,
+        val hasBorders: Boolean,
+        val indentPt: Float
+    )
+
+    private fun parseTable(tblElement: Element): ParsedTableResult {
         val plainRows = ArrayList<List<String>>()
         val richRows = ArrayList<MutableList<WordTableCell>>()
-        // Track active vertical-merge anchors by column index
-        val vMergeAnchor = HashMap<Int, Pair<Int, Int>>() // col -> (rowIndex, cellIndexInRow)
+        val vMergeAnchor = HashMap<Int, Pair<Int, Int>>()
+
+        val tblPr = tblElement.firstChildElement("tblPr")
+        val indentPt = ((tblPr?.firstChildElement("tblInd")?.attrByLocalName("w")?.toIntOrNull() ?: 0) / 20f)
+            .coerceIn(0f, 360f)
+        val tblBorders = tblPr?.firstChildElement("tblBorders")
+        val hasExplicitVisibleBorder = tblBorders != null && tblBorders.childElements().any { b ->
+            val v = b.attrByLocalName("val").lowercase(Locale.ROOT)
+            v.isNotBlank() && v != "none" && v != "nil"
+        }
+        val hasExplicitNoBorders = tblBorders != null && !hasExplicitVisibleBorder
+        val hasBorderStyle = tblPr?.firstChildElement("tblStyle")?.attrByLocalName("val")
+            ?.lowercase(Locale.ROOT)?.contains("grid") == true
+        var anyCellBorder = false
 
         for (tr in tblElement.childElements("tr")) {
             val plainCells = ArrayList<String>()
@@ -300,6 +333,14 @@ object DocxParser {
 
             for (tc in tr.childElements("tc")) {
                 val tcPr = tc.firstChildElement("tcPr")
+                val tcBorders = tcPr?.firstChildElement("tcBorders")
+                if (tcBorders != null && tcBorders.childElements().any { b ->
+                        val v = b.attrByLocalName("val").lowercase(Locale.ROOT)
+                        v.isNotBlank() && v != "none" && v != "nil"
+                    }
+                ) {
+                    anyCellBorder = true
+                }
                 val gridSpan = tcPr?.firstChildElement("gridSpan")?.attrByLocalName("val")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
                 val vMergeEl = tcPr?.firstChildElement("vMerge")
                 val vMergeVal = vMergeEl?.attrByLocalName("val").orEmpty()
@@ -322,7 +363,7 @@ object DocxParser {
                     else -> WordAlign.START
                 }
                 val firstRPr = firstP?.firstChildElement("r")?.firstChildElement("rPr")
-                val isBold = hasFlag(firstRPr, "b") || plainRows.isEmpty()
+                val isBold = hasFlag(firstRPr, "b")
                 val textColor = parseColorHex(firstRPr?.firstChildElement("color")?.attrByLocalName("val"))
 
                 if (isVMergeContinue) {
@@ -362,6 +403,7 @@ object DocxParser {
                 richRows.add(richCells)
             }
         }
-        return plainRows to richRows
+        val hasBorders = !hasExplicitNoBorders && (hasExplicitVisibleBorder || hasBorderStyle || anyCellBorder)
+        return ParsedTableResult(plainRows, richRows, hasBorders, indentPt)
     }
 }

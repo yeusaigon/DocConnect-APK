@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <link rel="stylesheet" href="https://offline.docconnect.local/assets/engines/fonts.css" />
+  <style>
+    :root {
+      --desk-bg: #DCE3EE;
+      --paper-bg: #FFFFFF;
+      --paper-fg: #111827;
+      --paper-shadow: 0 6px 24px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
+      --font-scale: 1;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--desk-bg);
+      color: var(--paper-fg);
+      font-family: 'Times New Roman', 'Tinos', Georgia, serif;
+      -webkit-text-size-adjust: 100%;
+      overflow-x: auto;
+    }
+    body.theme-sepia {
+      --desk-bg: #E5D9C3;
+      --paper-bg: #FAF3E3;
+      --paper-fg: #2E2419;
+    }
+    body.theme-dark {
+      --desk-bg: #0B0F19;
+      --paper-bg: #131A26;
+      --paper-fg: #E6EDF7;
+      --paper-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    #stage {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0 48px;
+    }
+    #zoomHost {
+      transform-origin: top center;
+      width: auto;
+    }
+    .docx-wrapper {
+      background: transparent !important;
+      padding: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 14px !important;
+    }
+    .docx-wrapper > section.docx {
+      background: var(--paper-bg) !important;
+      color: var(--paper-fg) !important;
+      box-shadow: var(--paper-shadow) !important;
+      border-radius: 4px !important;
+      margin: 0 !important;
+      overflow-wrap: break-word;
+    }
+    body.theme-dark .docx-wrapper > section.docx,
+    body.theme-dark .docx-wrapper > section.docx p,
+    body.theme-dark .docx-wrapper > section.docx span,
+    body.theme-dark .docx-wrapper > section.docx td,
+    body.theme-dark .docx-wrapper > section.docx th {
+      color: var(--paper-fg) !important;
+    }
+    body.theme-dark .docx-wrapper > section.docx table,
+    body.theme-dark .docx-wrapper > section.docx td,
+    body.theme-dark .docx-wrapper > section.docx th {
+      border-color: #334155 !important;
+    }
+    body.theme-dark .dc-hline {
+      border-top-color: #94A3B8 !important;
+    }
+    /* Crisp Vietnamese administrative horizontal rule */
+    .dc-hline-wrap {
+      display: block;
+      width: 100%;
+      line-height: 0;
+      margin: 3pt 0 4pt 0;
+      text-align: center;
+    }
+    .dc-hline {
+      display: inline-block;
+      height: 0;
+      max-width: 100%;
+      vertical-align: middle;
+    }
+    /* Prevent oversized images from overflowing page margins */
+    .docx-wrapper img {
+      max-width: 100% !important;
+      height: auto !important;
+    }
+    .docx-wrapper p.dc-img-block {
+      text-align: center !important;
+      text-indent: 0 !important;
+      margin: 8pt 0 6pt 0 !important;
+    }
+    /* Mobile reflow mode: fluid width, zero horizontal scroll, scalable font */
+    body.mode-mobile #stage {
+      padding: 10px 8px 48px;
+      align-items: stretch;
+    }
+    body.mode-mobile #zoomHost {
+      width: 100% !important;
+      zoom: 1 !important;
+      transform: none !important;
+    }
+    body.mode-mobile .docx-wrapper > section.docx {
+      width: 100% !important;
+      max-width: 780px !important;
+      min-height: auto !important;
+      padding: 18px 16px !important;
+      border-radius: 10px !important;
+    }
+    body.mode-mobile .docx-wrapper > section.docx p,
+    body.mode-mobile .docx-wrapper > section.docx li,
+    body.mode-mobile .docx-wrapper > section.docx span {
+      font-size: calc(1em * var(--font-scale)) !important;
+      line-height: 1.56 !important;
+    }
+    body.mode-mobile .docx-wrapper table {
+      max-width: 100% !important;
+      margin-left: 0 !important;
+      width: 100% !important;
+    }
+    /* Search highlighting */
+    mark.dc-hit {
+      background: #FDE047 !important;
+      color: #111827 !important;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    mark.dc-hit.active {
+      background: #FB923C !important;
+      color: #FFFFFF !important;
+      outline: 2px solid #EA580C;
+    }
+    #loading {
+      padding: 40px 20px;
+      font-family: -apple-system, 'Arimo', sans-serif;
+      font-size: 14px;
+      color: #475569;
+      text-align: center;
+    }
+    body.theme-dark #loading { color: #94A3B8; }
+  </style>
+  <script src="https://offline.docconnect.local/assets/engines/jszip.min.js"></script>
+  <script src="https://offline.docconnect.local/assets/engines/docx-preview.min.js"></script>
+</head>
+<body class="mode-a4">
+  <div id="stage">
+    <div id="loading">Đang dựng trang tài liệu...</div>
+    <div id="zoomHost">
+      <div id="container"></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+      let currentMode = 'a4';
+      let currentFontScale = 1;
+      let searchHits = [];
+      let activeHitIdx = -1;
+      let headingNodes = [];
+
+      function byLocal(el, name) {
+        const res = [];
+        if (!el || !el.childNodes) return res;
+        for (let i = 0; i < el.childNodes.length; i++) {
+          const n = el.childNodes[i];
+          if (n.nodeType === 1 && (n.localName === name || n.nodeName.endsWith(':' + name))) {
+            res.push(n);
+          }
+        }
+        return res;
+      }
+
+      function firstLocal(el, name) {
+        if (!el || !el.childNodes) return null;
+        for (let i = 0; i < el.childNodes.length; i++) {
+          const n = el.childNodes[i];
+          if (n.nodeType === 1 && (n.localName === name || n.nodeName.endsWith(':' + name))) {
+            return n;
+          }
+        }
+        return null;
+      }
+
+      function allLocal(el, name) {
+        const list = el.getElementsByTagNameNS('*', name);
+        return Array.prototype.slice.call(list);
+      }
+
+      function attrLocal(el, name) {
+        if (!el || !el.attributes) return '';
+        for (let i = 0; i < el.attributes.length; i++) {
+          const a = el.attributes[i];
+          if (a.localName === name || a.name === name || a.name.endsWith(':' + name)) {
+            return a.value || '';
+          }
+        }
+        return '';
+      }
+
+      function parsePt(raw) {
+        if (!raw) return 0;
+        const s = String(raw).trim().toLowerCase();
+        const num = parseFloat(s);
+        if (isNaN(num)) return 0;
+        if (s.endsWith('in')) return num * 72;
+        if (s.endsWith('cm')) return num * 28.3465;
+        if (s.endsWith('mm')) return num * 2.83465;
+        if (s.endsWith('px')) return num * 0.75;
+        return num; // pt
+      }
+
+      function parseVmlLineSpec(lineEl) {
+        const fromStr = (lineEl.getAttribute('from') || '').split(',');
+        const toStr = (lineEl.getAttribute('to') || '').split(',');
+        if (fromStr.length < 2 || toStr.length < 2) return null;
+        const x1 = parsePt(fromStr[0]);
+        const y1 = parsePt(fromStr[1]);
+        const x2 = parsePt(toStr[0]);
+        const y2 = parsePt(toStr[1]);
+        const dx = Math.abs(x2 - x1);
+        const dy = Math.abs(y2 - y1);
+        if (dx < 16 || dy > 8) return null; // only horizontal rules
+        let weightPt = parsePt(lineEl.getAttribute('strokeweight') || '');
+        if (!weightPt) {
+          const strokeEl = firstLocal(lineEl, 'stroke');
+          const rawW = strokeEl ? (strokeEl.getAttribute('weight') || '') : '';
+          if (rawW && /^\d+$/.test(rawW)) {
+            weightPt = parseInt(rawW, 10) / 12700;
+          } else {
+            weightPt = parsePt(rawW);
+          }
+        }
+        if (!weightPt || weightPt < 0.6) weightPt = 0.85;
+        if (weightPt > 2.5) weightPt = 2.5;
+        let color = (lineEl.getAttribute('strokecolor') || '').split(' ')[0].trim();
+        if (!color) {
+          const strokeEl = firstLocal(lineEl, 'stroke');
+          color = strokeEl ? (strokeEl.getAttribute('color') || '') : '';
+        }
+        if (!color || color === 'auto') color = '#111827';
+        const styleStr = (lineEl.getAttribute('style') || '').toLowerCase();
+        const isCentered = styleStr.indexOf('mso-position-horizontal:center') >= 0 || Math.min(x1, x2) > 40;
+        return { widthPt: Math.round(dx * 10) / 10, weightPt: Math.round(weightPt * 100) / 100, color, isCentered };
+      }
+
+      function parseDrawingLineSpec(drawingEl) {
+        const prst = allLocal(drawingEl, 'prstGeom').find(g => g.getAttribute('prst') === 'line');
+        if (!prst) return null;
+        const ext = allLocal(drawingEl, 'extent')[0];
+        if (!ext) return null;
+        const cx = parseInt(ext.getAttribute('cx') || '0', 10);
+        const cy = parseInt(ext.getAttribute('cy') || '0', 10);
+        if (cx < 200000 || cy > 80000) return null;
+        const widthPt = Math.round((cx / 12700) * 10) / 10;
+        const ln = allLocal(drawingEl, 'ln')[0];
+        const wEmu = ln ? parseInt(ln.getAttribute('w') || '0', 10) : 0;
+        const weightPt = wEmu > 0 ? Math.min(2.5, Math.max(0.75, Math.round((wEmu / 12700) * 100) / 100)) : 0.85;
+        return { widthPt, weightPt, color: '#111827', isCentered: true };
+      }
+
+      function makeMarkerRun(xmlDoc, spec) {
+        const r = xmlDoc.createElementNS(W_NS, 'w:r');
+        const t = xmlDoc.createElementNS(W_NS, 'w:t');
+        t.textContent = `__DC_HLINE__${spec.widthPt}__${spec.weightPt}__${spec.color}__`;
+        r.appendChild(t);
+        return r;
+      }
+
+      function convertAnchorToInline(xmlDoc, anchorEl) {
+        const inlineEl = xmlDoc.createElementNS(WP_NS, 'wp:inline');
+        inlineEl.setAttribute('distT', '0');
+        inlineEl.setAttribute('distB', '0');
+        inlineEl.setAttribute('distL', '0');
+        inlineEl.setAttribute('distR', '0');
+        const keepTags = ['extent', 'effectExtent', 'docPr', 'cNvGraphicFramePr', 'graphic'];
+        for (let i = 0; i < keepTags.length; i++) {
+          const child = firstLocal(anchorEl, keepTags[i]);
+          if (child) inlineEl.appendChild(child.cloneNode(true));
+        }
+        return inlineEl;
+      }
+
+      async function preprocessDocx(arrayBuffer) {
+        const meta = { tableIndents: [] };
+        try {
+          const zip = await JSZip.loadAsync(arrayBuffer);
+          const docEntry = zip.file('word/document.xml');
+          if (!docEntry) return { buffer: arrayBuffer, meta };
+
+          const xmlText = await docEntry.async('string');
+          const parser = new DOMParser();
+          const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
+          if (xmlDoc.getElementsByTagName('parsererror').length > 0) {
+            return { buffer: arrayBuffer, meta };
+          }
+
+          // 1) Collect table indents (<w:tblInd>) & floating/centered tables in exact document order
+          const allTables = allLocal(xmlDoc.documentElement, 'tbl');
+          allTables.forEach((tbl, idx) => {
+            const tblPr = firstLocal(tbl, 'tblPr');
+            const tblInd = tblPr ? firstLocal(tblPr, 'tblInd') : null;
+            const wVal = tblInd ? parseInt(attrLocal(tblInd, 'w') || '0', 10) : 0;
+            const jcEl = tblPr ? firstLocal(tblPr, 'jc') : null;
+            const jc = jcEl ? attrLocal(jcEl, 'val').toLowerCase() : '';
+            meta.tableIndents.push({
+              index: idx,
+              indentPt: wVal > 20 ? Math.round((wVal / 20) * 10) / 10 : 0,
+              jc
+            });
+          });
+
+          function replaceLineWithMarker(targetEl, spec) {
+            const parentRun = targetEl.parentNode;
+            const runToRemove = (parentRun && parentRun.localName === 'r') ? parentRun : targetEl;
+            const parentP = runToRemove.parentNode;
+            if (!parentP) return;
+            const markerRun = makeMarkerRun(xmlDoc, spec);
+            if (parentP.localName === 'p') {
+              parentP.removeChild(runToRemove);
+              // Append at END of paragraph so horizontal rules anchored at run 0 with posV > 0 sit BELOW the text
+              parentP.appendChild(markerRun);
+            } else {
+              parentP.replaceChild(markerRun, runToRemove);
+            }
+          }
+
+          // 2) Convert VML <v:line> & DrawingML line shapes into crisp centered markers
+          const altContents = allLocal(xmlDoc.documentElement, 'AlternateContent');
+          altContents.forEach(ac => {
+            const vLine = allLocal(ac, 'line')[0];
+            const drawing = allLocal(ac, 'drawing')[0];
+            const spec = (vLine ? parseVmlLineSpec(vLine) : null) || (drawing ? parseDrawingLineSpec(drawing) : null);
+            if (spec && ac.parentNode) {
+              replaceLineWithMarker(ac, spec);
+            }
+          });
+
+          // Direct <w:pict> outside AlternateContent
+          const directPicts = allLocal(xmlDoc.documentElement, 'pict');
+          directPicts.forEach(pict => {
+            const vLine = allLocal(pict, 'line')[0];
+            const spec = vLine ? parseVmlLineSpec(vLine) : null;
+            if (spec && pict.parentNode) {
+              replaceLineWithMarker(pict, spec);
+            }
+          });
+
+          // 3) Fix floating <wp:anchor> photos with <wp:wrapTopAndBottom> inside body paragraphs
+          const body = firstLocal(xmlDoc.documentElement, 'body');
+          if (body) {
+            const bodyChildren = byLocal(body, 'p');
+            bodyChildren.forEach(p => {
+              const anchors = [];
+              const runs = byLocal(p, 'r');
+              runs.forEach(r => {
+                const drawing = firstLocal(r, 'drawing');
+                if (!drawing) return;
+                const anchor = firstLocal(drawing, 'anchor');
+                if (!anchor) return;
+                const hasTopBottom = firstLocal(anchor, 'wrapTopAndBottom') !== null;
+                const hasBlip = allLocal(anchor, 'blip').length > 0;
+                if (!hasTopBottom || !hasBlip) return;
+                const posV = firstLocal(anchor, 'positionV');
+                const offEl = posV ? firstLocal(posV, 'posOffset') : null;
+                const posOffset = offEl ? (parseInt(offEl.textContent || '0', 10) || 0) : 0;
+                anchors.push({ run: r, drawing, anchor, posOffset });
+              });
+
+              if (anchors.length === 0) return;
+
+              // Measure remaining text in paragraph excluding the anchor runs
+              let pText = '';
+              runs.forEach(r => {
+                if (!anchors.some(a => a.run === r)) {
+                  allLocal(r, 't').forEach(t => { pText += (t.textContent || ''); });
+                }
+              });
+              const trimmedText = pText.trim();
+              anchors.sort((a, b) => a.posOffset - b.posOffset);
+
+              const pPr = firstLocal(p, 'pPr');
+              const jcEl = pPr ? firstLocal(pPr, 'jc') : null;
+              const isCenteredCaption = jcEl && attrLocal(jcEl, 'val').toLowerCase() === 'center';
+
+              // Place after paragraph when body text precedes a lower-offset photo; place before when caption/stacked
+              const placeAfter = trimmedText.length >= 30 && !isCenteredCaption && anchors[0].posOffset > 280000;
+
+              let insertRef = placeAfter ? p.nextSibling : p;
+              anchors.forEach(item => {
+                const imgP = xmlDoc.createElementNS(W_NS, 'w:p');
+                const imgPPr = xmlDoc.createElementNS(W_NS, 'w:pPr');
+                const imgJc = xmlDoc.createElementNS(W_NS, 'w:jc');
+                imgJc.setAttributeNS(W_NS, 'w:val', 'center');
+                imgPPr.appendChild(imgJc);
+                imgP.appendChild(imgPPr);
+
+                const newR = xmlDoc.createElementNS(W_NS, 'w:r');
+                const newDrawing = xmlDoc.createElementNS(W_NS, 'w:drawing');
+                newDrawing.appendChild(convertAnchorToInline(xmlDoc, item.anchor));
+                newR.appendChild(newDrawing);
+                imgP.appendChild(newR);
+
+                if (item.run.parentNode === p) {
+                  p.removeChild(item.run);
+                }
+                if (placeAfter) {
+                  body.insertBefore(imgP, insertRef);
+                } else {
+                  body.insertBefore(imgP, p);
+                }
+              });
+
+              // Remove now-empty wrapper paragraph so it doesn't leave awkward blank gap
+              if (trimmedText.length === 0 && byLocal(p, 'r').length === 0 && p.parentNode === body) {
+                body.removeChild(p);
+              }
+            });
+          }
+
+          const serialized = new XMLSerializer().serializeToString(xmlDoc);
+          zip.file('word/document.xml', serialized);
+          const outBuffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'STORE' });
+          return { buffer: outBuffer, meta };
+        } catch (err) {
+          return { buffer: arrayBuffer, meta };
+        }
+      }
+
+      function postprocessDom(container, meta) {
+        // 1) Replace horizontal line markers with centered crisp CSS rules
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+        const markerNodes = [];
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.indexOf('__DC_HLINE__') >= 0) {
+            markerNodes.push(node);
+          }
+        }
+        markerNodes.forEach(tn => {
+          const val = tn.nodeValue;
+          const regex = /__DC_HLINE__([0-9.]+)__([0-9.]+)__([^_]+)__/g;
+          let m;
+          const frag = document.createDocumentFragment();
+          let lastIdx = 0;
+          while ((m = regex.exec(val)) !== null) {
+            if (m.index > lastIdx) {
+              frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+            }
+            const wrap = document.createElement('span');
+            wrap.className = 'dc-hline-wrap';
+            const line = document.createElement('span');
+            line.className = 'dc-hline';
+            line.style.width = m[1] + 'pt';
+            line.style.borderTop = m[2] + 'pt solid ' + m[3];
+            wrap.appendChild(line);
+            frag.appendChild(wrap);
+            lastIdx = regex.lastIndex;
+          }
+          if (lastIdx < val.length) {
+            frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+          }
+          if (tn.parentNode) {
+            tn.parentNode.replaceChild(frag, tn);
+          }
+        });
+
+        // 2) Apply exact <w:tblInd> left margin to tables (fixes right-aligned signature tables!)
+        const tables = container.querySelectorAll('table');
+        tables.forEach((tbl, idx) => {
+          const info = meta.tableIndents[idx];
+          if (info && info.indentPt > 2) {
+            tbl.style.marginLeft = info.indentPt + 'pt';
+          }
+        });
+
+        // 3) Mark standalone image paragraphs cleanly & index headings for outline jumping
+        container.querySelectorAll('p').forEach(p => {
+          if (p.querySelector('img') && (p.textContent || '').trim().length === 0) {
+            p.classList.add('dc-img-block');
+          }
+        });
+        headingNodes = Array.prototype.slice.call(
+          container.querySelectorAll('h1, h2, h3, p')
+        );
+      }
+
+      function fitA4ToViewport() {
+        const host = document.getElementById('zoomHost');
+        const firstPage = document.querySelector('.docx-wrapper > section.docx');
+        if (!host || !firstPage) return;
+        if (currentMode !== 'a4') {
+          host.style.zoom = '';
+          host.style.width = '100%';
+          return;
+        }
+        host.style.zoom = '';
+        const pageW = firstPage.offsetWidth || 794;
+        const availW = Math.max(300, window.innerWidth - 16);
+        if (pageW > availW) {
+          const ratio = availW / pageW;
+          host.style.zoom = String(ratio);
+        } else {
+          host.style.zoom = '1';
+        }
+      }
+
+      window.addEventListener('resize', fitA4ToViewport);
+
+      // Native bridge commands
+      window.setDocTheme = function (theme) {
+        document.body.classList.remove('theme-sepia', 'theme-dark');
+        if (theme === 'sepia') document.body.classList.add('theme-sepia');
+        if (theme === 'dark') document.body.classList.add('theme-dark');
+      };
+
+      window.setDocMode = function (mode) {
+        currentMode = mode === 'mobile' ? 'mobile' : 'a4';
+        document.body.classList.toggle('mode-mobile', currentMode === 'mobile');
+        document.body.classList.toggle('mode-a4', currentMode === 'a4');
+        setTimeout(fitA4ToViewport, 30);
+      };
+
+      window.setFontScale = function (scale) {
+        currentFontScale = Math.max(0.8, Math.min(2.0, Number(scale) || 1));
+        document.documentElement.style.setProperty('--font-scale', String(currentFontScale));
+      };
+
+      function clearSearchHighlights() {
+        searchHits.forEach(m => {
+          const parent = m.parentNode;
+          if (!parent) return;
+          parent.replaceChild(document.createTextNode(m.textContent || ''), m);
+          parent.normalize();
+        });
+        searchHits = [];
+        activeHitIdx = -1;
+      }
+
+      function reportSearch() {
+        if (window.DocBridge && window.DocBridge.onSearchMatches) {
+          window.DocBridge.onSearchMatches(activeHitIdx >= 0 ? activeHitIdx + 1 : 0, searchHits.length);
+        }
+      }
+
+      function focusHit(idx) {
+        if (searchHits.length === 0) return;
+        searchHits.forEach(el => el.classList.remove('active'));
+        activeHitIdx = ((idx % searchHits.length) + searchHits.length) % searchHits.length;
+        const target = searchHits[activeHitIdx];
+        target.classList.add('active');
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        reportSearch();
+      }
+
+      window.setSearchQuery = function (query) {
+        clearSearchHighlights();
+        const q = (query || '').trim();
+        if (!q) {
+          reportSearch();
+          return;
+        }
+        const root = document.getElementById('container');
+        const lowerQ = q.toLowerCase();
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        const textNodes = [];
+        let n;
+        while ((n = walker.nextNode())) {
+          if (n.nodeValue && n.nodeValue.toLowerCase().indexOf(lowerQ) >= 0) {
+            textNodes.push(n);
+          }
+        }
+        textNodes.forEach(tn => {
+          const txt = tn.nodeValue;
+          const lower = txt.toLowerCase();
+          let pos = 0;
+          const frag = document.createDocumentFragment();
+          while (true) {
+            const idx = lower.indexOf(lowerQ, pos);
+            if (idx < 0) break;
+            if (idx > pos) frag.appendChild(document.createTextNode(txt.slice(pos, idx)));
+            const mark = document.createElement('mark');
+            mark.className = 'dc-hit';
+            mark.textContent = txt.slice(idx, idx + q.length);
+            frag.appendChild(mark);
+            searchHits.push(mark);
+            pos = idx + q.length;
+          }
+          if (pos < txt.length) frag.appendChild(document.createTextNode(txt.slice(pos)));
+          if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+        });
+        if (searchHits.length > 0) {
+          focusHit(0);
+        } else {
+          reportSearch();
+        }
+      };
+
+      window.nextSearchHit = function () { focusHit(activeHitIdx + 1); };
+      window.prevSearchHit = function () { focusHit(activeHitIdx - 1); };
+
+      window.scrollToHeading = function (titleText) {
+        const needle = (titleText || '').trim().toLowerCase();
+        if (!needle) return;
+        const hit = headingNodes.find(el => (el.textContent || '').trim().toLowerCase().indexOf(needle) >= 0);
+        if (hit) {
+          hit.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+
+      window.renderDocxFromBuffer = async function (rawBuffer, initOpts) {
+        const loading = document.getElementById('loading');
+        const container = document.getElementById('container');
+        try {
+          if (initOpts) {
+            if (initOpts.theme) window.setDocTheme(initOpts.theme);
+            if (initOpts.mode) window.setDocMode(initOpts.mode);
+            if (initOpts.fontScale) window.setFontScale(initOpts.fontScale);
+          }
+          const { buffer, meta } = await preprocessDocx(rawBuffer);
+          container.innerHTML = '';
+          await docx.renderAsync(buffer, container, null, {
+            className: 'docx',
+            inWrapper: true,
+            ignoreWidth: false,
+            ignoreHeight: false,
+            ignoreFonts: false,
+            breakPages: true,
+            renderHeaders: true,
+            renderFooters: true,
+            renderFootnotes: true,
+            renderEndnotes: true,
+            useBase64URL: false
+          });
+          postprocessDom(container, meta);
+          if (loading) loading.style.display = 'none';
+          fitA4ToViewport();
+          if (initOpts && initOpts.searchQuery) {
+            window.setSearchQuery(initOpts.searchQuery);
+          }
+          if (window.DocBridge && window.DocBridge.onRenderReady) {
+            window.DocBridge.onRenderReady();
+          }
+        } catch (err) {
+          if (loading) loading.textContent = 'Đang chuyển sang chế độ đọc an toàn...';
+          if (window.DocBridge && window.DocBridge.onRenderError) {
+            window.DocBridge.onRenderError(String(err || 'render_error'));
+          }
+        }
+      };
+
+      // Boot: fetch streamed local DOCX directly (0 Base64!) when running inside Android WebView
+      window.bootFromStream = async function (docUrl, initOpts) {
+        try {
+          const resp = await fetch(docUrl);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const buf = await resp.arrayBuffer();
+          await window.renderDocxFromBuffer(buf, initOpts || {});
+        } catch (err) {
+          if (window.DocBridge && window.DocBridge.onRenderError) {
+            window.DocBridge.onRenderError(String(err || 'fetch_error'));
+          }
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

@@ -66,7 +66,17 @@ fun FormatBadgePill(
     val (c1, c2, shortTag) = when (format) {
         DocFormat.PDF -> Triple(Color(0xFFFB7185), Color(0xFFE11D48), "PDF")
         DocFormat.DOCX -> Triple(Color(0xFF3B82F6), Color(0xFF004BE5), "DOC")
-        DocFormat.XLSX, DocFormat.CSV -> Triple(Color(0xFF10B981), Color(0xFF059669), if (format == DocFormat.CSV) "CSV" else "XLS")
+        DocFormat.ODT -> Triple(Color(0xFF3B82F6), Color(0xFF1D4ED8), "ODT")
+        DocFormat.RTF -> Triple(Color(0xFF38BDF8), Color(0xFF0284C7), "RTF")
+        DocFormat.XLSX, DocFormat.XLS, DocFormat.ODS, DocFormat.CSV -> Triple(
+            Color(0xFF10B981),
+            Color(0xFF059669),
+            when (format) {
+                DocFormat.CSV -> "CSV"
+                DocFormat.ODS -> "ODS"
+                else -> "XLS"
+            }
+        )
         DocFormat.PPTX -> Triple(Color(0xFFFB923C), Color(0xFFEA580C), "PPT")
         DocFormat.MARKDOWN -> Triple(Color(0xFF8B5CF6), Color(0xFF6D28D9), "MD")
         DocFormat.TEXT -> Triple(Color(0xFF8B5CF6), Color(0xFF6D28D9), "TXT")

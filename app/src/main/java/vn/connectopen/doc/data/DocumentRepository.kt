@@ -243,20 +243,110 @@ class DocumentRepository(private val context: Context) {
                 outDir = unlockedDir
             )
             val pfd = ParcelFileDescriptor.open(renderFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            val count = pfd.use { fd -> PdfRenderer(fd).use { it.pageCount } }
+            val (count, ratios) = pfd.use { fd ->
+                PdfRenderer(fd).use { r ->
+                    val n = r.pageCount
+                    val aspectList = ArrayList<Float>(minOf(n, 250))
+                    val inspectLimit = minOf(n, 250)
+                    for (i in 0 until inspectLimit) {
+                        val ratio = runCatching {
+                            r.openPage(i).use { p ->
+                                (p.width.toFloat() / p.height.coerceAtLeast(1).toFloat()).coerceIn(0.35f, 2.8f)
+                            }
+                        }.getOrDefault(0.707f)
+                        aspectList.add(ratio)
+                    }
+                    n to aspectList
+                }
+            }
             ParsedDocument.PdfHandle(
                 title = displayName,
                 sizeBytes = sizeBytes,
                 cacheFilePath = file.absolutePath,
                 renderFilePath = renderFile.absolutePath,
                 pageCount = count,
-                wasEncrypted = wasEncrypted
+                wasEncrypted = wasEncrypted,
+                pageAspectRatios = ratios
             ) to wasEncrypted
         }
-        DocFormat.DOCX -> FileInputStream(file).use { DocxParser.parse(it, displayName, sizeBytes) } to false
-        DocFormat.XLSX -> FileInputStream(file).use { SpreadsheetParser.parseXlsx(it, displayName, sizeBytes) } to false
+        DocFormat.DOCX -> {
+            val parsed = runCatching {
+                FileInputStream(file).use { DocxParser.parse(it, displayName, sizeBytes, file.absolutePath) }
+            }.getOrElse {
+                safeFallbackWordDocument(file, displayName, sizeBytes, DocFormat.DOCX)
+            }
+            parsed to false
+        }
+        DocFormat.ODT -> {
+            val parsed = runCatching {
+                FileInputStream(file).use { OdtRtfParser.parseOdt(it, displayName, sizeBytes, file.absolutePath) }
+            }.getOrElse {
+                safeFallbackWordDocument(file, displayName, sizeBytes, DocFormat.ODT)
+            }
+            parsed to false
+        }
+        DocFormat.RTF -> {
+            val parsed = runCatching {
+                FileInputStream(file).use { OdtRtfParser.parseRtf(it, displayName, sizeBytes, file.absolutePath) }
+            }.getOrElse {
+                safeFallbackWordDocument(file, displayName, sizeBytes, DocFormat.RTF)
+            }
+            parsed to false
+        }
+        DocFormat.XLSX -> {
+            val parsed = runCatching {
+                FileInputStream(file).use { SpreadsheetParser.parseXlsx(it, displayName, sizeBytes, file.absolutePath) }
+            }.getOrElse {
+                // Safe Fallback: let SheetJS engine open non-standard/corrupted XLSX directly from disk stream
+                ParsedDocument.SpreadsheetDocument(
+                    title = displayName,
+                    format = DocFormat.XLSX,
+                    sizeBytes = sizeBytes,
+                    sheets = listOf(SpreadsheetSheet(name = "Sheet 1", rows = emptyList(), maxColumns = 0)),
+                    sourceFilePath = file.absolutePath,
+                    useSheetJsEngine = true
+                )
+            }
+            parsed to false
+        }
+        DocFormat.XLS, DocFormat.ODS -> {
+            // Stream directly into bundled SheetJS CE (Apache 2.0) offline engine for true .xls (97-2003) & .ods grids
+            ParsedDocument.SpreadsheetDocument(
+                title = displayName,
+                format = format,
+                sizeBytes = sizeBytes,
+                sheets = listOf(SpreadsheetSheet(name = "Sheet 1", rows = emptyList(), maxColumns = 0)),
+                sourceFilePath = file.absolutePath,
+                useSheetJsEngine = true
+            ) to false
+        }
         DocFormat.CSV -> FileInputStream(file).use { SpreadsheetParser.parseCsv(it, displayName, sizeBytes) } to false
-        DocFormat.PPTX -> FileInputStream(file).use { PptxParser.parse(it, displayName, sizeBytes) } to false
+        DocFormat.PPTX -> {
+            val parsed = runCatching {
+                FileInputStream(file).use { PptxParser.parse(it, displayName, sizeBytes, file.absolutePath) }
+            }.getOrElse {
+                val legacy = runCatching {
+                    FileInputStream(file).use { LegacyOfficeExtractor.parse(it, displayName, sizeBytes) }
+                }.getOrNull()
+                ParsedDocument.PresentationDocument(
+                    title = displayName,
+                    sizeBytes = sizeBytes,
+                    slides = listOf(
+                        PresentationSlide(
+                            number = 1,
+                            title = displayName,
+                            body = legacy?.extractedLines.orEmpty().take(12).map { PresentationParagraph(it) },
+                            tables = emptyList(),
+                            imageKeys = emptyList(),
+                            speakerNotes = ""
+                        )
+                    ),
+                    media = emptyMap(),
+                    sourceFilePath = file.absolutePath
+                )
+            }
+            parsed to false
+        }
         DocFormat.MARKDOWN, DocFormat.TEXT -> FileInputStream(file).use {
             PlainTextParser.parse(it, displayName, format, sizeBytes)
         } to false
@@ -268,10 +358,31 @@ class DocumentRepository(private val context: Context) {
         } to false
     }
 
+    private fun safeFallbackWordDocument(
+        file: File,
+        displayName: String,
+        sizeBytes: Long,
+        fmt: DocFormat
+    ): ParsedDocument.WordDocument {
+        val lines = runCatching {
+            FileInputStream(file).use { LegacyOfficeExtractor.parse(it, displayName, sizeBytes).extractedLines }
+        }.getOrDefault(emptyList())
+        return ParsedDocument.WordDocument(
+            title = displayName,
+            sizeBytes = sizeBytes,
+            blocks = lines.map { WordBlock.Paragraph(runs = listOf(WordRun(it))) },
+            outline = emptyList(),
+            media = emptyMap(),
+            sourceFilePath = file.absolutePath,
+            docFormat = fmt,
+            usedSafeFallback = true
+        )
+    }
+
     private fun refineFormatByMagicBytes(file: File, initial: DocFormat): DocFormat {
         val header = ByteArray(8)
         val read = runCatching { FileInputStream(file).use { it.read(header) } }.getOrDefault(0)
-        if (read >= 4) {
+        if (read >= 5) {
             if (header[0] == '%'.code.toByte() &&
                 header[1] == 'P'.code.toByte() &&
                 header[2] == 'D'.code.toByte() &&
@@ -279,8 +390,16 @@ class DocumentRepository(private val context: Context) {
             ) {
                 return DocFormat.PDF
             }
+            if (header[0] == '{'.code.toByte() &&
+                header[1] == '\\'.code.toByte() &&
+                header[2] == 'r'.code.toByte() &&
+                header[3] == 't'.code.toByte() &&
+                header[4] == 'f'.code.toByte()
+            ) {
+                return DocFormat.RTF
+            }
             if (header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() && header[2] == 3.toByte()) {
-                if (initial == DocFormat.LEGACY_OFFICE) {
+                if (initial == DocFormat.LEGACY_OFFICE || initial == DocFormat.XLS) {
                     val lower = file.name.lowercase()
                     return when {
                         lower.endsWith(".doc") -> DocFormat.DOCX

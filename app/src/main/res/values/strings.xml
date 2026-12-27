@@ -126,6 +126,9 @@
     <string name="error_open_document">Không thể đọc tệp này. Vui lòng kiểm tra lại định dạng hoặc quyền truy cập.</string>
     <string name="search_in_doc">Tìm trong tài liệu</string>
     <string name="search_in_doc_hint">Nhập từ khóa cần tìm...</string>
+    <string name="search_prev">Kết quả trước</string>
+    <string name="search_next">Kết quả tiếp</string>
+    <string name="safe_mode_badge">An toàn</string>
     <string name="pdf_search_hits_title">Tìm thấy ở %1$d trang:</string>
     <string name="pdf_search_page_chip">Trang %1$d</string>
     <string name="reader_options">Tùy chỉnh hiển thị</string>
@@ -171,7 +174,7 @@
     <string name="tool_excel_csv_sub">Xuất bảng UTF-8 mở chuẩn tiếng Việt</string>
     <string name="tool_tts_print_title">Đọc TTS &amp; In A4</string>
     <string name="tool_tts_print_sub">Nghe offline tiếng Việt hoặc In máy in</string>
-    <string name="oss_engine_footer">Lõi mã nguồn mở chuẩn Play: Android PdfRenderer · PDFBox-Android (Apache 2.0) · OpenXML Kotlin</string>
+    <string name="oss_engine_footer">Lõi mã nguồn mở chuẩn Play: PdfRenderer · PDFBox-Android · docx-preview · SheetJS CE · OpenXML · Tinos/Carlito</string>
 
     <string name="split_dialog_title">Tách trang PDF</string>
     <string name="split_dialog_hint">Nhập trang hoặc khoảng trang (vd: 1-3 hoặc 2,4)</string>

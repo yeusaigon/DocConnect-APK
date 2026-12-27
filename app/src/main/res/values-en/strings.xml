@@ -124,6 +124,9 @@
     <string name="error_open_document">Unable to read this file. Please check the format or access permission.</string>
     <string name="search_in_doc">Find in document</string>
     <string name="search_in_doc_hint">Type keyword to find...</string>
+    <string name="search_prev">Previous match</string>
+    <string name="search_next">Next match</string>
+    <string name="safe_mode_badge">Safe mode</string>
     <string name="pdf_search_hits_title">Found on %1$d pages:</string>
     <string name="pdf_search_page_chip">Page %1$d</string>
     <string name="reader_options">Display options</string>
@@ -169,7 +172,7 @@
     <string name="tool_excel_csv_sub">UTF-8 BOM export for clean diacritics</string>
     <string name="tool_tts_print_title">Read Aloud &amp; Print A4</string>
     <string name="tool_tts_print_sub">Offline TTS voice or wireless Print</string>
-    <string name="oss_engine_footer">Play-safe open-source core: Android PdfRenderer · PDFBox-Android (Apache 2.0) · OpenXML Kotlin</string>
+    <string name="oss_engine_footer">Play-safe open-source core: PdfRenderer · PDFBox-Android · docx-preview · SheetJS CE · OpenXML · Tinos/Carlito</string>
 
     <string name="split_dialog_title">Split PDF Pages</string>
     <string name="split_dialog_hint">Enter page or range (e.g. 1-3 or 2,4)</string>

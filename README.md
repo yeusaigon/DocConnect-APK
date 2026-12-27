@@ -6,18 +6,20 @@ Thuộc hệ sinh thái **Connect Open** (`vn.connectopen.doc`) — Tác giả: 
 
 ---
 
-## Điểm mới nổi bật trong `v4.0.0`
+## Điểm mới nổi bật trong `v5.0.0` (Hybrid Open-Source Pro Engine)
 
-- **Trình kết xuất Rich Office (1A · 100% Offline):**
-  - **Word (`.docx`):** Khung trang giấy A4 nổi khối bóng đổ, giữ nguyên màu chữ, highlight, thụt lề, căn đều 2 bên, bảng gộp ô có màu + chuyển 1 chạm **Trang A4 ↔ Di động**.
-  - **Excel (`.xlsx` / `.csv`):** Giữ màu nền & chữ từ `styles.xml`, gộp ô (`mergeCells`), độ rộng cột thực tế, căn phải số, báo đỏ số âm, thanh công thức **`fx`** & tab sheet đáy.
-  - **PowerPoint (`.pptx`):** Khung Slide đúng tỷ lệ **`16:9` / `4:3`**, màu nền & tọa độ thật của khung chữ/ảnh, ghi chú diễn giả & dải chọn nhanh slide.
-- **Auto-Hide Header & Giao diện Thương mại:** TopBar tự trượt ẩn khi cuộn ở cả Thư viện (`enterAlwaysScrollBehavior`) và Trình đọc; tự đổi màu nhấn theo từng loại tài liệu (Đỏ PDF · Cobalt Word · Lục bảo Excel · Cam Slide · Tím Text); icon tệp gradient gập góc.
-- **Nhận diện chính xác 4 nhóm thiết bị (`androidx.window:window:1.3.0`):**
-  - **Điện thoại dọc / xoay ngang:** Không ép Drawer khi xoay ngang; tự chuyển lưới 2 cột và đọc toàn màn hình.
-  - **Máy gập (Foldable):** Chia 2 khung né đúng đường bản lề dọc (`Book`) và chế độ đặt bàn (`Tabletop` nửa trên chiếu slide, nửa dưới điều khiển & ghi chú).
-  - **Máy tính bảng (Tablet):** Thanh **Navigation Rail gọn `72dp`** + 2 khung `35% / 65%`.
-- **Trang Công cụ thiết kế lại hoàn toàn (17 công cụ 100% offline, không mô tả thừa):** Ảnh→PDF, Office→PDF, PDF→PNG/TXT, Excel→CSV/PDF, Gộp PDF, Tách trang, **Xoay trang 90°/180°/270°**, **Đóng dấu Watermark tiếng Việt**, **Đánh số trang**, **Nén nhẹ PDF**, **Khóa mật khẩu AES-128**, **Gỡ mật khẩu**, **Trích ảnh từ Office (.zip)**, Đọc TTS & In A4.
+- **Word chuẩn văn bản hành chính Việt Nam (`.docx`, `.odt`, `.rtf`):**
+  - Tích hợp lõi mã nguồn mở **`docx-preview` (Apache 2.0)** + **`JSZip`** chạy 100% offline qua luồng cục bộ (0 Base64, không phình RAM) kết hợp 3 bản vá chuyên sâu cho văn bản Việt Nam: hiển thị sắc nét đường gạch ngang VML `<v:line>` dưới Quốc hiệu/Tiêu đề, giữ đúng vị trí ảnh nổi `<wp:anchor>` và căn chuẩn bảng không viền / bảng chữ ký `<w:tblInd>`.
+  - Đóng gói bộ font tiếng Việt mã nguồn mở khớp 1:1 kích thước MS Office (**Tinos** = *Times New Roman*, **Carlito** = *Calibri*, **Arimo** = *Arial*), chuyển nhanh **Trang A4 ↔ Di động**, bấm **Mục lục nhảy thẳng tới đoạn**, **Tìm kiếm có đếm `1/N` & nút ▲/▼**.
+  - Bổ sung trình đọc định dạng thật cho **`.odt`** và **`.rtf`** (hỗ trợ đầy đủ Unicode tiếng Việt).
+- **Excel chuyên sâu (`.xlsx`, `.xls`, `.ods`, `.csv`):**
+  - Giải mã đầy đủ **màu chủ đề `xl/theme/theme1.xml` + HLS `tint` + bảng màu `indexed`**, **định dạng số `numFmt`** (`#,##0`, `0.0%`, tiền tệ `₫`, ngày/giờ), **viền ô**, **tự xuống dòng `wrapText`**, chiều cao dòng, ẩn hàng/cột, hiển thị **công thức gốc (`=SUM(...)`) trên thanh `fx`**, và tải phân trang mượt cho bảng tính lớn **>5.000 dòng**.
+  - Tích hợp **SheetJS CE (Apache 2.0)** chạy 100% offline đọc bảng tính thật cho file cũ **`.xls` (97–2003)** và **`.ods`**.
+- **PowerPoint chuẩn bố cục (`.pptx`):**
+  - Kế thừa đầy đủ **`SlideMaster` → `SlideLayout` → `Slide` + `theme1.xml`** (`schemeClr` + `tint`/`shade`/`lumMod`), nền gradient/ảnh nền, nhóm hình `<p:grpSp>`, vẽ **bảng có màu (`a:tbl`)** và **hình khối SVG (mũi tên, đường kẻ, hình học)** trên khung tỷ lệ cố định `960×540` tự co giãn theo màn hình.
+- **Gia cố độ ổn định toàn hệ thống:**
+  - Chuyển sang **stream tệp & ảnh trực tiếp từ đĩa cache** (`shouldInterceptRequest`), dọn sạch vòng đời `WebView.destroy()`, đọc sẵn tỷ lệ từng trang PDF ngang/dọc không nhảy khung khi cuộn, và cơ chế **Safe Fallback** tự phục hồi khi gặp file XML hỏng.
+- **Giữ trọn sức mạnh từ v3–v4:** Logo `Doc Lens`, Menu 3 gạch + Navigation Rail `72dp` trên Tablet, nhận diện 4 nhóm thiết bị (`androidx.window 1.3.0`), Auto-Hide Header, **17 công cụ PDF/Office offline**.
 
 ---
 

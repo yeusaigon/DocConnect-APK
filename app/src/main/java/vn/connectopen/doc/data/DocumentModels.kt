@@ -3,7 +3,11 @@ package vn.connectopen.doc.data
 enum class DocFormat(val badge: String) {
     PDF("PDF"),
     DOCX("DOCX"),
+    ODT("ODT"),
+    RTF("RTF"),
     XLSX("XLSX"),
+    XLS("XLS"),
+    ODS("ODS"),
     CSV("CSV"),
     PPTX("PPTX"),
     TEXT("TXT"),
@@ -85,7 +89,8 @@ sealed interface ParsedDocument {
         val cacheFilePath: String,
         val renderFilePath: String,
         val pageCount: Int,
-        val wasEncrypted: Boolean = false
+        val wasEncrypted: Boolean = false,
+        val pageAspectRatios: List<Float> = emptyList()
     ) : ParsedDocument {
         override val format: DocFormat = DocFormat.PDF
     }
@@ -95,23 +100,29 @@ sealed interface ParsedDocument {
         override val sizeBytes: Long,
         val blocks: List<WordBlock>,
         val outline: List<DocHeading>,
-        val media: Map<String, ByteArray>
+        val media: Map<String, ByteArray>,
+        val sourceFilePath: String? = null,
+        val docFormat: DocFormat = DocFormat.DOCX,
+        val usedSafeFallback: Boolean = false
     ) : ParsedDocument {
-        override val format: DocFormat = DocFormat.DOCX
+        override val format: DocFormat = docFormat
     }
 
     data class SpreadsheetDocument(
         override val title: String,
         override val format: DocFormat,
         override val sizeBytes: Long,
-        val sheets: List<SpreadsheetSheet>
+        val sheets: List<SpreadsheetSheet>,
+        val sourceFilePath: String? = null,
+        val useSheetJsEngine: Boolean = false
     ) : ParsedDocument
 
     data class PresentationDocument(
         override val title: String,
         override val sizeBytes: Long,
         val slides: List<PresentationSlide>,
-        val media: Map<String, ByteArray>
+        val media: Map<String, ByteArray>,
+        val sourceFilePath: String? = null
     ) : ParsedDocument {
         override val format: DocFormat = DocFormat.PPTX
     }
@@ -178,7 +189,9 @@ sealed interface WordBlock {
 
     data class Table(
         val rows: List<List<String>>,
-        val richRows: List<List<WordTableCell>> = emptyList()
+        val richRows: List<List<WordTableCell>> = emptyList(),
+        val hasBorders: Boolean = true,
+        val indentPt: Float = 0f
     ) : WordBlock
 
     data class Image(
@@ -198,7 +211,15 @@ data class SpreadsheetCellStyle(
     val textColorHex: String? = null,
     val bold: Boolean = false,
     val italic: Boolean = false,
+    val underline: Boolean = false,
     val align: String = "left",
+    val vAlign: String = "middle",
+    val wrapText: Boolean = false,
+    val fontSizePt: Float? = null,
+    val borderTop: String? = null,
+    val borderRight: String? = null,
+    val borderBottom: String? = null,
+    val borderLeft: String? = null,
     val isNumber: Boolean = false
 )
 
@@ -216,7 +237,12 @@ data class SpreadsheetSheet(
     val truncated: Boolean = false,
     val colWidthsChars: List<Float> = emptyList(),
     val merges: List<SpreadsheetMerge> = emptyList(),
-    val cellStyles: Map<Long, SpreadsheetCellStyle> = emptyMap()
+    val cellStyles: Map<Long, SpreadsheetCellStyle> = emptyMap(),
+    val formulas: Map<Long, String> = emptyMap(),
+    val rowHeightsPt: Map<Int, Float> = emptyMap(),
+    val hiddenRows: Set<Int> = emptySet(),
+    val hiddenCols: Set<Int> = emptySet(),
+    val hasExplicitStyles: Boolean = false
 ) {
     companion object {
         fun cellKey(row: Int, col: Int): Long = (row.toLong() shl 20) or (col.toLong() and 0xFFFFFL)
@@ -227,9 +253,21 @@ data class PresentationParagraph(
     val text: String,
     val level: Int = 0,
     val isBold: Boolean = false,
+    val isItalic: Boolean = false,
     val colorHex: String? = null,
     val fontSizePt: Float? = null,
-    val align: String = "left"
+    val align: String = "left",
+    val bulletChar: String = ""
+)
+
+data class SlideTableCell(
+    val text: String,
+    val fillHex: String? = null,
+    val textColorHex: String? = null,
+    val bold: Boolean = false,
+    val align: String = "left",
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1
 )
 
 data class SlideElement(
@@ -238,9 +276,14 @@ data class SlideElement(
     val widthFrac: Float,
     val heightFrac: Float,
     val fillHex: String? = null,
+    val gradientCss: String? = null,
     val borderHex: String? = null,
+    val borderWidthPx: Float = 1f,
+    val shapePreset: String = "rect",
+    val rotationDeg: Float = 0f,
     val paragraphs: List<PresentationParagraph> = emptyList(),
-    val imageKey: String? = null
+    val imageKey: String? = null,
+    val tableRows: List<List<SlideTableCell>> = emptyList()
 )
 
 data class PresentationSlide(
@@ -252,5 +295,7 @@ data class PresentationSlide(
     val speakerNotes: String,
     val aspectRatio: Float = 16f / 9f,
     val backgroundHex: String? = null,
+    val backgroundGradientCss: String? = null,
+    val backgroundImageKey: String? = null,
     val elements: List<SlideElement> = emptyList()
 )

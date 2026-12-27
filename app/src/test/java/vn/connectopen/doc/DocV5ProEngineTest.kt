@@ -1,0 +1,326 @@
+package vn.connectopen.doc
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import vn.connectopen.doc.data.DocFormat
+import vn.connectopen.doc.data.DocxParser
+import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.OdtRtfParser
+import vn.connectopen.doc.data.PptxParser
+import vn.connectopen.doc.data.RichOfficeHtmlRenderer
+import vn.connectopen.doc.data.SpreadsheetParser
+import vn.connectopen.doc.data.SpreadsheetSheet
+import vn.connectopen.doc.data.TextNormalizeUtils
+import vn.connectopen.doc.data.WordAlign
+import vn.connectopen.doc.data.WordBlock
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class DocV5ProEngineTest {
+
+    private fun createZip(entries: Map<String, ByteArray>): ByteArray {
+        val bos = ByteArrayOutputStream()
+        ZipOutputStream(bos).use { zos ->
+            for ((path, data) in entries) {
+                zos.putNextEntry(ZipEntry(path))
+                zos.write(data)
+                zos.closeEntry()
+            }
+        }
+        return bos.toByteArray()
+    }
+
+    @Test
+    fun formatDetection_supportsOdtRtfXlsOdsAndMatchesLibraryFilters() {
+        assertEquals(DocFormat.ODT, TextNormalizeUtils.detectFormat("cong-van.odt", null))
+        assertEquals(DocFormat.RTF, TextNormalizeUtils.detectFormat("phieu.rtf", null))
+        assertEquals(DocFormat.XLS, TextNormalizeUtils.detectFormat("bang-luong-97.xls", null))
+        assertEquals(DocFormat.ODS, TextNormalizeUtils.detectFormat("thong-ke.ods", null))
+
+        assertTrue(TextNormalizeUtils.matchesFilter(DocFormat.ODT, LibraryFilter.WORD))
+        assertTrue(TextNormalizeUtils.matchesFilter(DocFormat.RTF, LibraryFilter.WORD))
+        assertTrue(TextNormalizeUtils.matchesFilter(DocFormat.XLS, LibraryFilter.EXCEL))
+        assertTrue(TextNormalizeUtils.matchesFilter(DocFormat.ODS, LibraryFilter.EXCEL))
+    }
+
+    @Test
+    fun wordParserAndRenderer_detectsBorderlessAdminTableIndentAndZeroBase64MediaStream() {
+        val docXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                        xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <w:body>
+                <w:tbl>
+                  <w:tblPr>
+                    <w:tblW w:w="9746" w:type="dxa"/>
+                    <w:tblInd w:w="5637" w:type="dxa"/>
+                  </w:tblPr>
+                  <w:tr>
+                    <w:tc><w:tcPr><w:tcBorders/></w:tcPr><w:p><w:r><w:t>T/M CHI BỘ</w:t></w:r></w:p></w:tc>
+                  </w:tr>
+                </w:tbl>
+                <w:p>
+                  <w:r>
+                    <w:drawing><a:blip r:embed="rIdImg1"/></w:drawing>
+                  </w:r>
+                </w:p>
+              </w:body>
+            </w:document>
+        """.trimIndent()
+        val relsXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rIdImg1" Target="media/photo1.jpeg"/>
+            </Relationships>
+        """.trimIndent()
+        val zip = createZip(
+            mapOf(
+                "word/document.xml" to docXml.toByteArray(Charsets.UTF_8),
+                "word/_rels/document.xml.rels" to relsXml.toByteArray(Charsets.UTF_8),
+                "word/media/photo1.jpeg" to byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+            )
+        )
+        val parsed = DocxParser.parse(ByteArrayInputStream(zip), "chi_uy.docx", zip.size.toLong(), "/tmp/chi_uy.docx")
+        val tbl = parsed.blocks[0] as WordBlock.Table
+        assertFalse(tbl.hasBorders)
+        assertEquals(281.85f, tbl.indentPt, 0.2f)
+        assertEquals("/tmp/chi_uy.docx", parsed.sourceFilePath)
+
+        val html = RichOfficeHtmlRenderer.renderWordHtml(parsed, a4PageMode = true, darkCanvas = false, sepiaCanvas = false, fontSizeSp = 15f, searchQuery = "")
+        assertTrue(html.contains("table class=\"borderless\""))
+        assertTrue(html.contains("margin-left:282pt"))
+        assertTrue(html.contains("https://offline.docconnect.local/media/word%2Fmedia%2Fphoto1.jpeg"))
+        assertFalse(html.contains("data:image/jpeg;base64"))
+    }
+
+    @Test
+    fun excelParserV5_resolvesThemeTintNumFmtFormulasBordersWrapAndLargeRows() {
+        val themeXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+              <a:themeElements>
+                <a:clrScheme name="Office">
+                  <a:dk1><a:srgbClr val="000000"/></a:dk1>
+                  <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+                  <a:dk2><a:srgbClr val="1F497D"/></a:dk2>
+                  <a:lt2><a:srgbClr val="EEECE1"/></a:lt2>
+                  <a:accent1><a:srgbClr val="0055CC"/></a:accent1>
+                </a:clrScheme>
+              </a:themeElements>
+            </a:theme>
+        """.trimIndent()
+        val stylesXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <numFmts count="2">
+                <numFmt numFmtId="164" formatCode="#,##0 &quot;₫&quot;"/>
+                <numFmt numFmtId="165" formatCode="0.0%"/>
+              </numFmts>
+              <fonts count="2">
+                <font><sz val="11"/></font>
+                <font><b/><sz val="12"/><color theme="0"/></font>
+              </fonts>
+              <fills count="3">
+                <fill><patternFill patternType="none"/></fill>
+                <fill><patternFill patternType="gray125"/></fill>
+                <fill><patternFill patternType="solid"><fgColor theme="4" tint="0.4"/></patternFill></fill>
+              </fills>
+              <borders count="2">
+                <border/>
+                <border><bottom style="medium"><color rgb="FF0F172A"/></bottom></border>
+              </borders>
+              <cellXfs count="4">
+                <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+                <xf numFmtId="0" fontId="1" fillId="2" borderId="1"><alignment horizontal="center" wrapText="1"/></xf>
+                <xf numFmtId="164" fontId="0" fillId="0" borderId="0"/>
+                <xf numFmtId="165" fontId="0" fillId="0" borderId="0"/>
+              </cellXfs>
+            </styleSheet>
+        """.trimIndent()
+
+        val rowsXml = buildString {
+            append("""<row r="1" ht="28"><c r="A1" t="inlineStr" s="1"><is><t>TỔNG THU</t></is></c><c r="B1" t="inlineStr" s="1"><is><t>TỶ LỆ</t></is></c></row>""")
+            append("""<row r="2"><c r="A2" s="2"><f>SUM(A3:A10)</f><v>483029540</v></c><c r="B2" s="3"><v>0.125</v></c></row>""")
+            for (r in 3..520) {
+                append("""<row r="$r"><c r="A$r"><v>$r</v></c></row>""")
+            }
+        }
+        val sheetXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <sheetData>$rowsXml</sheetData>
+            </worksheet>
+        """.trimIndent()
+
+        val zip = createZip(
+            mapOf(
+                "xl/theme/theme1.xml" to themeXml.toByteArray(Charsets.UTF_8),
+                "xl/styles.xml" to stylesXml.toByteArray(Charsets.UTF_8),
+                "xl/worksheets/sheet1.xml" to sheetXml.toByteArray(Charsets.UTF_8)
+            )
+        )
+        val doc = SpreadsheetParser.parseXlsx(ByteArrayInputStream(zip), "tai_chinh.xlsx", zip.size.toLong())
+        val sheet = doc.sheets[0]
+        assertEquals(520, sheet.rows.size)
+        assertEquals("483,029,540 ₫", sheet.rows[1][0])
+        assertEquals("12.5%", sheet.rows[1][1])
+        assertEquals("=SUM(A3:A10)", sheet.formulas[SpreadsheetSheet.cellKey(1, 0)])
+
+        val headerStyle = sheet.cellStyles[SpreadsheetSheet.cellKey(0, 0)]
+        assertNotNull(headerStyle)
+        assertNotNull(headerStyle?.fillHex) // resolved from theme=4 + tint=0.4!
+        assertTrue(headerStyle?.wrapText == true)
+        assertEquals("1.5px solid #0F172A", headerStyle?.borderBottom)
+
+        val html = RichOfficeHtmlRenderer.renderSpreadsheetHtml(sheet, darkCanvas = false, freezeHeader = true, searchQuery = "")
+        assertTrue(html.contains("483,029,540 ₫"))
+        assertTrue(html.contains("=SUM(A3:A10)"))
+        assertTrue(html.contains("class=\"deferred\""))
+        assertTrue(html.contains("showMoreRows()"))
+    }
+
+    @Test
+    fun pptxParserV5_inheritsSlideLayoutPlaceholderBoundsThemeGradientAndRendersSlideTables() {
+        val themeXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+              <a:themeElements>
+                <a:clrScheme name="Connect">
+                  <a:dk1><a:srgbClr val="0F172A"/></a:dk1>
+                  <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+                  <a:dk2><a:srgbClr val="1E3A8A"/></a:dk2>
+                  <a:lt2><a:srgbClr val="F8FAFC"/></a:lt2>
+                  <a:accent1><a:srgbClr val="004BE5"/></a:accent1>
+                </a:clrScheme>
+              </a:themeElements>
+            </a:theme>
+        """.trimIndent()
+        val masterXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <p:sldMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                         xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+              <p:cSld>
+                <p:bg><p:bgPr><a:gradFill><a:gsLst><a:gs pos="0"><a:schemeClr val="dk2"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent1"/></a:gs></a:gsLst><a:lin ang="2700000"/></a:gradFill></p:bgPr></p:bg>
+                <p:spTree/>
+              </p:cSld>
+            </p:sldMaster>
+        """.trimIndent()
+        val layoutXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <p:sldLayout xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                         xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+              <p:cSld>
+                <p:spTree>
+                  <p:sp>
+                    <p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+                    <p:spPr><a:xfrm><a:off x="609600" y="342900"/><a:ext cx="10972800" cy="1028700"/></a:xfrm></p:spPr>
+                  </p:sp>
+                </p:spTree>
+              </p:cSld>
+            </p:sldLayout>
+        """.trimIndent()
+        val layoutRels = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Target="../slideMasters/slideMaster1.xml"/>
+            </Relationships>
+        """.trimIndent()
+        // Note: Slide 1 title shape has NO <a:xfrm> — it MUST inherit bounds from slideLayout1.xml!
+        val slide1Xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                   xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+              <p:cSld>
+                <p:spTree>
+                  <p:sp>
+                    <p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+                    <p:spPr/>
+                    <p:txBody><a:p><a:r><a:rPr b="1"><a:schemeClr val="lt1"/></a:rPr><a:t>Kế thừa Layout thành công</a:t></a:r></a:p></p:txBody>
+                  </p:sp>
+                  <p:graphicFrame>
+                    <p:xfrm><a:off x="609600" y="1800000"/><a:ext cx="9000000" cy="2400000"/></p:xfrm>
+                    <a:graphic><a:graphicData><a:tbl>
+                      <a:tr><a:tc><a:txBody><a:p><a:r><a:t>Chỉ tiêu</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>Giá trị</a:t></a:r></a:p></a:txBody></a:tc></a:tr>
+                      <a:tr><a:tc><a:txBody><a:p><a:r><a:t>Doanh thu</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>483 triệu</a:t></a:r></a:p></a:txBody></a:tc></a:tr>
+                    </a:tbl></a:graphicData></a:graphic>
+                  </p:graphicFrame>
+                </p:spTree>
+              </p:cSld>
+            </p:sld>
+        """.trimIndent()
+        val slide1Rels = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Target="../slideLayouts/slideLayout1.xml"/>
+            </Relationships>
+        """.trimIndent()
+
+        val zip = createZip(
+            mapOf(
+                "ppt/theme/theme1.xml" to themeXml.toByteArray(Charsets.UTF_8),
+                "ppt/slideMasters/slideMaster1.xml" to masterXml.toByteArray(Charsets.UTF_8),
+                "ppt/slideLayouts/slideLayout1.xml" to layoutXml.toByteArray(Charsets.UTF_8),
+                "ppt/slideLayouts/_rels/slideLayout1.xml.rels" to layoutRels.toByteArray(Charsets.UTF_8),
+                "ppt/slides/slide1.xml" to slide1Xml.toByteArray(Charsets.UTF_8),
+                "ppt/slides/_rels/slide1.xml.rels" to slide1Rels.toByteArray(Charsets.UTF_8)
+            )
+        )
+        val parsed = PptxParser.parse(ByteArrayInputStream(zip), "master_deck.pptx", zip.size.toLong())
+        val slide = parsed.slides[0]
+        assertTrue(slide.backgroundGradientCss?.contains("linear-gradient") == true)
+        assertEquals(2, slide.elements.size) // inherited title + table
+        assertEquals(2, slide.elements[1].tableRows.size)
+
+        val html = RichOfficeHtmlRenderer.renderSlideHtml(slide, parsed.media, darkStage = false)
+        assertTrue(html.contains("Kế thừa Layout thành công"))
+        assertTrue(html.contains("<table>"))
+        assertTrue(html.contains("483 triệu"))
+        assertTrue(html.contains("linear-gradient"))
+    }
+
+    @Test
+    fun odtAndRtfParsers_decodeVietnameseUnicodeFormattingAndTables() {
+        val odtContent = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <office:document-content
+                xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+                xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+                xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+                xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+                xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+              <office:automatic-styles>
+                <style:style style:name="P1"><style:paragraph-properties fo:text-align="center"/></style:style>
+                <style:style style:name="T1"><style:text-properties fo:font-weight="bold"/></style:style>
+              </office:automatic-styles>
+              <office:body><office:text>
+                <text:h text:outline-level="1" text:style-name="P1"><text:span text:style-name="T1">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</text:span></text:h>
+                <table:table><table:table-row><table:table-cell><text:p>Ô 1</text:p></table:table-cell><table:table-cell><text:p>Ô 2</text:p></table:table-cell></table:table-row></table:table>
+              </office:text></office:body>
+            </office:document-content>
+        """.trimIndent()
+        val odtZip = createZip(mapOf("content.xml" to odtContent.toByteArray(Charsets.UTF_8)))
+        val odtDoc = OdtRtfParser.parseOdt(ByteArrayInputStream(odtZip), "mau.odt", odtZip.size.toLong())
+        assertEquals(DocFormat.ODT, odtDoc.format)
+        val odtH1 = odtDoc.blocks[0] as WordBlock.Paragraph
+        assertEquals(WordAlign.CENTER, odtH1.align)
+        assertTrue(odtH1.runs[0].bold)
+        assertEquals(1, odtDoc.outline.size)
+        val odtTbl = odtDoc.blocks[1] as WordBlock.Table
+        assertEquals(listOf("Ô 1", "Ô 2"), odtTbl.rows[0])
+
+        val rtfRaw = """{\rtf1\ansi{\fonttbl{\f0 Times New Roman;}}\qc\b C\u7897?ng h\u242?a Vi\u7879?t Nam\b0\par\ql N\u7897?i dung chi ti\u7871?t\par}"""
+        val rtfDoc = OdtRtfParser.parseRtf(ByteArrayInputStream(rtfRaw.toByteArray(Charsets.ISO_8859_1)), "mau.rtf", rtfRaw.length.toLong())
+        assertEquals(DocFormat.RTF, rtfDoc.format)
+        val rtfP0 = rtfDoc.blocks[0] as WordBlock.Paragraph
+        assertEquals(WordAlign.CENTER, rtfP0.align)
+        assertEquals("Cộng hòa Việt Nam", rtfP0.plainText)
+        assertTrue(rtfP0.runs[0].bold)
+        assertEquals("Nội dung chi tiết", (rtfDoc.blocks[1] as WordBlock.Paragraph).plainText)
+    }
+}

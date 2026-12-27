@@ -100,8 +100,8 @@ fun LibraryScreen(
 
     val allCount = state.recentDocs.size
     val pdfCount = state.recentDocs.count { it.format == DocFormat.PDF }
-    val wordCount = state.recentDocs.count { it.format == DocFormat.DOCX }
-    val excelCount = state.recentDocs.count { it.format == DocFormat.XLSX || it.format == DocFormat.CSV }
+    val wordCount = state.recentDocs.count { it.format == DocFormat.DOCX || it.format == DocFormat.ODT || it.format == DocFormat.RTF }
+    val excelCount = state.recentDocs.count { it.format == DocFormat.XLSX || it.format == DocFormat.XLS || it.format == DocFormat.ODS || it.format == DocFormat.CSV }
     val slideCount = state.recentDocs.count { it.format == DocFormat.PPTX }
     val otherCount = (allCount - pdfCount - wordCount - excelCount - slideCount).coerceAtLeast(0)
 

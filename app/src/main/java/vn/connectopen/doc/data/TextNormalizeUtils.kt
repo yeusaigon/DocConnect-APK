@@ -83,24 +83,32 @@ object TextNormalizeUtils {
         when (ext) {
             "pdf" -> return DocFormat.PDF
             "docx", "docm" -> return DocFormat.DOCX
+            "odt" -> return DocFormat.ODT
+            "rtf" -> return DocFormat.RTF
             "xlsx", "xlsm" -> return DocFormat.XLSX
+            "xls" -> return DocFormat.XLS
+            "ods" -> return DocFormat.ODS
             "csv", "tsv" -> return DocFormat.CSV
             "pptx", "pptm" -> return DocFormat.PPTX
             "md", "markdown" -> return DocFormat.MARKDOWN
             "txt", "log", "json", "xml", "yaml", "yml" -> return DocFormat.TEXT
-            "doc", "xls", "ppt" -> return DocFormat.LEGACY_OFFICE
+            "doc", "ppt" -> return DocFormat.LEGACY_OFFICE
         }
 
         val mime = mimeType?.lowercase(Locale.ROOT)?.substringBefore(';')?.trim().orEmpty()
         return when (mime) {
             "application/pdf" -> DocFormat.PDF
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> DocFormat.DOCX
+            "application/vnd.oasis.opendocument.text" -> DocFormat.ODT
+            "application/rtf", "text/rtf" -> DocFormat.RTF
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> DocFormat.XLSX
+            "application/vnd.ms-excel" -> DocFormat.XLS
+            "application/vnd.oasis.opendocument.spreadsheet" -> DocFormat.ODS
             "text/csv", "text/comma-separated-values", "application/csv", "text/tab-separated-values" -> DocFormat.CSV
             "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> DocFormat.PPTX
             "text/markdown" -> DocFormat.MARKDOWN
             "text/plain", "application/json", "text/xml", "application/xml" -> DocFormat.TEXT
-            "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint" -> DocFormat.LEGACY_OFFICE
+            "application/msword", "application/vnd.ms-powerpoint" -> DocFormat.LEGACY_OFFICE
             else -> DocFormat.UNKNOWN
         }
     }
@@ -111,8 +119,8 @@ object TextNormalizeUtils {
     fun matchesFilter(format: DocFormat, filter: LibraryFilter): Boolean = when (filter) {
         LibraryFilter.ALL -> true
         LibraryFilter.PDF -> format == DocFormat.PDF
-        LibraryFilter.WORD -> format == DocFormat.DOCX
-        LibraryFilter.EXCEL -> format == DocFormat.XLSX || format == DocFormat.CSV
+        LibraryFilter.WORD -> format == DocFormat.DOCX || format == DocFormat.ODT || format == DocFormat.RTF
+        LibraryFilter.EXCEL -> format == DocFormat.XLSX || format == DocFormat.XLS || format == DocFormat.ODS || format == DocFormat.CSV
         LibraryFilter.SLIDES -> format == DocFormat.PPTX
         LibraryFilter.OTHER -> format == DocFormat.TEXT ||
             format == DocFormat.MARKDOWN ||

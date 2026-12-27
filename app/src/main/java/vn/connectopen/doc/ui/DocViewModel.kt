@@ -909,7 +909,11 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         val mime = when (entry.format) {
             DocFormat.PDF -> "application/pdf"
             DocFormat.DOCX -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            DocFormat.ODT -> "application/vnd.oasis.opendocument.text"
+            DocFormat.RTF -> "application/rtf"
             DocFormat.XLSX -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            DocFormat.XLS -> "application/vnd.ms-excel"
+            DocFormat.ODS -> "application/vnd.oasis.opendocument.spreadsheet"
             DocFormat.CSV -> "text/csv"
             DocFormat.PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             DocFormat.MARKDOWN -> "text/markdown"
@@ -1156,7 +1160,11 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                 val mime = when (entry.format) {
                     DocFormat.PDF -> "application/pdf"
                     DocFormat.DOCX -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    DocFormat.ODT -> "application/vnd.oasis.opendocument.text"
+                    DocFormat.RTF -> "application/rtf"
                     DocFormat.XLSX -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    DocFormat.XLS -> "application/vnd.ms-excel"
+                    DocFormat.ODS -> "application/vnd.oasis.opendocument.spreadsheet"
                     DocFormat.CSV -> "text/csv"
                     DocFormat.PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
                     DocFormat.MARKDOWN -> "text/markdown"

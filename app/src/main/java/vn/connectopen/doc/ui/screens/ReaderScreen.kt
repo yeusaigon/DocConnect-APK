@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
@@ -84,6 +86,7 @@ import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.components.ConciseBanner
+import vn.connectopen.doc.ui.components.OfflineWebViewController
 import vn.connectopen.doc.ui.screens.readers.PdfReaderPane
 import vn.connectopen.doc.ui.screens.readers.PlainTextReaderPane
 import vn.connectopen.doc.ui.screens.readers.PresentationReaderPane
@@ -138,6 +141,9 @@ fun ReaderScreen(
 
     var activeSheetIndex by rememberSaveable(entry?.id) { mutableIntStateOf(0) }
     var currentPdfPage by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
+    var webSearchCurrent by remember(entry?.id) { mutableIntStateOf(0) }
+    var webSearchTotal by remember(entry?.id) { mutableIntStateOf(0) }
+    val webController = remember(entry?.id) { OfflineWebViewController() }
 
     val toggleChrome = {
         if (!showSearchBar) showChrome = !showChrome
@@ -152,7 +158,7 @@ fun ReaderScreen(
     // Format-aware commercial header gradient (PDF Ruby, Word Cobalt, Excel Emerald, Slide Amber, Text Indigo)
     val headerColors = when (doc?.format ?: entry?.format) {
         DocFormat.PDF -> listOf(Color(0xFFE11D48), Color(0xFFBE123C))
-        DocFormat.XLSX, DocFormat.CSV -> listOf(Color(0xFF059669), Color(0xFF047857))
+        DocFormat.XLSX, DocFormat.XLS, DocFormat.ODS, DocFormat.CSV -> listOf(Color(0xFF059669), Color(0xFF047857))
         DocFormat.PPTX -> listOf(Color(0xFFEA580C), Color(0xFFC2410C))
         DocFormat.TEXT, DocFormat.MARKDOWN -> listOf(Color(0xFF7C3AED), Color(0xFF5B21B6))
         else -> listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
@@ -211,6 +217,11 @@ fun ReaderScreen(
                     canvasTheme = state.readerCanvasTheme,
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
+                    webController = webController,
+                    onSearchMatches = { cur, tot ->
+                        webSearchCurrent = cur
+                        webSearchTotal = tot
+                    },
                     showTabletOutlineRail = isTabletExpanded,
                     chromeVisible = showChrome,
                     onToggleChrome = toggleChrome,
@@ -226,6 +237,11 @@ fun ReaderScreen(
                     surface = surface,
                     freezeHeaderRow = state.freezeHeaderRow,
                     searchQuery = inDocQuery,
+                    webController = webController,
+                    onSearchMatches = { cur, tot ->
+                        webSearchCurrent = cur
+                        webSearchTotal = tot
+                    },
                     chromeVisible = showChrome,
                     onToggleChrome = toggleChrome,
                     onScrollDirection = onScrollDirection,
@@ -389,10 +405,33 @@ fun ReaderScreen(
                                     modifier = Modifier.defaultMinSize(minHeight = 46.dp),
                                     shape = RoundedCornerShape(12.dp)
                                 ) { Icon(Icons.Outlined.Search, contentDescription = null) }
+                            } else if ((doc is ParsedDocument.WordDocument || doc is ParsedDocument.SpreadsheetDocument) && inDocQuery.isNotBlank()) {
+                                Text(
+                                    text = "$webSearchCurrent/$webSearchTotal",
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                IconButton(
+                                    onClick = { webController.evaluateJs("window.prevSearchHit && window.prevSearchHit();") },
+                                    enabled = webSearchTotal > 0,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = stringResource(R.string.search_prev))
+                                }
+                                IconButton(
+                                    onClick = { webController.evaluateJs("window.nextSearchHit && window.nextSearchHit();") },
+                                    enabled = webSearchTotal > 0,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.search_next))
+                                }
                             }
                             IconButton(
                                 onClick = {
                                     inDocQuery = ""
+                                    webSearchCurrent = 0
+                                    webSearchTotal = 0
                                     if (doc is ParsedDocument.PdfHandle) onSearchPdf("")
                                     showSearchBar = false
                                 }

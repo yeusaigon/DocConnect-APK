@@ -88,6 +88,8 @@ fun PresentationReaderPane(
             }
             OfflineRichWebView(
                 htmlContent = html,
+                mediaBytes = doc.media,
+                enableJsBridge = true,
                 onSingleTap = onToggleChrome,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
@@ -210,6 +212,8 @@ fun PresentationReaderPane(
                 }
                 OfflineRichWebView(
                     htmlContent = html,
+                    mediaBytes = doc.media,
+                    enableJsBridge = true,
                     onSingleTap = onToggleChrome,
                     modifier = Modifier.fillMaxSize()
                 )

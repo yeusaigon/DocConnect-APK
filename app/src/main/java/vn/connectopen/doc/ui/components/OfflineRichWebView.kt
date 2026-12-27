@@ -2,6 +2,8 @@ package vn.connectopen.doc.ui.components
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.webkit.JavascriptInterface
@@ -11,45 +13,137 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.net.URLDecoder
+import java.util.Locale
 
 /**
- * Security-hardened 100% offline WebView for Rich Office rendering (Word A4, Styled Excel, 16:9 Slides).
- * - Blocks ALL network traffic & external file access (safe for Play 0-Internet flavor!)
- * - Supports silky native Chromium pinch-to-zoom (up to 5x)
- * - Reports scroll direction for auto-hiding top headers and single taps for immersive toggle.
+ * Imperative bridge handle for executing lightweight JS commands (search next/prev, outline jump,
+ * mode/theme updates) without reloading the WebView.
  */
-internal class OfflineCellJsBridge(
-    private val onCell: ((String, String) -> Unit)?
-) {
-    @JavascriptInterface
-    fun onCellSelected(ref: String, value: String) {
-        onCell?.invoke(ref, value)
+@Stable
+class OfflineWebViewController {
+    internal var webView: WebView? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun evaluateJs(script: String) {
+        val target = webView ?: return
+        mainHandler.post {
+            runCatching { target.evaluateJavascript(script, null) }
+        }
     }
 }
 
+internal class OfflineCellJsBridge(
+    private val onCell: ((String, String) -> Unit)?,
+    private val onSearchMatches: ((Int, Int) -> Unit)?,
+    private val onSheetNames: ((String) -> Unit)?,
+    private val onRenderReady: (() -> Unit)?,
+    private val onRenderError: ((String) -> Unit)?
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface
+    fun onCellSelected(ref: String, value: String) {
+        mainHandler.post { onCell?.invoke(ref, value) }
+    }
+
+    @JavascriptInterface
+    fun onSearchMatches(current: Int, total: Int) {
+        mainHandler.post { onSearchMatches?.invoke(current, total) }
+    }
+
+    @JavascriptInterface
+    fun onSheetNames(jsonNames: String) {
+        mainHandler.post { onSheetNames?.invoke(jsonNames) }
+    }
+
+    @JavascriptInterface
+    fun onRenderReady() {
+        mainHandler.post { onRenderReady?.invoke() }
+    }
+
+    @JavascriptInterface
+    fun onRenderError(errorMessage: String) {
+        mainHandler.post { onRenderError?.invoke(errorMessage) }
+    }
+}
+
+/**
+ * Security-hardened 100% offline WebView (v5.0):
+ * - Streams assets (JS/CSS/WOFF2), cached Office files (/doc), and media (/media/...) locally via
+ *   shouldInterceptRequest (ZERO Base64 RAM inflation, ZERO internet permission required!)
+ * - Blocks ALL external network URLs and filesystem access
+ * - Cleanly destroys WebView on Dispose to prevent GPU/memory leaks across large documents
+ */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 fun OfflineRichWebView(
-    htmlContent: String,
+    htmlContent: String? = null,
+    assetHtmlPath: String? = null,
+    streamedDocPath: String? = null,
+    mediaBytes: Map<String, ByteArray> = emptyMap(),
+    bootScript: String? = null,
     enableJsBridge: Boolean = false,
+    controller: OfflineWebViewController? = null,
     onCellSelected: ((String, String) -> Unit)? = null,
+    onSearchMatches: ((current: Int, total: Int) -> Unit)? = null,
+    onSheetNames: ((String) -> Unit)? = null,
+    onRenderReady: (() -> Unit)? = null,
+    onRenderError: ((String) -> Unit)? = null,
     onSingleTap: (() -> Unit)? = null,
     onScrollDirection: ((scrollingDown: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val latestOnCell by rememberUpdatedState(onCellSelected)
+    val latestOnSearch by rememberUpdatedState(onSearchMatches)
+    val latestOnSheets by rememberUpdatedState(onSheetNames)
+    val latestOnReady by rememberUpdatedState(onRenderReady)
+    val latestOnError by rememberUpdatedState(onRenderError)
     val latestOnTap by rememberUpdatedState(onSingleTap)
     val latestOnScroll by rememberUpdatedState(onScrollDirection)
+    val latestDocPath by rememberUpdatedState(streamedDocPath)
+    val latestMedia by rememberUpdatedState(mediaBytes)
+    val latestBootScript by rememberUpdatedState(bootScript)
+
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val wv = webViewRef
+            if (controller?.webView === wv) {
+                controller?.webView = null
+            }
+            if (wv != null) {
+                runCatching {
+                    wv.stopLoading()
+                    wv.removeJavascriptInterface("DocBridge")
+                    wv.loadUrl("about:blank")
+                    wv.clearHistory()
+                    wv.destroy()
+                }
+            }
+            webViewRef = null
+        }
+    }
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
+                webViewRef = this
+                controller?.webView = this
                 setBackgroundColor(Color.TRANSPARENT)
                 isVerticalScrollBarEnabled = true
                 isHorizontalScrollBarEnabled = true
@@ -57,8 +151,10 @@ fun OfflineRichWebView(
                     javaScriptEnabled = enableJsBridge
                     allowFileAccess = false
                     allowContentAccess = false
-                    blockNetworkLoads = true
-                    blockNetworkImage = true
+                    // Keep false so Chromium invokes shouldInterceptRequest for local virtual host
+                    // https://offline.docconnect.local/...; shouldInterceptRequest strictly blocks ALL external hosts!
+                    blockNetworkLoads = false
+                    blockNetworkImage = false
                     cacheMode = WebSettings.LOAD_NO_CACHE
                     setSupportZoom(true)
                     builtInZoomControls = true
@@ -68,18 +164,94 @@ fun OfflineRichWebView(
                     domStorageEnabled = false
                 }
                 if (enableJsBridge) {
-                    val jsBridge = OfflineCellJsBridge { ref, value -> latestOnCell?.invoke(ref, value) }
+                    val jsBridge = OfflineCellJsBridge(
+                        onCell = { ref, value -> latestOnCell?.invoke(ref, value) },
+                        onSearchMatches = { cur, tot -> latestOnSearch?.invoke(cur, tot) },
+                        onSheetNames = { json -> latestOnSheets?.invoke(json) },
+                        onRenderReady = { latestOnReady?.invoke() },
+                        onRenderError = { err -> latestOnError?.invoke(err) }
+                    )
                     addJavascriptInterface(jsBridge, "DocBridge")
                 }
+
+                val appAssets = context.applicationContext.assets
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
-                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                        val url = request?.url?.toString().orEmpty()
-                        return if (url.startsWith("data:") || url.startsWith("https://offline.docconnect.local/")) {
-                            null
-                        } else {
-                            WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        val script = latestBootScript
+                        if (!script.isNullOrBlank() && view != null) {
+                            view.evaluateJavascript(script, null)
                         }
+                    }
+
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val uri = request?.url ?: return emptyTextResponse()
+                        val full = uri.toString()
+                        if (full.startsWith("data:") || full.startsWith("blob:")) return null
+                        if (!full.startsWith("https://offline.docconnect.local/")) {
+                            return emptyTextResponse()
+                        }
+
+                        val path = uri.path.orEmpty()
+                        // 1) Bundled local assets (JS engines, CSS, WOFF2 fonts)
+                        if (path.startsWith("/assets/")) {
+                            val assetRel = path.removePrefix("/assets/")
+                            if (assetRel.contains("..")) return emptyTextResponse()
+                            return runCatching {
+                                val stream = appAssets.open(assetRel)
+                                WebResourceResponse(
+                                    guessAssetMime(assetRel),
+                                    if (isTextMime(assetRel)) "UTF-8" else null,
+                                    200,
+                                    "OK",
+                                    corsHeaders(),
+                                    stream
+                                )
+                            }.getOrElse { emptyTextResponse() }
+                        }
+
+                        // 2) Streamed local cached document binary (0 Base64!)
+                        if (path == "/doc") {
+                            val docPath = latestDocPath
+                            if (!docPath.isNullOrBlank()) {
+                                val file = File(docPath)
+                                if (file.exists() && file.canRead()) {
+                                    return runCatching {
+                                        WebResourceResponse(
+                                            "application/octet-stream",
+                                            null,
+                                            200,
+                                            "OK",
+                                            corsHeaders(),
+                                            FileInputStream(file)
+                                        )
+                                    }.getOrElse { emptyTextResponse() }
+                                }
+                            }
+                            return emptyTextResponse()
+                        }
+
+                        // 3) Streamed embedded media image (/media/<encodedKey>)
+                        if (path.startsWith("/media/")) {
+                            val encodedKey = path.removePrefix("/media/")
+                            val key = runCatching { URLDecoder.decode(encodedKey, "UTF-8") }.getOrDefault(encodedKey)
+                            val bytes = latestMedia[key]
+                            if (bytes != null) {
+                                return WebResourceResponse(
+                                    guessImageMime(key),
+                                    null,
+                                    200,
+                                    "OK",
+                                    corsHeaders(),
+                                    ByteArrayInputStream(bytes)
+                                )
+                            }
+                            return emptyTextResponse()
+                        }
+
+                        return null
                     }
                 }
 
@@ -111,16 +283,62 @@ fun OfflineRichWebView(
             }
         },
         update = { webView ->
-            if (webView.tag != htmlContent.hashCode()) {
-                webView.tag = htmlContent.hashCode()
-                webView.loadDataWithBaseURL(
-                    "https://offline.docconnect.local/",
-                    htmlContent,
-                    "text/html",
-                    "UTF-8",
-                    null
-                )
+            controller?.webView = webView
+            if (assetHtmlPath != null) {
+                val loadKey = "asset:$assetHtmlPath|doc:${streamedDocPath.orEmpty()}"
+                if (webView.tag != loadKey) {
+                    webView.tag = loadKey
+                    webView.loadUrl("https://offline.docconnect.local/assets/$assetHtmlPath")
+                }
+            } else if (htmlContent != null) {
+                val hashKey = "html:${htmlContent.hashCode()}|len:${htmlContent.length}"
+                if (webView.tag != hashKey) {
+                    webView.tag = hashKey
+                    webView.loadDataWithBaseURL(
+                        "https://offline.docconnect.local/",
+                        htmlContent,
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                }
             }
         }
     )
+}
+
+private fun corsHeaders(): Map<String, String> = mapOf(
+    "Access-Control-Allow-Origin" to "https://offline.docconnect.local",
+    "Cache-Control" to "no-store"
+)
+
+private fun emptyTextResponse(): WebResourceResponse =
+    WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+
+private fun isTextMime(path: String): Boolean {
+    val lower = path.lowercase(Locale.ROOT)
+    return lower.endsWith(".html") || lower.endsWith(".js") || lower.endsWith(".css") || lower.endsWith(".svg")
+}
+
+private fun guessAssetMime(path: String): String {
+    val lower = path.lowercase(Locale.ROOT)
+    return when {
+        lower.endsWith(".html") -> "text/html"
+        lower.endsWith(".js") -> "application/javascript"
+        lower.endsWith(".css") -> "text/css"
+        lower.endsWith(".woff2") -> "font/woff2"
+        lower.endsWith(".svg") -> "image/svg+xml"
+        else -> "application/octet-stream"
+    }
+}
+
+private fun guessImageMime(key: String): String {
+    val lower = key.lowercase(Locale.ROOT)
+    return when {
+        lower.endsWith(".png") -> "image/png"
+        lower.endsWith(".webp") -> "image/webp"
+        lower.endsWith(".gif") -> "image/gif"
+        lower.endsWith(".svg") -> "image/svg+xml"
+        else -> "image/jpeg"
+    }
 }

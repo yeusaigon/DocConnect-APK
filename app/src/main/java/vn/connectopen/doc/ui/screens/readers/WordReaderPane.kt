@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,13 +34,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import vn.connectopen.doc.R
+import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.ui.components.OfflineRichWebView
+import vn.connectopen.doc.ui.components.OfflineWebViewController
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
+import java.io.File
+import java.util.Locale
 
 @Composable
 fun WordReaderPane(
@@ -48,6 +54,8 @@ fun WordReaderPane(
     canvasTheme: ReaderCanvasTheme,
     fontSizeSp: Float,
     searchQuery: String,
+    webController: OfflineWebViewController,
+    onSearchMatches: (Int, Int) -> Unit,
     showTabletOutlineRail: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
@@ -55,18 +63,38 @@ fun WordReaderPane(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
-    var a4PageMode by rememberSaveable(doc.title) { mutableStateOf(true) }
+    var a4PageMode by rememberSaveable(doc.title, doc.sourceFilePath) { mutableStateOf(true) }
+    var engineFallback by rememberSaveable(doc.title, doc.sourceFilePath) { mutableStateOf(false) }
+    var engineReady by remember(doc.title, doc.sourceFilePath) { mutableStateOf(false) }
+
+    val canUseProDocxEngine = doc.docFormat == DocFormat.DOCX &&
+        !doc.usedSafeFallback &&
+        !engineFallback &&
+        !doc.sourceFilePath.isNullOrBlank() &&
+        File(doc.sourceFilePath).exists()
 
     val isSepia = canvasTheme == ReaderCanvasTheme.SEPIA
-    val html = remember(doc, a4PageMode, surface.isDarkSurface, isSepia, fontSizeSp, searchQuery) {
-        RichOfficeHtmlRenderer.renderWordHtml(
-            doc = doc,
-            a4PageMode = a4PageMode,
-            darkCanvas = surface.isDarkSurface,
-            sepiaCanvas = isSepia,
-            fontSizeSp = fontSizeSp,
-            searchQuery = searchQuery
-        )
+    val themeName = when {
+        surface.isDarkSurface -> "dark"
+        isSepia -> "sepia"
+        else -> "light"
+    }
+    val modeName = if (a4PageMode) "a4" else "mobile"
+    val fontScale = (fontSizeSp / 15f).coerceIn(0.8f, 2.0f)
+
+    // Smoothly apply live UI controls to Pro DOCX engine without reloading the WebView
+    LaunchedEffect(canUseProDocxEngine, engineReady, modeName, themeName, fontScale) {
+        if (canUseProDocxEngine && engineReady) {
+            webController.evaluateJs(
+                "window.setDocTheme('$themeName');window.setDocMode('$modeName');window.setFontScale(${String.format(Locale.US, "%.2f", fontScale)});"
+            )
+        }
+    }
+
+    LaunchedEffect(canUseProDocxEngine, engineReady, searchQuery) {
+        if (canUseProDocxEngine && engineReady) {
+            webController.evaluateJs("window.setSearchQuery(${JSONObject.quote(searchQuery)});")
+        }
     }
 
     Row(modifier = modifier.fillMaxSize().background(surface.background)) {
@@ -91,7 +119,12 @@ fun WordReaderPane(
                     }
                     itemsIndexed(doc.outline) { _, item ->
                         Surface(
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 40.dp)
+                                .clickable {
+                                    webController.evaluateJs("window.scrollToHeading(${JSONObject.quote(item.title)});")
+                                },
                             shape = RoundedCornerShape(10.dp),
                             color = palette.surface
                         ) {
@@ -128,12 +161,31 @@ fun WordReaderPane(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.word_mode_label),
-                            color = palette.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.word_mode_label),
+                                color = palette.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (doc.usedSafeFallback || engineFallback) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = palette.badgeSlidesBg
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.safe_mode_badge),
+                                        color = palette.badgeSlides,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             WordModeChip(
                                 text = stringResource(R.string.word_mode_a4),
@@ -150,7 +202,30 @@ fun WordReaderPane(
                 }
             }
 
-            if (doc.blocks.isEmpty()) {
+            if (canUseProDocxEngine) {
+                val initScript = remember(doc.sourceFilePath) {
+                    val opts = JSONObject().apply {
+                        put("mode", modeName)
+                        put("theme", themeName)
+                        put("fontScale", fontScale.toDouble())
+                        put("searchQuery", searchQuery)
+                    }.toString()
+                    "window.bootFromStream('https://offline.docconnect.local/doc', $opts);"
+                }
+                OfflineRichWebView(
+                    assetHtmlPath = "engines/docx_viewer.html",
+                    streamedDocPath = doc.sourceFilePath,
+                    bootScript = initScript,
+                    enableJsBridge = true,
+                    controller = webController,
+                    onSearchMatches = onSearchMatches,
+                    onRenderReady = { engineReady = true },
+                    onRenderError = { engineFallback = true },
+                    onSingleTap = onToggleChrome,
+                    onScrollDirection = onScrollDirection,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            } else if (doc.blocks.isEmpty()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(R.string.empty_doc_content),
@@ -159,9 +234,22 @@ fun WordReaderPane(
                     )
                 }
             } else {
+                val html = remember(doc, a4PageMode, surface.isDarkSurface, isSepia, fontSizeSp, searchQuery) {
+                    RichOfficeHtmlRenderer.renderWordHtml(
+                        doc = doc,
+                        a4PageMode = a4PageMode,
+                        darkCanvas = surface.isDarkSurface,
+                        sepiaCanvas = isSepia,
+                        fontSizeSp = fontSizeSp,
+                        searchQuery = searchQuery
+                    )
+                }
                 OfflineRichWebView(
                     htmlContent = html,
-                    enableJsBridge = false,
+                    mediaBytes = doc.media,
+                    enableJsBridge = true,
+                    controller = webController,
+                    onSearchMatches = onSearchMatches,
                     onSingleTap = onToggleChrome,
                     onScrollDirection = onScrollDirection,
                     modifier = Modifier.weight(1f).fillMaxWidth()

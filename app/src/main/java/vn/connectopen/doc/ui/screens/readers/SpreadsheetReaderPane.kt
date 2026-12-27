@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,12 +31,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.ui.components.OfflineRichWebView
+import vn.connectopen.doc.ui.components.OfflineWebViewController
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
+import java.io.File
 
 @Composable
 fun SpreadsheetReaderPane(
@@ -45,6 +50,8 @@ fun SpreadsheetReaderPane(
     surface: ReaderSurfaceColors,
     freezeHeaderRow: Boolean,
     searchQuery: String,
+    webController: OfflineWebViewController,
+    onSearchMatches: (Int, Int) -> Unit,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
     onScrollDirection: (Boolean) -> Unit,
@@ -52,16 +59,45 @@ fun SpreadsheetReaderPane(
 ) {
     val palette = LocalBrandPalette.current
     val clipboard = LocalClipboardManager.current
-    var selectedCell by remember(activeSheetIndex) { mutableStateOf<Pair<String, String>?>(null) }
+    var selectedCell by remember(activeSheetIndex, doc.sourceFilePath) { mutableStateOf<Pair<String, String>?>(null) }
+    var sheetJsNames by remember(doc.sourceFilePath) { mutableStateOf<List<String>>(emptyList()) }
+    var sheetJsReady by remember(doc.sourceFilePath) { mutableStateOf(false) }
 
-    val safeIndex = activeSheetIndex.coerceIn(0, (doc.sheets.size - 1).coerceAtLeast(0))
+    val useSheetJs = doc.useSheetJsEngine &&
+        !doc.sourceFilePath.isNullOrBlank() &&
+        File(doc.sourceFilePath).exists()
+
+    val tabNames = if (useSheetJs && sheetJsNames.isNotEmpty()) {
+        sheetJsNames
+    } else {
+        doc.sheets.map { it.name }
+    }
+    val safeIndex = activeSheetIndex.coerceIn(0, (tabNames.size - 1).coerceAtLeast(0))
     val activeSheet = doc.sheets.getOrNull(safeIndex)
+
+    LaunchedEffect(useSheetJs, sheetJsReady, safeIndex) {
+        if (useSheetJs && sheetJsReady) {
+            webController.evaluateJs("window.selectSheet($safeIndex);")
+        }
+    }
+    LaunchedEffect(useSheetJs, sheetJsReady, surface.isDarkSurface, freezeHeaderRow) {
+        if (useSheetJs && sheetJsReady) {
+            webController.evaluateJs(
+                "window.setSheetTheme(${surface.isDarkSurface});window.setFreezeHeader($freezeHeaderRow);"
+            )
+        }
+    }
+    LaunchedEffect(useSheetJs, sheetJsReady, searchQuery) {
+        if (useSheetJs && sheetJsReady) {
+            webController.evaluateJs("window.setSearchQuery(${JSONObject.quote(searchQuery)});")
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize().background(surface.background)) {
         // Commercial Formula / Cell Inspection Bar (fx)
-        if (activeSheet != null && activeSheet.rows.isNotEmpty() && chromeVisible) {
+        if (chromeVisible && (useSheetJs || (activeSheet != null && activeSheet.rows.isNotEmpty()))) {
             val ref = selectedCell?.first ?: "A1"
-            val value = selectedCell?.second ?: activeSheet.rows.firstOrNull()?.firstOrNull().orEmpty()
+            val value = selectedCell?.second ?: activeSheet?.rows?.firstOrNull()?.firstOrNull().orEmpty()
             Surface(
                 color = palette.surfaceLowest,
                 border = BorderStroke(0.5.dp, palette.surfaceStroke)
@@ -107,7 +143,36 @@ fun SpreadsheetReaderPane(
             }
         }
 
-        if (activeSheet == null || activeSheet.rows.isEmpty()) {
+        if (useSheetJs) {
+            val initScript = remember(doc.sourceFilePath) {
+                val opts = JSONObject().apply {
+                    put("dark", surface.isDarkSurface)
+                    put("freeze", freezeHeaderRow)
+                    put("sheetIndex", safeIndex)
+                    put("searchQuery", searchQuery)
+                }.toString()
+                "window.bootSheetJsFromStream('https://offline.docconnect.local/doc', $opts);"
+            }
+            OfflineRichWebView(
+                assetHtmlPath = "engines/sheet_viewer.html",
+                streamedDocPath = doc.sourceFilePath,
+                bootScript = initScript,
+                enableJsBridge = true,
+                controller = webController,
+                onCellSelected = { ref, content -> selectedCell = ref to content },
+                onSearchMatches = onSearchMatches,
+                onSheetNames = { json ->
+                    runCatching {
+                        val arr = JSONArray(json)
+                        sheetJsNames = List(arr.length()) { i -> arr.optString(i, "Sheet ${i + 1}") }
+                    }
+                },
+                onRenderReady = { sheetJsReady = true },
+                onSingleTap = onToggleChrome,
+                onScrollDirection = onScrollDirection,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+        } else if (activeSheet == null || activeSheet.rows.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
                     text = stringResource(R.string.empty_doc_content),
@@ -127,7 +192,9 @@ fun SpreadsheetReaderPane(
             OfflineRichWebView(
                 htmlContent = html,
                 enableJsBridge = true,
+                controller = webController,
                 onCellSelected = { ref, content -> selectedCell = ref to content },
+                onSearchMatches = onSearchMatches,
                 onSingleTap = onToggleChrome,
                 onScrollDirection = onScrollDirection,
                 modifier = Modifier.weight(1f).fillMaxWidth()
@@ -135,20 +202,20 @@ fun SpreadsheetReaderPane(
         }
 
         // Bottom commercial sheet tabs (Excel Mobile / Google Sheets style)
-        if (doc.sheets.size > 1) {
+        if (tabNames.size > 1) {
             ScrollableTabRow(
                 selectedTabIndex = safeIndex,
                 containerColor = palette.surfaceLowest,
                 contentColor = palette.badgeExcel,
                 edgePadding = 10.dp
             ) {
-                doc.sheets.forEachIndexed { idx, sheet ->
+                tabNames.forEachIndexed { idx, sheetName ->
                     Tab(
                         selected = idx == safeIndex,
                         onClick = { onSelectSheet(idx) },
                         text = {
                             Text(
-                                text = sheet.name,
+                                text = sheetName,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (idx == safeIndex) FontWeight.ExtraBold else FontWeight.Medium,
                                 maxLines = 1

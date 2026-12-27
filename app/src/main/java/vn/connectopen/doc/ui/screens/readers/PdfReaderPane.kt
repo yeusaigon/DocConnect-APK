@@ -312,6 +312,7 @@ fun PdfReaderPane(
                             pdfPath = doc.renderFilePath,
                             pageIndex = pageIndex,
                             renderWidthPx = desiredWidth,
+                            placeholderAspectRatio = doc.pageAspectRatios.getOrNull(pageIndex) ?: 0.707f,
                             colorFilter = pageColorFilter,
                             borderColor = surface.border,
                             onRenderPage = onRenderPage
@@ -378,6 +379,7 @@ private fun PdfPageCard(
     pdfPath: String,
     pageIndex: Int,
     renderWidthPx: Int,
+    placeholderAspectRatio: Float,
     colorFilter: ColorFilter?,
     borderColor: Color,
     onRenderPage: suspend (String, Int, Int) -> Bitmap?
@@ -400,7 +402,7 @@ private fun PdfPageCard(
                 if (bmp != null) {
                     Modifier.aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat())
                 } else {
-                    Modifier.aspectRatio(0.707f)
+                    Modifier.aspectRatio(placeholderAspectRatio.coerceIn(0.35f, 2.8f))
                 }
             ),
         shape = RoundedCornerShape(6.dp),

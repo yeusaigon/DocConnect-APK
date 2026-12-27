@@ -122,7 +122,7 @@ class DocV4RichOfficeAndDeviceTest {
         assertTrue(html.contains("color:#E11D48"))
         assertTrue(html.contains("colspan=\"2\""))
         assertTrue(html.contains("background:#DBEAFE"))
-        assertTrue(html.contains("<mark>quan trọng</mark>"))
+        assertTrue(html.contains("<mark class=\"dc-hit\">quan trọng</mark>"))
     }
 
     @Test
@@ -217,8 +217,8 @@ class DocV4RichOfficeAndDeviceTest {
         assertTrue(RichOfficeHtmlRenderer.isDarkHex("#0F2354"))
 
         val html = RichOfficeHtmlRenderer.renderSlideHtml(slide, parsed.media, darkStage = true)
-        assertTrue(html.contains("background: #0F2354"))
-        assertTrue(html.contains("left:10.00%"))
+        assertTrue(html.contains("background:#0F2354"))
+        assertTrue(html.contains("left:96px"))
         assertTrue(html.contains("Tiêu đề 16:9"))
     }
 }

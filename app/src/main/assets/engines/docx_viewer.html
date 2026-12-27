@@ -40,7 +40,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 12px 0 48px;
+      padding: 132px 0 56px;
     }
     #zoomHost {
       transform-origin: top center;
@@ -103,7 +103,7 @@
     }
     /* Mobile reflow mode: fluid width, zero horizontal scroll, scalable font */
     body.mode-mobile #stage {
-      padding: 10px 8px 48px;
+      padding: 132px 8px 56px;
       align-items: stretch;
     }
     body.mode-mobile #zoomHost {
@@ -517,10 +517,16 @@
         );
       }
 
-      function fitA4ToViewport() {
+      let lastFittedWidth = 0;
+
+      function fitA4ToViewport(force) {
         const host = document.getElementById('zoomHost');
         const firstPage = document.querySelector('.docx-wrapper > section.docx');
         if (!host || !firstPage) return;
+        const winW = window.innerWidth || 360;
+        if (!force && Math.abs(winW - lastFittedWidth) < 2) return;
+        lastFittedWidth = winW;
+
         if (currentMode !== 'a4') {
           host.style.zoom = '';
           host.style.width = '100%';
@@ -528,7 +534,7 @@
         }
         host.style.zoom = '';
         const pageW = firstPage.offsetWidth || 794;
-        const availW = Math.max(300, window.innerWidth - 16);
+        const availW = Math.max(300, winW - 16);
         if (pageW > availW) {
           const ratio = availW / pageW;
           host.style.zoom = String(ratio);
@@ -537,7 +543,7 @@
         }
       }
 
-      window.addEventListener('resize', fitA4ToViewport);
+      window.addEventListener('resize', function () { fitA4ToViewport(false); });
 
       // Native bridge commands
       window.setDocTheme = function (theme) {
@@ -550,7 +556,7 @@
         currentMode = mode === 'mobile' ? 'mobile' : 'a4';
         document.body.classList.toggle('mode-mobile', currentMode === 'mobile');
         document.body.classList.toggle('mode-a4', currentMode === 'a4');
-        setTimeout(fitA4ToViewport, 30);
+        setTimeout(function () { fitA4ToViewport(true); }, 30);
       };
 
       window.setFontScale = function (scale) {
@@ -674,7 +680,7 @@
           });
           postprocessDom(container, meta);
           if (loading) loading.style.display = 'none';
-          fitA4ToViewport();
+          fitA4ToViewport(true);
           if (initOpts && initOpts.searchQuery) {
             window.setSearchQuery(initOpts.searchQuery);
           }

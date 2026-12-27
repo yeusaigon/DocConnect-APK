@@ -1,5 +1,6 @@
 package vn.connectopen.doc.ui.screens.readers
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ReaderGestureMath
+import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
 import kotlin.math.abs
@@ -61,6 +63,7 @@ fun PlainTextReaderPane(
     surface: ReaderSurfaceColors,
     fontSizeSp: Float,
     searchQuery: String,
+    hasStatusBarInset: Boolean,
     onToggleChrome: () -> Unit,
     onScrollDirection: (Boolean) -> Unit,
     onFontSizeChange: (Float) -> Unit,
@@ -71,20 +74,17 @@ fun PlainTextReaderPane(
     var localFontSp by remember(fontSizeSp) { mutableFloatStateOf(fontSizeSp) }
     var showSizePill by remember { mutableStateOf(false) }
 
-    var lastIndex by remember { mutableIntStateOf(0) }
-    var lastOffset by remember { mutableIntStateOf(0) }
+    val scrollGuard = remember {
+        ScrollChromeGuard(hideThresholdPx = 110, showThresholdPx = 84, topShowZonePx = 24, cooldownMs = 400L)
+    }
     LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-        val idx = listState.firstVisibleItemIndex
-        val off = listState.firstVisibleItemScrollOffset
-        val movingDown = idx > lastIndex || (idx == lastIndex && off > lastOffset + 20)
-        val movingUp = idx < lastIndex || (idx == lastIndex && off < lastOffset - 26)
-        if (movingDown && (idx > 0 || off > 50)) {
-            onScrollDirection(true)
-        } else if (movingUp || (idx == 0 && off <= 10)) {
-            onScrollDirection(false)
+        val virtualY = listState.firstVisibleItemIndex * 80 + listState.firstVisibleItemScrollOffset
+        val virtualMax = (lines.size * 80).coerceAtLeast(0)
+        when (scrollGuard.onScroll(virtualY, virtualMax, SystemClock.uptimeMillis())) {
+            ScrollChromeGuard.Decision.HIDE_CHROME -> onScrollDirection(true)
+            ScrollChromeGuard.Decision.SHOW_CHROME -> onScrollDirection(false)
+            ScrollChromeGuard.Decision.NONE -> Unit
         }
-        lastIndex = idx
-        lastOffset = off
     }
 
     LaunchedEffect(showSizePill, localFontSp) {
@@ -123,7 +123,12 @@ fun PlainTextReaderPane(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = if (hasStatusBarInset) 98.dp else 72.dp,
+                    bottom = 36.dp
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {

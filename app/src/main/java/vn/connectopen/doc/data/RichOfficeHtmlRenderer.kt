@@ -80,7 +80,7 @@ object RichOfficeHtmlRenderer {
                 -webkit-text-size-adjust: 100%;
               }
               .desk {
-                padding: ${if (a4PageMode) "14px 10px 44px" else "12px 12px 44px"};
+                padding: ${if (a4PageMode) "132px 10px 56px" else "132px 12px 56px"};
                 display: flex; justify-content: center;
               }
               .paper {
@@ -314,7 +314,7 @@ object RichOfficeHtmlRenderer {
             <style>
               * { box-sizing: border-box; }
               html, body {
-                margin: 0; padding: 0;
+                margin: 0; padding: 120px 0 48px 0;
                 background: $bg; color: $fg;
                 font-family: $sheetFontCss;
                 font-size: 13px;

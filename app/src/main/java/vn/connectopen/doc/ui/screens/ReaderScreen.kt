@@ -166,12 +166,8 @@ fun ReaderScreen(
         else -> listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
     }
 
-    val contentTopMod = if (showChrome || showSearchBar) {
-        if (showBackButton) Modifier.statusBarsPadding().padding(top = 60.dp)
-        else Modifier.padding(top = 60.dp)
-    } else {
-        Modifier
-    }
+    // Reader panes ALWAYS stay full-size (never resize when TopBar hides/shows!) to prevent WebView/LazyColumn scroll-jitter feedback loops!
+    val hasStatusBarInset = showBackButton
 
     Box(modifier = modifier.fillMaxSize().background(surface.background)) {
         when {
@@ -200,6 +196,7 @@ fun ReaderScreen(
                     invertInDark = state.pdfNightInvert,
                     fitWidthLocked = state.fitWidthLocked,
                     showTabletPageRail = isTabletExpanded,
+                    hasStatusBarInset = hasStatusBarInset,
                     chromeVisible = showChrome,
                     onToggleChrome = toggleChrome,
                     onScrollDirection = onScrollDirection,
@@ -209,7 +206,7 @@ fun ReaderScreen(
                         currentPdfPage = page
                         onProgressChange(page, doc.pageCount)
                     },
-                    modifier = Modifier.fillMaxSize().then(contentTopMod)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             doc is ParsedDocument.WordDocument -> {
@@ -226,10 +223,11 @@ fun ReaderScreen(
                         webSearchTotal = tot
                     },
                     showTabletOutlineRail = isTabletExpanded,
-                    chromeVisible = showChrome,
+                    hasStatusBarInset = hasStatusBarInset,
+                    chromeVisible = showChrome && !showSearchBar,
                     onToggleChrome = toggleChrome,
                     onScrollDirection = onScrollDirection,
-                    modifier = Modifier.fillMaxSize().then(contentTopMod)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             doc is ParsedDocument.SpreadsheetDocument -> {
@@ -246,10 +244,11 @@ fun ReaderScreen(
                         webSearchCurrent = cur
                         webSearchTotal = tot
                     },
-                    chromeVisible = showChrome,
+                    hasStatusBarInset = hasStatusBarInset,
+                    chromeVisible = showChrome && !showSearchBar,
                     onToggleChrome = toggleChrome,
                     onScrollDirection = onScrollDirection,
-                    modifier = Modifier.fillMaxSize().then(contentTopMod)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             doc is ParsedDocument.PresentationDocument -> {
@@ -263,7 +262,7 @@ fun ReaderScreen(
                     onToggleChrome = toggleChrome,
                     onToggleReadAloud = onToggleReadAloud,
                     onSlideChanged = { idx -> onProgressChange(idx, doc.slides.size) },
-                    modifier = Modifier.fillMaxSize().then(contentTopMod)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             doc is ParsedDocument.PlainTextDocument -> {
@@ -274,10 +273,11 @@ fun ReaderScreen(
                     surface = surface,
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
+                    hasStatusBarInset = hasStatusBarInset,
                     onToggleChrome = toggleChrome,
                     onScrollDirection = onScrollDirection,
                     onFontSizeChange = onFontSizeChange,
-                    modifier = Modifier.fillMaxSize().then(contentTopMod)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             doc is ParsedDocument.LegacyOfficeDocument -> {
@@ -288,10 +288,11 @@ fun ReaderScreen(
                     surface = surface,
                     fontSizeSp = state.fontSizeSp,
                     searchQuery = inDocQuery,
+                    hasStatusBarInset = hasStatusBarInset,
                     onToggleChrome = toggleChrome,
                     onScrollDirection = onScrollDirection,
                     onFontSizeChange = onFontSizeChange,
-                    modifier = Modifier.fillMaxSize().then(contentTopMod)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

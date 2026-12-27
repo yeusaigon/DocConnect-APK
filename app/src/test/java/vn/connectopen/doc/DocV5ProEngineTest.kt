@@ -15,6 +15,7 @@ import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PptxParser
 import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
+import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.data.SpreadsheetParser
 import vn.connectopen.doc.data.SpreadsheetSheet
 import vn.connectopen.doc.data.TextNormalizeUtils
@@ -393,5 +394,35 @@ class DocV5ProEngineTest {
         )
         assertTrue(sysHtml.contains("user-fonts/custom.css"))
         assertTrue(sysHtml.contains("system-ui"))
+    }
+
+    @Test
+    fun scrollChromeGuard_preventsOscillationCooldownOverscrollAndShortDocFlicker() {
+        val guard = ScrollChromeGuard(hideThresholdPx = 100, showThresholdPx = 80, topShowZonePx = 20, cooldownMs = 400L)
+
+        // 1) Short document barely scrollable: must NEVER flicker hide
+        assertEquals(ScrollChromeGuard.Decision.NONE, guard.onScroll(scrollY = 120, maxScrollY = 140, nowMs = 1000L))
+
+        // 2) Normal scrollable doc: small wobble (< 100px) must NOT toggle
+        guard.reset(0)
+        assertEquals(ScrollChromeGuard.Decision.NONE, guard.onScroll(scrollY = 40, maxScrollY = 2500, nowMs = 1000L))
+        assertEquals(ScrollChromeGuard.Decision.NONE, guard.onScroll(scrollY = 85, maxScrollY = 2500, nowMs = 1050L))
+
+        // 3) Deliberate swipe-up crossing hideThresholdPx -> HIDE_CHROME once
+        assertEquals(ScrollChromeGuard.Decision.HIDE_CHROME, guard.onScroll(scrollY = 130, maxScrollY = 2500, nowMs = 1100L))
+
+        // 4) Immediate bounce/clamp inside 400ms cooldown -> MUST be ignored (zero oscillation!)
+        assertEquals(ScrollChromeGuard.Decision.NONE, guard.onScroll(scrollY = 30, maxScrollY = 2500, nowMs = 1250L))
+
+        // 5) Bottom-edge overscroll rebound after cooldown -> MUST be ignored
+        assertEquals(ScrollChromeGuard.Decision.NONE, guard.onScroll(scrollY = 2500, maxScrollY = 2500, nowMs = 1800L))
+        assertEquals(ScrollChromeGuard.Decision.NONE, guard.onScroll(scrollY = 2470, maxScrollY = 2500, nowMs = 1900L))
+
+        // 6) Deliberate downward swipe (scrollY decreasing by >= 80px) after cooldown -> SHOW_CHROME
+        assertEquals(ScrollChromeGuard.Decision.SHOW_CHROME, guard.onScroll(scrollY = 2350, maxScrollY = 2500, nowMs = 2000L))
+
+        // 7) Returning to top zone restores chrome cleanly
+        assertEquals(ScrollChromeGuard.Decision.HIDE_CHROME, guard.onScroll(scrollY = 2500, maxScrollY = 2500, nowMs = 2600L))
+        assertEquals(ScrollChromeGuard.Decision.SHOW_CHROME, guard.onScroll(scrollY = 8, maxScrollY = 2500, nowMs = 2700L))
     }
 }

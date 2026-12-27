@@ -1,5 +1,10 @@
 package vn.connectopen.doc.ui.screens.readers
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
@@ -54,6 +60,7 @@ fun SpreadsheetReaderPane(
     searchQuery: String,
     webController: OfflineWebViewController,
     onSearchMatches: (Int, Int) -> Unit,
+    hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
     onScrollDirection: (Boolean) -> Unit,
@@ -95,114 +102,132 @@ fun SpreadsheetReaderPane(
         }
     }
 
+    val fxTopMod = if (hasStatusBarInset) {
+        Modifier.statusBarsPadding().padding(top = 64.dp)
+    } else {
+        Modifier.padding(top = 64.dp)
+    }
+
     Column(modifier = modifier.fillMaxSize().background(surface.background)) {
-        // Commercial Formula / Cell Inspection Bar (fx)
-        if (chromeVisible && (useSheetJs || (activeSheet != null && activeSheet.rows.isNotEmpty()))) {
-            val ref = selectedCell?.first ?: "A1"
-            val value = selectedCell?.second ?: activeSheet?.rows?.firstOrNull()?.firstOrNull().orEmpty()
-            Surface(
-                color = palette.surfaceLowest,
-                border = BorderStroke(0.5.dp, palette.surfaceStroke)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (value.isNotBlank()) clipboard.setText(AnnotatedString(value))
+        // Fixed-size Box: WebView NEVER resizes when fx bar hides/shows (eliminates scroll jitter!)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (useSheetJs) {
+                val initScript = remember(doc.sourceFilePath) {
+                    val opts = JSONObject().apply {
+                        put("dark", surface.isDarkSurface)
+                        put("freeze", freezeHeaderRow)
+                        put("fontPreset", fontPreset.jsKey)
+                        put("sheetIndex", safeIndex)
+                        put("searchQuery", searchQuery)
+                    }.toString()
+                    "window.bootSheetJsFromStream('https://offline.docconnect.local/doc', $opts);"
+                }
+                OfflineRichWebView(
+                    assetHtmlPath = "engines/sheet_viewer.html",
+                    streamedDocPath = doc.sourceFilePath,
+                    bootScript = initScript,
+                    enableJsBridge = true,
+                    controller = webController,
+                    onCellSelected = { ref, content -> selectedCell = ref to content },
+                    onSearchMatches = onSearchMatches,
+                    onSheetNames = { json ->
+                        runCatching {
+                            val arr = JSONArray(json)
+                            sheetJsNames = List(arr.length()) { i -> arr.optString(i, "Sheet ${i + 1}") }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = palette.badgeExcelBg
-                    ) {
-                        Text(
-                            text = ref,
-                            color = palette.badgeExcel,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
+                    },
+                    onRenderReady = { sheetJsReady = true },
+                    onSingleTap = onToggleChrome,
+                    onScrollDirection = onScrollDirection,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (activeSheet == null || activeSheet.rows.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "fx",
-                        color = palette.badgeExcel,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontStyle = FontStyle.Italic
-                    )
-                    Text(
-                        text = value.ifBlank { "—" },
-                        color = palette.textPrimary,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        text = stringResource(R.string.empty_doc_content),
+                        color = surface.textSecondary,
+                        fontSize = 15.sp
                     )
                 }
+            } else {
+                val html = remember(activeSheet, surface.isDarkSurface, freezeHeaderRow, searchQuery, fontPreset) {
+                    RichOfficeHtmlRenderer.renderSpreadsheetHtml(
+                        sheet = activeSheet,
+                        darkCanvas = surface.isDarkSurface,
+                        freezeHeader = freezeHeaderRow,
+                        searchQuery = searchQuery,
+                        fontPreset = fontPreset
+                    )
+                }
+                OfflineRichWebView(
+                    htmlContent = html,
+                    enableJsBridge = true,
+                    controller = webController,
+                    onCellSelected = { ref, content -> selectedCell = ref to content },
+                    onSearchMatches = onSearchMatches,
+                    onSingleTap = onToggleChrome,
+                    onScrollDirection = onScrollDirection,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-        }
 
-        if (useSheetJs) {
-            val initScript = remember(doc.sourceFilePath) {
-                val opts = JSONObject().apply {
-                    put("dark", surface.isDarkSurface)
-                    put("freeze", freezeHeaderRow)
-                    put("fontPreset", fontPreset.jsKey)
-                    put("sheetIndex", safeIndex)
-                    put("searchQuery", searchQuery)
-                }.toString()
-                "window.bootSheetJsFromStream('https://offline.docconnect.local/doc', $opts);"
-            }
-            OfflineRichWebView(
-                assetHtmlPath = "engines/sheet_viewer.html",
-                streamedDocPath = doc.sourceFilePath,
-                bootScript = initScript,
-                enableJsBridge = true,
-                controller = webController,
-                onCellSelected = { ref, content -> selectedCell = ref to content },
-                onSearchMatches = onSearchMatches,
-                onSheetNames = { json ->
-                    runCatching {
-                        val arr = JSONArray(json)
-                        sheetJsNames = List(arr.length()) { i -> arr.optString(i, "Sheet ${i + 1}") }
+            // Floating Formula / Cell Inspection Bar (fx) — slides away with TopAppBar without resizing grid
+            androidx.compose.animation.AnimatedVisibility(
+                visible = chromeVisible && (useSheetJs || (activeSheet != null && activeSheet.rows.isNotEmpty())),
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .then(fxTopMod)
+            ) {
+                val ref = selectedCell?.first ?: "A1"
+                val value = selectedCell?.second ?: activeSheet?.rows?.firstOrNull()?.firstOrNull().orEmpty()
+                Surface(
+                    color = palette.surfaceLowest.copy(alpha = 0.96f),
+                    border = BorderStroke(0.5.dp, palette.surfaceStroke),
+                    shadowElevation = 2.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (value.isNotBlank()) clipboard.setText(AnnotatedString(value))
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = palette.badgeExcelBg
+                        ) {
+                            Text(
+                                text = ref,
+                                color = palette.badgeExcel,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = "fx",
+                            color = palette.badgeExcel,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontStyle = FontStyle.Italic
+                        )
+                        Text(
+                            text = value.ifBlank { "—" },
+                            color = palette.textPrimary,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                },
-                onRenderReady = { sheetJsReady = true },
-                onSingleTap = onToggleChrome,
-                onScrollDirection = onScrollDirection,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
-        } else if (activeSheet == null || activeSheet.rows.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.empty_doc_content),
-                    color = surface.textSecondary,
-                    fontSize = 15.sp
-                )
+                }
             }
-        } else {
-            val html = remember(activeSheet, surface.isDarkSurface, freezeHeaderRow, searchQuery, fontPreset) {
-                RichOfficeHtmlRenderer.renderSpreadsheetHtml(
-                    sheet = activeSheet,
-                    darkCanvas = surface.isDarkSurface,
-                    freezeHeader = freezeHeaderRow,
-                    searchQuery = searchQuery,
-                    fontPreset = fontPreset
-                )
-            }
-            OfflineRichWebView(
-                htmlContent = html,
-                enableJsBridge = true,
-                controller = webController,
-                onCellSelected = { ref, content -> selectedCell = ref to content },
-                onSearchMatches = onSearchMatches,
-                onSingleTap = onToggleChrome,
-                onScrollDirection = onScrollDirection,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
         }
 
         // Bottom commercial sheet tabs (Excel Mobile / Google Sheets style)

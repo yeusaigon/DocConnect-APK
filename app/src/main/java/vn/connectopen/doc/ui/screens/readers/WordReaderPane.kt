@@ -1,11 +1,15 @@
 package vn.connectopen.doc.ui.screens.readers
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,6 +64,7 @@ fun WordReaderPane(
     webController: OfflineWebViewController,
     onSearchMatches: (Int, Int) -> Unit,
     showTabletOutlineRail: Boolean,
+    hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
     onScrollDirection: (Boolean) -> Unit,
@@ -107,7 +113,12 @@ fun WordReaderPane(
                 border = BorderStroke(1.dp, palette.surfaceStroke)
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = if (hasStatusBarInset) 98.dp else 74.dp,
+                        bottom = 20.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     item {
@@ -150,16 +161,87 @@ fun WordReaderPane(
             }
         }
 
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            if (chromeVisible) {
+        // Fixed-size Box container: WebView NEVER resizes when floating sub-bar hides/shows (zero scroll jitter!)
+        val subBarTopMod = if (hasStatusBarInset) {
+            Modifier.statusBarsPadding().padding(top = 64.dp)
+        } else {
+            Modifier.padding(top = 64.dp)
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            if (canUseProDocxEngine) {
+                val initScript = remember(doc.sourceFilePath) {
+                    val opts = JSONObject().apply {
+                        put("mode", modeName)
+                        put("theme", themeName)
+                        put("fontScale", fontScale.toDouble())
+                        put("fontPreset", fontPreset.jsKey)
+                        put("searchQuery", searchQuery)
+                    }.toString()
+                    "window.bootFromStream('https://offline.docconnect.local/doc', $opts);"
+                }
+                OfflineRichWebView(
+                    assetHtmlPath = "engines/docx_viewer.html",
+                    streamedDocPath = doc.sourceFilePath,
+                    bootScript = initScript,
+                    enableJsBridge = true,
+                    controller = webController,
+                    onSearchMatches = onSearchMatches,
+                    onRenderReady = { engineReady = true },
+                    onRenderError = { engineFallback = true },
+                    onSingleTap = onToggleChrome,
+                    onScrollDirection = onScrollDirection,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (doc.blocks.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.empty_doc_content),
+                        color = surface.textSecondary,
+                        fontSize = 15.sp
+                    )
+                }
+            } else {
+                val html = remember(doc, a4PageMode, surface.isDarkSurface, isSepia, fontSizeSp, searchQuery, fontPreset) {
+                    RichOfficeHtmlRenderer.renderWordHtml(
+                        doc = doc,
+                        a4PageMode = a4PageMode,
+                        darkCanvas = surface.isDarkSurface,
+                        sepiaCanvas = isSepia,
+                        fontSizeSp = fontSizeSp,
+                        searchQuery = searchQuery,
+                        fontPreset = fontPreset
+                    )
+                }
+                OfflineRichWebView(
+                    htmlContent = html,
+                    mediaBytes = doc.media,
+                    enableJsBridge = true,
+                    controller = webController,
+                    onSearchMatches = onSearchMatches,
+                    onSingleTap = onToggleChrome,
+                    onScrollDirection = onScrollDirection,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = chromeVisible,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .then(subBarTopMod)
+            ) {
                 Surface(
-                    color = palette.surfaceLowest,
-                    border = BorderStroke(0.5.dp, palette.surfaceStroke)
+                    color = palette.surfaceLowest.copy(alpha = 0.96f),
+                    border = BorderStroke(0.5.dp, palette.surfaceStroke),
+                    shadowElevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -202,62 +284,6 @@ fun WordReaderPane(
                         }
                     }
                 }
-            }
-
-            if (canUseProDocxEngine) {
-                val initScript = remember(doc.sourceFilePath) {
-                    val opts = JSONObject().apply {
-                        put("mode", modeName)
-                        put("theme", themeName)
-                        put("fontScale", fontScale.toDouble())
-                        put("fontPreset", fontPreset.jsKey)
-                        put("searchQuery", searchQuery)
-                    }.toString()
-                    "window.bootFromStream('https://offline.docconnect.local/doc', $opts);"
-                }
-                OfflineRichWebView(
-                    assetHtmlPath = "engines/docx_viewer.html",
-                    streamedDocPath = doc.sourceFilePath,
-                    bootScript = initScript,
-                    enableJsBridge = true,
-                    controller = webController,
-                    onSearchMatches = onSearchMatches,
-                    onRenderReady = { engineReady = true },
-                    onRenderError = { engineFallback = true },
-                    onSingleTap = onToggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                )
-            } else if (doc.blocks.isEmpty()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.empty_doc_content),
-                        color = surface.textSecondary,
-                        fontSize = 15.sp
-                    )
-                }
-            } else {
-                val html = remember(doc, a4PageMode, surface.isDarkSurface, isSepia, fontSizeSp, searchQuery, fontPreset) {
-                    RichOfficeHtmlRenderer.renderWordHtml(
-                        doc = doc,
-                        a4PageMode = a4PageMode,
-                        darkCanvas = surface.isDarkSurface,
-                        sepiaCanvas = isSepia,
-                        fontSizeSp = fontSizeSp,
-                        searchQuery = searchQuery,
-                        fontPreset = fontPreset
-                    )
-                }
-                OfflineRichWebView(
-                    htmlContent = html,
-                    mediaBytes = doc.media,
-                    enableJsBridge = true,
-                    controller = webController,
-                    onSearchMatches = onSearchMatches,
-                    onSingleTap = onToggleChrome,
-                    onScrollDirection = onScrollDirection,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                )
             }
         }
     }

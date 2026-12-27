@@ -109,3 +109,100 @@ object ReaderGestureMath {
         maxScale: Float = 2.2f
     ): Float = (currentScale * zoomFactor).coerceIn(minScale, maxScale)
 }
+
+/**
+ * Hysteresis + cooldown scroll-direction detector that prevents auto-hiding TopAppBars from
+ * oscillating/jittering during fast swipes, landscape layout changes, or short-document overscroll.
+ */
+class ScrollChromeGuard(
+    private val hideThresholdPx: Int = 96,
+    private val showThresholdPx: Int = 72,
+    private val topShowZonePx: Int = 20,
+    private val cooldownMs: Long = 380L
+) {
+    private var lastScrollY: Int = 0
+    private var accumulatedDelta: Int = 0
+    private var lastToggleTimeMs: Long = 0L
+    private var lastHiddenState: Boolean? = null
+
+    enum class Decision {
+        NONE,
+        HIDE_CHROME,
+        SHOW_CHROME
+    }
+
+    fun reset(initialScrollY: Int = 0) {
+        lastScrollY = initialScrollY
+        accumulatedDelta = 0
+        lastHiddenState = null
+        lastToggleTimeMs = 0L
+    }
+
+    /**
+     * Evaluates a scroll event.
+     * @param scrollY Current vertical scroll offset in pixels (>= 0)
+     * @param maxScrollY Maximum scrollable vertical offset (contentHeight - viewportHeight); pass Int.MAX_VALUE if unknown
+     * @param nowMs Monotonic timestamp in milliseconds
+     */
+    fun onScroll(scrollY: Int, maxScrollY: Int, nowMs: Long): Decision {
+        val safeY = scrollY.coerceAtLeast(0)
+        val delta = safeY - lastScrollY
+        lastScrollY = safeY
+
+        // Always restore chrome smoothly at the very top of the document
+        if (safeY <= topShowZonePx) {
+            accumulatedDelta = 0
+            return if (lastHiddenState == true) {
+                lastHiddenState = false
+                lastToggleTimeMs = nowMs
+                Decision.SHOW_CHROME
+            } else {
+                Decision.NONE
+            }
+        }
+
+        // Do not auto-hide on short documents that barely scroll (prevents bounce/flicker!)
+        if (maxScrollY < hideThresholdPx + 80) {
+            accumulatedDelta = 0
+            return Decision.NONE
+        }
+
+        // Ignore bottom-edge clamping / bounce overscroll (common cause of false SHOW triggers on swipe-up)
+        if (safeY >= maxScrollY - 36 && delta < 0) {
+            accumulatedDelta = 0
+            return Decision.NONE
+        }
+
+        // Enforce cooldown window after each state transition so animation frames never bounce chrome back
+        if (lastToggleTimeMs > 0L && (nowMs - lastToggleTimeMs) < cooldownMs) {
+            accumulatedDelta = 0
+            return Decision.NONE
+        }
+
+        if (delta == 0) return Decision.NONE
+
+        // Reset accumulator cleanly whenever scroll direction reverses
+        if ((delta > 0 && accumulatedDelta < 0) || (delta < 0 && accumulatedDelta > 0)) {
+            accumulatedDelta = delta
+        } else {
+            accumulatedDelta += delta
+        }
+
+        if (accumulatedDelta >= hideThresholdPx && safeY > hideThresholdPx) {
+            accumulatedDelta = 0
+            if (lastHiddenState != true) {
+                lastHiddenState = true
+                lastToggleTimeMs = nowMs
+                return Decision.HIDE_CHROME
+            }
+        } else if (accumulatedDelta <= -showThresholdPx) {
+            accumulatedDelta = 0
+            if (lastHiddenState != false) {
+                lastHiddenState = false
+                lastToggleTimeMs = nowMs
+                return Decision.SHOW_CHROME
+            }
+        }
+        return Decision.NONE
+    }
+}

@@ -270,7 +270,9 @@ private fun DocConnectAppShell(
     }
     val usesDualPane = layoutMode.usesDualPaneLibrary
     val isTabletop = layoutMode == DeviceLayoutMode.FOLDABLE_TABLETOP
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        canScroll = { state.selectedTab == MainTab.LIBRARY && state.recentDocs.size >= 5 }
+    )
 
     var showLibrarySearch by rememberSaveable { mutableStateOf(false) }
 

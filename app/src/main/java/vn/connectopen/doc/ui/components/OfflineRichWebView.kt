@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.webkit.JavascriptInterface
@@ -23,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import vn.connectopen.doc.data.CustomFontManager
+import vn.connectopen.doc.data.ScrollChromeGuard
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -304,15 +306,19 @@ fun OfflineRichWebView(
                     false
                 }
 
-                var lastScrollY = 0
+                val scrollGuard = ScrollChromeGuard(
+                    hideThresholdPx = 110,
+                    showThresholdPx = 84,
+                    topShowZonePx = 24,
+                    cooldownMs = 400L
+                )
                 setOnScrollChangeListener { _, _, scrollY, _, _ ->
-                    val delta = scrollY - lastScrollY
-                    if (delta > 18 && scrollY > 40) {
-                        latestOnScroll?.invoke(true)
-                        lastScrollY = scrollY
-                    } else if (delta < -22 || scrollY <= 12) {
-                        latestOnScroll?.invoke(false)
-                        lastScrollY = scrollY
+                    val contentPx = (contentHeight * resources.displayMetrics.density).toInt()
+                    val maxScroll = (contentPx - height).coerceAtLeast(0)
+                    when (scrollGuard.onScroll(scrollY, maxScroll, SystemClock.uptimeMillis())) {
+                        ScrollChromeGuard.Decision.HIDE_CHROME -> latestOnScroll?.invoke(true)
+                        ScrollChromeGuard.Decision.SHOW_CHROME -> latestOnScroll?.invoke(false)
+                        ScrollChromeGuard.Decision.NONE -> Unit
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package vn.connectopen.doc.ui.screens.readers
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderGestureMath
+import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.ReaderSurfaceColors
 import kotlin.math.abs
@@ -85,6 +87,7 @@ fun PdfReaderPane(
     invertInDark: Boolean,
     fitWidthLocked: Boolean,
     showTabletPageRail: Boolean,
+    hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
     onToggleChrome: () -> Unit,
     onScrollDirection: (Boolean) -> Unit,
@@ -134,20 +137,17 @@ fun PdfReaderPane(
         onCurrentPageChanged(currentPage)
     }
 
-    var lastIndex by remember { mutableIntStateOf(0) }
-    var lastOffset by remember { mutableIntStateOf(0) }
+    val scrollGuard = remember(doc.renderFilePath) {
+        ScrollChromeGuard(hideThresholdPx = 110, showThresholdPx = 84, topShowZonePx = 24, cooldownMs = 400L)
+    }
     LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-        val idx = listState.firstVisibleItemIndex
-        val off = listState.firstVisibleItemScrollOffset
-        val movingDown = idx > lastIndex || (idx == lastIndex && off > lastOffset + 24)
-        val movingUp = idx < lastIndex || (idx == lastIndex && off < lastOffset - 30)
-        if (movingDown && (idx > 0 || off > 60)) {
-            onScrollDirection(true)
-        } else if (movingUp || (idx == 0 && off <= 12)) {
-            onScrollDirection(false)
+        val virtualY = listState.firstVisibleItemIndex * 1000 + listState.firstVisibleItemScrollOffset
+        val virtualMax = if (doc.pageCount > 1) Int.MAX_VALUE else 1200
+        when (scrollGuard.onScroll(virtualY, virtualMax, SystemClock.uptimeMillis())) {
+            ScrollChromeGuard.Decision.HIDE_CHROME -> onScrollDirection(true)
+            ScrollChromeGuard.Decision.SHOW_CHROME -> onScrollDirection(false)
+            ScrollChromeGuard.Decision.NONE -> Unit
         }
-        lastIndex = idx
-        lastOffset = off
     }
 
     val applyInvert = surface.isDarkSurface && invertInDark
@@ -298,7 +298,12 @@ fun PdfReaderPane(
                             translationX = if (fitWidthLocked) 0f else zoomState.offsetX
                             translationY = 0f
                         },
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 36.dp),
+                    contentPadding = PaddingValues(
+                        start = 8.dp,
+                        end = 8.dp,
+                        top = if (hasStatusBarInset) 98.dp else 72.dp,
+                        bottom = 36.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {

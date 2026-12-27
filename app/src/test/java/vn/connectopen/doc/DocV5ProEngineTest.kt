@@ -12,6 +12,8 @@ import vn.connectopen.doc.data.DocHeading
 import vn.connectopen.doc.data.DocxParser
 import vn.connectopen.doc.data.GitHubUpdateChecker
 import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.LibrarySortHelper
+import vn.connectopen.doc.data.LibrarySortOption
 import vn.connectopen.doc.data.OdtRtfParser
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PptxParser
@@ -19,6 +21,7 @@ import vn.connectopen.doc.data.PresentationSlide
 import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderOutlineHelper
 import vn.connectopen.doc.data.ReaderOutlineKind
+import vn.connectopen.doc.data.RecentDocEntry
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.data.SpreadsheetParser
@@ -814,5 +817,35 @@ class DocV5ProEngineTest {
         assertEquals("S1 · Mở đầu", slideEntries[0].label)
         assertEquals("Slide 2", slideEntries[1].label)
         assertTrue(slideEntries[1].isActive)
+    }
+
+    @Test
+    fun librarySortHelper_sortsByDateNameTypeSizeAndGroupsByFolderWithVietnameseCollator() {
+        val docs = listOf(
+            RecentDocEntry("1", "u1", "", "Đề án.docx", sourceLabel = "Zalo", format = DocFormat.DOCX, sizeBytes = 400_000L, lastOpenedMillis = 2000L),
+            RecentDocEntry("2", "u2", "", "Báo cáo.pdf", sourceLabel = "Documents", format = DocFormat.PDF, sizeBytes = 3_200_000L, lastOpenedMillis = 1000L),
+            RecentDocEntry("3", "u3", "", "Bảng tính.xlsx", sourceLabel = "Download", format = DocFormat.XLSX, sizeBytes = 120_000L, lastOpenedMillis = 3000L),
+            RecentDocEntry("4", "u4", "", "Ảnh lẻ.txt", sourceLabel = "", format = DocFormat.TEXT, sizeBytes = 50_000L, lastOpenedMillis = 500L),
+            RecentDocEntry("5", "u5", "", "Slide họp.pptx", sourceLabel = "Documents", format = DocFormat.PPTX, sizeBytes = 1_500_000L, lastOpenedMillis = 2500L)
+        )
+
+        val byDateDesc = LibrarySortHelper.sortDocs(docs, LibrarySortOption.DATE, ascending = false)
+        assertEquals(listOf("3", "5", "1", "2", "4"), byDateDesc.map { it.id })
+
+        val byDateAsc = LibrarySortHelper.sortDocs(docs, LibrarySortOption.DATE, ascending = true)
+        assertEquals(listOf("4", "2", "1", "5", "3"), byDateAsc.map { it.id })
+
+        val byNameAsc = LibrarySortHelper.sortDocs(docs, LibrarySortOption.NAME, ascending = true)
+        assertEquals(listOf("4", "3", "2", "1", "5"), byNameAsc.map { it.id })
+
+        val byTypeAsc = LibrarySortHelper.sortDocs(docs, LibrarySortOption.TYPE, ascending = true)
+        assertEquals(listOf(DocFormat.PDF, DocFormat.DOCX, DocFormat.XLSX, DocFormat.PPTX, DocFormat.TEXT), byTypeAsc.map { it.format })
+
+        val bySizeDesc = LibrarySortHelper.sortDocs(docs, LibrarySortOption.SIZE, ascending = false)
+        assertEquals(listOf("2", "5", "1", "3", "4"), bySizeDesc.map { it.id })
+
+        val groups = LibrarySortHelper.groupByFolder(docs, ascending = true, unknownFolderLabel = "Tệp lẻ")
+        assertEquals(listOf("Documents", "Download", "Zalo", "Tệp lẻ"), groups.map { it.folderLabel })
+        assertEquals(listOf("5", "2"), groups[0].docs.map { it.id })
     }
 }

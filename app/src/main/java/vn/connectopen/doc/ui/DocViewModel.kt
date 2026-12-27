@@ -26,6 +26,8 @@ import vn.connectopen.doc.data.FolderScanner
 import vn.connectopen.doc.data.GitHubReleaseInfo
 import vn.connectopen.doc.data.GitHubUpdateChecker
 import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.LibrarySortHelper
+import vn.connectopen.doc.data.LibrarySortOption
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PdfInvalidPasswordException
 import vn.connectopen.doc.data.PdfPasswordRequiredException
@@ -74,6 +76,8 @@ data class DocUiState(
     val searchQuery: String = "",
     val selectedFilter: LibraryFilter = LibraryFilter.ALL,
     val pinnedOnly: Boolean = false,
+    val sortOption: LibrarySortOption = LibrarySortOption.DATE,
+    val sortAscending: Boolean = false,
     val hasDeviceScanAccess: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
@@ -147,6 +151,8 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     freezeHeaderRow = saved.freezeHeaderRow,
                     fitWidthLocked = saved.fitWidthLocked,
                     gestureHintsHidden = saved.gestureHintsHidden,
+                    sortOption = saved.librarySortOption,
+                    sortAscending = saved.librarySortAscending,
                     cacheFileCount = count,
                     cacheSizeBytes = bytes
                 )
@@ -205,6 +211,17 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateFilter(filter: LibraryFilter, pinnedOnly: Boolean = false) {
         _uiState.update { it.copy(selectedFilter = filter, pinnedOnly = pinnedOnly) }
+    }
+
+    fun updateSort(option: LibrarySortOption) {
+        val current = _uiState.value
+        val newAscending = if (current.sortOption == option) {
+            !current.sortAscending
+        } else {
+            option.defaultAscending
+        }
+        _uiState.update { it.copy(sortOption = option, sortAscending = newAscending) }
+        viewModelScope.launch { repo.prefsStore.setLibrarySort(option, newAscending) }
     }
 
     fun setPinnedOnly(pinnedOnly: Boolean) {
@@ -1159,13 +1176,14 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     fun filteredDocs(): List<RecentDocEntry> {
         val state = _uiState.value
         val normQuery = TextNormalizeUtils.normalizeForSearch(state.searchQuery)
-        return state.recentDocs.filter { doc ->
+        val filtered = state.recentDocs.filter { doc ->
             val pinOk = !state.pinnedOnly || doc.isPinned
             val filterOk = TextNormalizeUtils.matchesFilter(doc.format, state.selectedFilter)
             val queryOk = normQuery.isEmpty() ||
                 TextNormalizeUtils.normalizeForSearch(doc.displayName).contains(normQuery)
             pinOk && filterOk && queryOk
         }
+        return LibrarySortHelper.sortDocs(filtered, state.sortOption, state.sortAscending)
     }
 
     private fun refreshCacheStats() {

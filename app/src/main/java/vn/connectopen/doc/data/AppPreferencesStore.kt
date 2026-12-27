@@ -28,7 +28,9 @@ data class StoredAppState(
     val freezeHeaderRow: Boolean = true,
     val fitWidthLocked: Boolean = true,
     val onboardingCompleted: Boolean = false,
-    val gestureHintsHidden: Boolean = false
+    val gestureHintsHidden: Boolean = false,
+    val librarySortOption: LibrarySortOption = LibrarySortOption.DATE,
+    val librarySortAscending: Boolean = false
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -54,7 +56,11 @@ class AppPreferencesStore(private val context: Context) {
             freezeHeaderRow = prefs[KEY_FREEZE_HEADER] ?: true,
             fitWidthLocked = prefs[KEY_FIT_WIDTH] ?: true,
             onboardingCompleted = prefs[KEY_ONBOARDING_DONE] ?: false,
-            gestureHintsHidden = prefs[KEY_GESTURE_HINTS_HIDDEN] ?: false
+            gestureHintsHidden = prefs[KEY_GESTURE_HINTS_HIDDEN] ?: false,
+            librarySortOption = runCatching {
+                LibrarySortOption.valueOf(prefs[KEY_LIBRARY_SORT_OPTION] ?: LibrarySortOption.DATE.name)
+            }.getOrDefault(LibrarySortOption.DATE),
+            librarySortAscending = prefs[KEY_LIBRARY_SORT_ASC] ?: false
         )
     }
 
@@ -108,6 +114,13 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setGestureHintsHidden(hidden: Boolean) {
         store.edit { it[KEY_GESTURE_HINTS_HIDDEN] = hidden }
+    }
+
+    suspend fun setLibrarySort(option: LibrarySortOption, ascending: Boolean) {
+        store.edit {
+            it[KEY_LIBRARY_SORT_OPTION] = option.name
+            it[KEY_LIBRARY_SORT_ASC] = ascending
+        }
     }
 
     private fun encodeDocs(items: List<RecentDocEntry>): String {
@@ -211,5 +224,7 @@ class AppPreferencesStore(private val context: Context) {
         private val KEY_FIT_WIDTH = booleanPreferencesKey("fit_width_locked")
         private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_GESTURE_HINTS_HIDDEN = booleanPreferencesKey("gesture_hints_hidden")
+        private val KEY_LIBRARY_SORT_OPTION = stringPreferencesKey("library_sort_option")
+        private val KEY_LIBRARY_SORT_ASC = booleanPreferencesKey("library_sort_ascending")
     }
 }

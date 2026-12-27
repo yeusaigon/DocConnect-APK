@@ -114,6 +114,7 @@ import vn.connectopen.doc.data.DevicePostureResolver
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.HingeGeometry
 import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.WebViewPdfExporter
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.DocViewModel
@@ -459,7 +460,14 @@ private fun DocConnectAppShell(
             )
         }
     } else {
-        val filteredDocs = remember(state.recentDocs, state.searchQuery, state.selectedFilter, state.pinnedOnly) {
+        val filteredDocs = remember(
+            state.recentDocs,
+            state.searchQuery,
+            state.selectedFilter,
+            state.pinnedOnly,
+            state.sortOption,
+            state.sortAscending
+        ) {
             viewModel.filteredDocs()
         }
 
@@ -588,7 +596,8 @@ private fun DocConnectAppShell(
                                     supportsFullDeviceScan = supportsFullDeviceScan,
                                     onSearchChange = viewModel::updateSearchQuery,
                                     onCloseSearch = { showLibrarySearch = false },
-                                    onFilterChange = { viewModel.updateFilter(it, pinnedOnly = false) },
+                                    onClearFilter = { viewModel.updateFilter(LibraryFilter.ALL, pinnedOnly = false) },
+                                    onSortChange = viewModel::updateSort,
                                     onOpenPicker = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                                     onRequestFullDeviceScan = requestFullDeviceScan,
                                     onQuickScanDownload = { launchQuickFolder("Download") },
@@ -662,7 +671,8 @@ private fun DocConnectAppShell(
                                 supportsFullDeviceScan = supportsFullDeviceScan,
                                 onSearchChange = viewModel::updateSearchQuery,
                                 onCloseSearch = { showLibrarySearch = false },
-                                onFilterChange = { viewModel.updateFilter(it, pinnedOnly = false) },
+                                onClearFilter = { viewModel.updateFilter(LibraryFilter.ALL, pinnedOnly = false) },
+                                onSortChange = viewModel::updateSort,
                                 onOpenPicker = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                                 onRequestFullDeviceScan = requestFullDeviceScan,
                                 onQuickScanDownload = { launchQuickFolder("Download") },
@@ -981,10 +991,11 @@ private fun DocDrawerContent(
     val palette = LocalBrandPalette.current
     val allCount = state.recentDocs.size
     val pinnedCount = state.recentDocs.count { it.isPinned }
-    val pdfCount = state.recentDocs.count { it.format == DocFormat.PDF }
-    val wordCount = state.recentDocs.count { it.format == DocFormat.DOCX }
-    val excelCount = state.recentDocs.count { it.format == DocFormat.XLSX || it.format == DocFormat.CSV }
-    val slideCount = state.recentDocs.count { it.format == DocFormat.PPTX }
+    val pdfCount = state.recentDocs.count { TextNormalizeUtils.matchesFilter(it.format, LibraryFilter.PDF) }
+    val wordCount = state.recentDocs.count { TextNormalizeUtils.matchesFilter(it.format, LibraryFilter.WORD) }
+    val excelCount = state.recentDocs.count { TextNormalizeUtils.matchesFilter(it.format, LibraryFilter.EXCEL) }
+    val slideCount = state.recentDocs.count { TextNormalizeUtils.matchesFilter(it.format, LibraryFilter.SLIDES) }
+    val otherCount = state.recentDocs.count { TextNormalizeUtils.matchesFilter(it.format, LibraryFilter.OTHER) }
 
     val sourceBadge = when {
         state.hasDeviceScanAccess -> stringResource(R.string.source_full_device_on)
@@ -1037,6 +1048,9 @@ private fun DocDrawerContent(
         DrawerRowItem(Icons.Outlined.Description, stringResource(R.string.filter_word), "$wordCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.WORD) { onSelectFilter(LibraryFilter.WORD) }
         DrawerRowItem(Icons.Outlined.TableView, stringResource(R.string.filter_excel), "$excelCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.EXCEL) { onSelectFilter(LibraryFilter.EXCEL) }
         DrawerRowItem(Icons.Outlined.Slideshow, stringResource(R.string.filter_slides), "$slideCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.SLIDES) { onSelectFilter(LibraryFilter.SLIDES) }
+        if (otherCount > 0) {
+            DrawerRowItem(Icons.Outlined.Description, stringResource(R.string.filter_other), "$otherCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.OTHER) { onSelectFilter(LibraryFilter.OTHER) }
+        }
 
         HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         if (supportsFullDeviceScan) {

@@ -3,7 +3,6 @@ package vn.connectopen.doc.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,15 +17,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
@@ -49,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +71,8 @@ import androidx.compose.ui.unit.sp
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.LibrarySortHelper
+import vn.connectopen.doc.data.LibrarySortOption
 import vn.connectopen.doc.data.RecentDocEntry
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.ui.DocUiState
@@ -84,7 +91,8 @@ fun LibraryScreen(
     supportsFullDeviceScan: Boolean,
     onSearchChange: (String) -> Unit,
     onCloseSearch: () -> Unit,
-    onFilterChange: (LibraryFilter) -> Unit,
+    onClearFilter: () -> Unit,
+    onSortChange: (LibrarySortOption) -> Unit,
     onOpenPicker: () -> Unit,
     onRequestFullDeviceScan: () -> Unit,
     onQuickScanDownload: () -> Unit,
@@ -97,17 +105,21 @@ fun LibraryScreen(
 ) {
     val palette = LocalBrandPalette.current
     val haptic = LocalHapticFeedback.current
-
-    val allCount = state.recentDocs.size
-    val pdfCount = state.recentDocs.count { it.format == DocFormat.PDF }
-    val wordCount = state.recentDocs.count { it.format == DocFormat.DOCX || it.format == DocFormat.ODT || it.format == DocFormat.RTF }
-    val excelCount = state.recentDocs.count { it.format == DocFormat.XLSX || it.format == DocFormat.XLS || it.format == DocFormat.ODS || it.format == DocFormat.CSV }
-    val slideCount = state.recentDocs.count { it.format == DocFormat.PPTX }
-    val otherCount = (allCount - pdfCount - wordCount - excelCount - slideCount).coerceAtLeast(0)
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var collapsedFolders by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
     val resumeCandidate = state.recentDocs
         .filter { it.lastOpenedMillis > 0L && it.totalPagesOrSlides > 1 }
         .maxByOrNull { it.lastOpenedMillis }
+
+    val unknownFolderLabel = stringResource(R.string.folder_unknown)
+    val folderGroups = remember(filteredDocs, state.sortOption, state.sortAscending, unknownFolderLabel) {
+        if (state.sortOption == LibrarySortOption.FOLDER) {
+            LibrarySortHelper.groupByFolder(filteredDocs, state.sortAscending, unknownFolderLabel)
+        } else {
+            emptyList()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -171,43 +183,159 @@ fun LibraryScreen(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (state.recentDocs.isNotEmpty() && !state.pinnedOnly) {
-                    item(key = "filter_pills") {
+                if (state.recentDocs.isNotEmpty()) {
+                    item(key = "summary_and_sort_bar") {
+                        val dirArrow = if (state.sortAscending) "↑" else "↓"
+                        val shortSortLabel = when (state.sortOption) {
+                            LibrarySortOption.DATE -> stringResource(R.string.sort_short_date)
+                            LibrarySortOption.NAME -> stringResource(R.string.sort_short_name)
+                            LibrarySortOption.TYPE -> stringResource(R.string.sort_short_type)
+                            LibrarySortOption.SIZE -> stringResource(R.string.sort_short_size)
+                            LibrarySortOption.FOLDER -> stringResource(R.string.sort_short_folder)
+                        }
+                        val activeFilterLabel = when {
+                            state.pinnedOnly -> stringResource(R.string.filter_pinned)
+                            state.selectedFilter == LibraryFilter.PDF -> stringResource(R.string.filter_pdf)
+                            state.selectedFilter == LibraryFilter.WORD -> stringResource(R.string.filter_word)
+                            state.selectedFilter == LibraryFilter.EXCEL -> stringResource(R.string.filter_excel)
+                            state.selectedFilter == LibraryFilter.SLIDES -> stringResource(R.string.filter_slides)
+                            state.selectedFilter == LibraryFilter.OTHER -> stringResource(R.string.filter_other)
+                            else -> null
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(bottom = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val chips = listOf(
-                                Triple(LibraryFilter.ALL, stringResource(R.string.all_docs_count, allCount), palette.brandCobalt to palette.brandContainer),
-                                Triple(LibraryFilter.PDF, stringResource(R.string.format_count_chip, stringResource(R.string.filter_pdf), pdfCount), palette.badgePdf to palette.badgePdfBg),
-                                Triple(LibraryFilter.WORD, stringResource(R.string.format_count_chip, stringResource(R.string.filter_word), wordCount), palette.badgeWord to palette.badgeWordBg),
-                                Triple(LibraryFilter.EXCEL, stringResource(R.string.format_count_chip, stringResource(R.string.filter_excel), excelCount), palette.badgeExcel to palette.badgeExcelBg),
-                                Triple(LibraryFilter.SLIDES, stringResource(R.string.format_count_chip, stringResource(R.string.filter_slides), slideCount), palette.badgeSlides to palette.badgeSlidesBg),
-                                Triple(LibraryFilter.OTHER, stringResource(R.string.format_count_chip, stringResource(R.string.filter_other), otherCount), palette.badgeOther to palette.badgeOtherBg)
-                            )
-                            chips.forEach { (filter, label, colors) ->
-                                val selected = state.selectedFilter == filter
-                                val (fg, softBg) = colors
+                            if (activeFilterLabel != null) {
                                 Surface(
                                     modifier = Modifier.clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onFilterChange(filter)
+                                        onClearFilter()
                                     },
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (selected) fg else softBg,
-                                    shadowElevation = if (selected) 3.dp else 0.dp
+                                    color = palette.brandContainer,
+                                    border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.25f))
                                 ) {
                                     Text(
-                                        text = label,
-                                        color = if (selected) Color.White else fg,
+                                        text = stringResource(R.string.library_active_filter_chip, activeFilterLabel, filteredDocs.size),
+                                        color = palette.brandCobalt,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.library_summary_docs, filteredDocs.size),
+                                    color = palette.textSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+
+                            Box {
+                                Surface(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 36.dp)
+                                        .clickable { sortMenuExpanded = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = palette.surfaceLowest,
+                                    border = BorderStroke(1.5.dp, palette.brandCobalt.copy(alpha = 0.72f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.Sort,
+                                            contentDescription = null,
+                                            tint = palette.brandCobalt,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "$shortSortLabel $dirArrow",
+                                            color = palette.brandCobalt,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = palette.brandCobalt,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    val menuRows = listOf(
+                                        LibrarySortOption.DATE to if (state.sortOption == LibrarySortOption.DATE && state.sortAscending) {
+                                            R.string.sort_menu_date_asc
+                                        } else {
+                                            R.string.sort_menu_date_desc
+                                        },
+                                        LibrarySortOption.NAME to if (state.sortOption == LibrarySortOption.NAME && !state.sortAscending) {
+                                            R.string.sort_menu_name_desc
+                                        } else {
+                                            R.string.sort_menu_name_asc
+                                        },
+                                        LibrarySortOption.TYPE to R.string.sort_menu_type,
+                                        LibrarySortOption.SIZE to if (state.sortOption == LibrarySortOption.SIZE && state.sortAscending) {
+                                            R.string.sort_menu_size_asc
+                                        } else {
+                                            R.string.sort_menu_size_desc
+                                        },
+                                        LibrarySortOption.FOLDER to R.string.sort_menu_folder
+                                    )
+                                    menuRows.forEach { (option, labelRes) ->
+                                        val isCurrent = state.sortOption == option
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = stringResource(labelRes),
+                                                    fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Medium,
+                                                    color = if (isCurrent) palette.brandCobalt else palette.textPrimary,
+                                                    fontSize = 13.5.sp
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                if (isCurrent) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = null,
+                                                        tint = palette.brandCobalt,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            },
+                                            trailingIcon = if (isCurrent) {
+                                                {
+                                                    Text(
+                                                        text = dirArrow,
+                                                        color = palette.brandCobalt,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 13.sp
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onSortChange(option)
+                                                sortMenuExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -272,6 +400,69 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
                         )
                     }
+                } else if (state.sortOption == LibrarySortOption.FOLDER) {
+                    folderGroups.forEach { group ->
+                        val isCollapsed = group.folderKey in collapsedFolders
+                        item(key = "folder_hdr_${group.folderKey}") {
+                            FolderGroupHeader(
+                                folderName = group.folderLabel,
+                                fileCount = group.docs.size,
+                                isExpanded = !isCollapsed,
+                                onToggle = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    collapsedFolders = if (isCollapsed) {
+                                        collapsedFolders - group.folderKey
+                                    } else {
+                                        collapsedFolders + group.folderKey
+                                    }
+                                }
+                            )
+                        }
+                        if (!isCollapsed) {
+                            if (useTwoColumnGrid) {
+                                val pairs = group.docs.chunked(2)
+                                items(pairs, key = { row -> "fg_${group.folderKey}_${row.joinToString("_") { it.id }}" }) { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { doc ->
+                                            DocumentRowCard(
+                                                doc = doc,
+                                                isSelected = state.activeEntry?.id == doc.id,
+                                                onClick = { onSelectDoc(doc) },
+                                                onTogglePin = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    onTogglePin(doc)
+                                                },
+                                                onShare = { onShareDoc(doc) },
+                                                onRemove = { onRemoveDoc(doc) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        if (pair.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            } else {
+                                items(group.docs, key = { doc -> "fg_${group.folderKey}_${doc.id}" }) { doc ->
+                                    DocumentRowCard(
+                                        doc = doc,
+                                        isSelected = state.activeEntry?.id == doc.id,
+                                        onClick = { onSelectDoc(doc) },
+                                        onTogglePin = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onTogglePin(doc)
+                                        },
+                                        onShare = { onShareDoc(doc) },
+                                        onRemove = { onRemoveDoc(doc) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else if (useTwoColumnGrid) {
                     // 2-column card grid for Phone Landscape & Tablet Portrait (maximizes horizontal space!)
                     val pairs = filteredDocs.chunked(2)
@@ -316,6 +507,70 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FolderGroupHeader(
+    folderName: String,
+    fileCount: Int,
+    isExpanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val palette = LocalBrandPalette.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+            .clickable(onClick = onToggle),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isExpanded) Color(0xFFECFDF5) else palette.surfaceLowest,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isExpanded) Color(0xFFA7F3D0) else palette.surfaceStroke
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Outlined.FolderOpen else Icons.Outlined.Folder,
+                contentDescription = null,
+                tint = if (isExpanded) Color(0xFF059669) else palette.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = folderName,
+                color = if (isExpanded) Color(0xFF065F46) else palette.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isExpanded) Color(0xFF059669) else palette.tonalButtonBg
+            ) {
+                Text(
+                    text = stringResource(R.string.folder_files_count, fileCount),
+                    color = if (isExpanded) Color.White else palette.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+            Icon(
+                imageVector = if (isExpanded) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (isExpanded) Color(0xFF065F46) else palette.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

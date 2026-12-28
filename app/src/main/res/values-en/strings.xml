@@ -309,9 +309,10 @@
     <string name="checking_updates">Checking...</string>
     <string name="update_status_latest">✓ Up to date (%1$s)</string>
     <string name="update_available_title">New update available %1$s</string>
-    <string name="update_available_default_notes">A new release is available on GitHub Releases. Download the APK to update quickly.</string>
-    <string name="download_update">Download</string>
-    <string name="skip_update">Skip</string>
+    <string name="update_version_compare">Current: %1$s  →  New: %2$s</string>
+    <string name="update_available_default_notes">A new version is ready to install.</string>
+    <string name="download_update">Update</string>
+    <string name="skip_update">Later</string>
     <string name="update_check_failed">Unable to check updates (%1$s)</string>
 
     <!-- Package 2 Structured / Web / EPUB Reader -->
@@ -321,4 +322,11 @@
     <string name="epub_next_chapter">Next</string>
     <string name="epub_chapter_counter">Ch. %1$d/%2$d</string>
     <string name="epub_chapter_fallback">Chapter %1$d</string>
+
+    <!-- v5.8 ZIP Archive & Extra Files -->
+    <string name="zip_summary_bar">%1$d files · Tap any supported file to open directly</string>
+    <string name="zip_search_hint">Filter files inside ZIP...</string>
+    <string name="zip_empty">No files inside this ZIP archive.</string>
+    <string name="zip_unsupported_entry">Name only</string>
+    <string name="zip_entry_open_error">Unable to extract or open this item from ZIP.</string>
 </resources>

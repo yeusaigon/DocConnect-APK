@@ -17,6 +17,10 @@ enum class DocFormat(val badge: String) {
     HTML("HTML"),
     EPUB("EPUB"),
     EMAIL("EML"),
+    SVG("SVG"),
+    XPS("XPS"),
+    SQLITE("DB"),
+    ARCHIVE("ZIP"),
     CODE("CODE"),
     LEGACY_OFFICE("97-03"),
     UNKNOWN("FILE")
@@ -197,7 +201,24 @@ sealed interface ParsedDocument {
     ) : ParsedDocument {
         override val format: DocFormat = DocFormat.EPUB
     }
+
+    data class ZipArchiveDocument(
+        override val title: String,
+        override val sizeBytes: Long,
+        val sourceFilePath: String,
+        val entries: List<ZipArchiveEntryItem>
+    ) : ParsedDocument {
+        override val format: DocFormat = DocFormat.ARCHIVE
+    }
 }
+
+data class ZipArchiveEntryItem(
+    val entryPath: String,
+    val displayName: String,
+    val sizeBytes: Long,
+    val format: DocFormat,
+    val isSupported: Boolean
+)
 
 data class StructuredFieldRow(
     val key: String,

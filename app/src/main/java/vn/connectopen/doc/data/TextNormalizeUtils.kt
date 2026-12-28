@@ -82,44 +82,57 @@ object TextNormalizeUtils {
 
         when (ext) {
             "pdf" -> return DocFormat.PDF
-            "docx", "docm" -> return DocFormat.DOCX
+            "docx", "docm", "dotx", "dotm" -> return DocFormat.DOCX
             "odt" -> return DocFormat.ODT
             "rtf" -> return DocFormat.RTF
-            "xlsx", "xlsm" -> return DocFormat.XLSX
+            "xlsx", "xlsm", "xltx", "xltm" -> return DocFormat.XLSX
             "xls" -> return DocFormat.XLS
             "ods" -> return DocFormat.ODS
             "csv", "tsv" -> return DocFormat.CSV
-            "pptx", "pptm" -> return DocFormat.PPTX
+            "pptx", "pptm", "potx", "potm", "ppsx", "ppsm", "odp" -> return DocFormat.PPTX
             "md", "markdown" -> return DocFormat.MARKDOWN
-            "xml", "xsd", "xsl", "rss", "atom", "gpx", "kml" -> return DocFormat.XML
-            "json", "geojson", "har" -> return DocFormat.JSON
+            "xml", "xsd", "xsl", "rss", "atom", "gpx", "kml", "opml" -> return DocFormat.XML
+            "json", "geojson", "har", "ndjson", "jsonl" -> return DocFormat.JSON
             "html", "htm", "xhtml", "mhtml", "mht" -> return DocFormat.HTML
-            "epub" -> return DocFormat.EPUB
-            "eml" -> return DocFormat.EMAIL
+            "epub", "fb2", "cbz" -> return DocFormat.EPUB
+            "eml", "msg" -> return DocFormat.EMAIL
+            "svg", "svgz" -> return DocFormat.SVG
+            "xps", "oxps" -> return DocFormat.XPS
+            "sqlite", "sqlite3", "db" -> return DocFormat.SQLITE
+            "zip" -> return DocFormat.ARCHIVE
             "yaml", "yml", "log", "sql", "ini", "conf", "cfg", "properties",
             "toml", "env", "sh", "py", "js", "ts", "kt", "java", "css",
             "c", "cpp", "h", "srt", "vtt", "ics", "vcf", "tex" -> return DocFormat.CODE
             "txt" -> return DocFormat.TEXT
-            "doc", "ppt" -> return DocFormat.LEGACY_OFFICE
+            "doc", "ppt", "pps" -> return DocFormat.LEGACY_OFFICE
         }
 
         val mime = mimeType?.lowercase(Locale.ROOT)?.substringBefore(';')?.trim().orEmpty()
         return when (mime) {
             "application/pdf" -> DocFormat.PDF
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> DocFormat.DOCX
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.template" -> DocFormat.DOCX
             "application/vnd.oasis.opendocument.text" -> DocFormat.ODT
             "application/rtf", "text/rtf" -> DocFormat.RTF
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> DocFormat.XLSX
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.template" -> DocFormat.XLSX
             "application/vnd.ms-excel" -> DocFormat.XLS
             "application/vnd.oasis.opendocument.spreadsheet" -> DocFormat.ODS
             "text/csv", "text/comma-separated-values", "application/csv", "text/tab-separated-values" -> DocFormat.CSV
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> DocFormat.PPTX
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.openxmlformats-officedocument.presentationml.template",
+            "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+            "application/vnd.oasis.opendocument.presentation" -> DocFormat.PPTX
             "text/markdown" -> DocFormat.MARKDOWN
             "text/xml", "application/xml", "application/xhtml+xml" -> if (mime.contains("xhtml")) DocFormat.HTML else DocFormat.XML
-            "application/json", "text/json" -> DocFormat.JSON
+            "application/json", "text/json", "application/x-ndjson", "application/jsonl" -> DocFormat.JSON
             "text/html", "multipart/related", "application/x-mimearchive" -> DocFormat.HTML
-            "application/epub+zip" -> DocFormat.EPUB
-            "message/rfc822" -> DocFormat.EMAIL
+            "application/epub+zip", "application/x-cbz", "application/vnd.comicbook+zip", "application/x-fictionbook+xml" -> DocFormat.EPUB
+            "message/rfc822", "application/vnd.ms-outlook" -> DocFormat.EMAIL
+            "image/svg+xml" -> DocFormat.SVG
+            "application/vnd.ms-xpsdocument", "application/oxps" -> DocFormat.XPS
+            "application/vnd.sqlite3", "application/x-sqlite3" -> DocFormat.SQLITE
+            "application/zip", "application/x-zip-compressed" -> DocFormat.ARCHIVE
             "text/calendar", "text/vcard", "text/x-vcard", "application/x-subrip", "text/vtt",
             "text/x-yaml", "application/x-yaml", "text/x-sql", "text/css", "application/javascript" -> DocFormat.CODE
             "text/plain" -> DocFormat.TEXT
@@ -144,6 +157,10 @@ object TextNormalizeUtils {
             format == DocFormat.HTML ||
             format == DocFormat.EPUB ||
             format == DocFormat.EMAIL ||
+            format == DocFormat.SVG ||
+            format == DocFormat.XPS ||
+            format == DocFormat.SQLITE ||
+            format == DocFormat.ARCHIVE ||
             format == DocFormat.CODE ||
             format == DocFormat.LEGACY_OFFICE ||
             format == DocFormat.UNKNOWN

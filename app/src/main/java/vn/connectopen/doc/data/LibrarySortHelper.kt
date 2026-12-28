@@ -30,8 +30,8 @@ object LibrarySortHelper {
         DocFormat.XLSX, DocFormat.XLS, DocFormat.ODS, DocFormat.CSV -> 2
         DocFormat.PPTX -> 3
         DocFormat.EPUB -> 4
-        DocFormat.HTML, DocFormat.EMAIL -> 5
-        DocFormat.XML, DocFormat.JSON -> 6
+        DocFormat.XPS, DocFormat.HTML, DocFormat.EMAIL, DocFormat.SVG -> 5
+        DocFormat.XML, DocFormat.JSON, DocFormat.SQLITE, DocFormat.ARCHIVE -> 6
         DocFormat.MARKDOWN, DocFormat.TEXT, DocFormat.CODE, DocFormat.LEGACY_OFFICE, DocFormat.UNKNOWN -> 7
     }
 

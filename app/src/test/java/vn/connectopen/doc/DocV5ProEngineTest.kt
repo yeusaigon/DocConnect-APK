@@ -744,6 +744,22 @@ class DocV5ProEngineTest {
             "https://github.com/yeusaigon/DocConnect-APK/releases/download/v5.2.0/Doc-Connect_2026-12-27_v5.2.0_release.apk",
             picked
         )
+
+        val formatted = GitHubUpdateChecker.formatConciseReleaseNotes(
+            """
+            ## Doc Connect v5.7.1 (Build 15)
+
+            - **Đọc nhanh XML & EPUB:** Tự động hiển thị gọn (ReaderScreen.kt).
+            - **Sửa lỗi cuộn ngang:** Mượt mà hơn trên Tablet.
+
+            **SHA-256 (`Doc-Connect_release.apk`):** `abc123`
+            """.trimIndent()
+        )
+        assertFalse(formatted.contains("##"))
+        assertFalse(formatted.contains("**"))
+        assertFalse(formatted.contains("SHA-256"))
+        assertFalse(formatted.contains("ReaderScreen.kt"))
+        assertTrue(formatted.contains("• Đọc nhanh XML & EPUB"))
     }
 
     @Test

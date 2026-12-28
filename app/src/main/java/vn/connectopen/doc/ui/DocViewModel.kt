@@ -1368,11 +1368,7 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun dismissUpdateDialog(skipTag: Boolean = false) {
-        val release = _uiState.value.pendingUpdateDialog
-        if (skipTag && release != null) {
-            GitHubUpdateChecker.markTagSkipped(getApplication(), release.tagName)
-        }
+    fun dismissUpdateDialog() {
         _uiState.update { it.copy(pendingUpdateDialog = null) }
     }
 

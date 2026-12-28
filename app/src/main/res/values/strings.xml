@@ -311,9 +311,10 @@
     <string name="checking_updates">Đang kiểm tra...</string>
     <string name="update_status_latest">✓ Đang dùng bản mới nhất (%1$s)</string>
     <string name="update_available_title">Có bản cập nhật mới %1$s</string>
-    <string name="update_available_default_notes">Đã có bản phát hành mới trên GitHub Releases. Tải APK để cập nhật nhanh.</string>
-    <string name="download_update">Tải về</string>
-    <string name="skip_update">Bỏ qua</string>
+    <string name="update_version_compare">Hiện tại: %1$s  →  Mới: %2$s</string>
+    <string name="update_available_default_notes">Đã có phiên bản mới sẵn sàng cài đặt.</string>
+    <string name="download_update">Cập nhật</string>
+    <string name="skip_update">Để sau</string>
     <string name="update_check_failed">Chưa kiểm tra được bản mới (%1$s)</string>
 
     <!-- Gói 2 Structured / Web / EPUB Reader -->
@@ -323,4 +324,11 @@
     <string name="epub_next_chapter">Chương tiếp</string>
     <string name="epub_chapter_counter">Chương %1$d/%2$d</string>
     <string name="epub_chapter_fallback">Chương %1$d</string>
+
+    <!-- v5.8 ZIP Archive & Strange Files -->
+    <string name="zip_summary_bar">%1$d tệp · Chạm tệp hỗ trợ để đọc trực tiếp</string>
+    <string name="zip_search_hint">Lọc tệp trong gói ZIP...</string>
+    <string name="zip_empty">Gói ZIP không có tệp nào.</string>
+    <string name="zip_unsupported_entry">Chỉ xem tên</string>
+    <string name="zip_entry_open_error">Không thể trích xuất hoặc mở tệp này từ gói ZIP.</string>
 </resources>

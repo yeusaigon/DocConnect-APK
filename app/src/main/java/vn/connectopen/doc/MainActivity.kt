@@ -964,28 +964,30 @@ private fun DocConnectAppShell(
         )
     }
 
-    // GitHub Flavor Update Dialog
+    // GitHub Flavor Update Dialog (Connect Family Standard: concise notes + Update / Later only)
     state.pendingUpdateDialog?.let { release ->
+        val conciseNotes = release.notes.ifBlank { stringResource(R.string.update_available_default_notes) }
+        val summaryText = "${stringResource(R.string.update_version_compare, "v${BuildConfig.VERSION_NAME}", release.tagName)}\n\n$conciseNotes"
         AlertDialog(
-            onDismissRequest = { viewModel.dismissUpdateDialog(skipTag = false) },
+            onDismissRequest = { viewModel.dismissUpdateDialog() },
             title = { Text(stringResource(R.string.update_available_title, release.tagName), fontWeight = FontWeight.ExtraBold) },
             text = {
                 Text(
-                    text = release.notes.ifBlank { stringResource(R.string.update_available_default_notes) },
+                    text = summaryText,
                     fontSize = 14.sp
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.dismissUpdateDialog(skipTag = false)
+                        viewModel.dismissUpdateDialog()
                         val targetUrl = release.apkDownloadUrl ?: release.htmlUrl
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
                     }
                 ) { Text(stringResource(R.string.download_update)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissUpdateDialog(skipTag = true) }) {
+                TextButton(onClick = { viewModel.dismissUpdateDialog() }) {
                     Text(stringResource(R.string.skip_update))
                 }
             }

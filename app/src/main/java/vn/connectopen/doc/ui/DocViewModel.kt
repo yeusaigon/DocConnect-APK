@@ -111,6 +111,7 @@ data class DocUiState(
     val gestureHintsHidden: Boolean = false,
     val activeEntry: RecentDocEntry? = null,
     val activeDocument: ParsedDocument? = null,
+    val parentZipEntry: RecentDocEntry? = null,
     val isReaderFullscreen: Boolean = false,
     val isLoadingDocument: Boolean = false,
     val isScanningFolders: Boolean = false,
@@ -424,6 +425,7 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                         hiddenDocIds = updatedHiddenIds,
                         activeEntry = entry,
                         activeDocument = parsed,
+                        parentZipEntry = null,
                         isReaderFullscreen = enterFullscreen,
                         isLoadingDocument = false,
                         pendingPasswordRequest = null,
@@ -471,6 +473,7 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                         recentDocs = merged,
                         activeEntry = updatedEntry,
                         activeDocument = parsed,
+                        parentZipEntry = null,
                         isReaderFullscreen = enterFullscreen,
                         isLoadingDocument = false,
                         pendingPasswordRequest = null
@@ -540,13 +543,48 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isReaderFullscreen = fullscreen) }
     }
 
+    fun openZipNestedEntry(zipFilePath: String, entryPath: String, displayName: String) {
+        val currentZipEntry = _uiState.value.activeEntry
+        ttsController.stop()
+        _uiState.update { it.copy(isLoadingDocument = true, errorMessage = null, pdfSearchHits = emptyList()) }
+        viewModelScope.launch {
+            runCatching {
+                repo.openZipNestedEntry(zipFilePath, entryPath, displayName)
+            }.onSuccess { (nestedEntry, parsed) ->
+                _uiState.update {
+                    it.copy(
+                        activeEntry = nestedEntry,
+                        activeDocument = parsed,
+                        parentZipEntry = currentZipEntry ?: it.parentZipEntry,
+                        isReaderFullscreen = true,
+                        isLoadingDocument = false,
+                        pendingPasswordRequest = null
+                    )
+                }
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        isLoadingDocument = false,
+                        errorMessage = getApplication<Application>().getString(R.string.zip_entry_open_error)
+                    )
+                }
+            }
+        }
+    }
+
     fun closeReader() {
+        val returnZip = _uiState.value.parentZipEntry
+        if (returnZip != null) {
+            openEntry(returnZip, enterFullscreen = true)
+            return
+        }
         ttsController.stop()
         viewModelScope.launch { repo.closePdfRenderer() }
         _uiState.update {
             it.copy(
                 activeDocument = null,
                 activeEntry = null,
+                parentZipEntry = null,
                 isReaderFullscreen = false,
                 pdfSearchHits = emptyList(),
                 readerStatusBanner = null
@@ -1185,6 +1223,10 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
             DocFormat.HTML -> "text/html"
             DocFormat.EPUB -> "application/epub+zip"
             DocFormat.EMAIL -> "message/rfc822"
+            DocFormat.SVG -> "image/svg+xml"
+            DocFormat.XPS -> "application/vnd.ms-xpsdocument"
+            DocFormat.SQLITE -> "application/vnd.sqlite3"
+            DocFormat.ARCHIVE -> "application/zip"
             else -> "text/plain"
         }
         launchShareIntent(cached, mime)
@@ -1409,6 +1451,10 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     DocFormat.HTML -> "text/html"
                     DocFormat.EPUB -> "application/epub+zip"
                     DocFormat.EMAIL -> "message/rfc822"
+                    DocFormat.SVG -> "image/svg+xml"
+                    DocFormat.XPS -> "application/vnd.ms-xpsdocument"
+                    DocFormat.SQLITE -> "application/vnd.sqlite3"
+                    DocFormat.ARCHIVE -> "application/zip"
                     else -> "*/*"
                 }
                 launchShareIntent(targetFile, mime)

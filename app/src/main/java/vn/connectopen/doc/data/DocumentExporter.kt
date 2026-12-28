@@ -63,6 +63,11 @@ object DocumentExporter {
                     doc.title,
                     doc.chapters.flatMap { listOf("=== ${it.title} ===") + it.plainText.lines() }
                 )
+                is ParsedDocument.ZipArchiveDocument -> writeLinesToPdf(
+                    pdf,
+                    doc.title,
+                    doc.entries.map { "${it.entryPath} (${TextNormalizeUtils.formatFileSize(it.sizeBytes)})" }
+                )
                 is ParsedDocument.LegacyOfficeDocument -> writeLinesToPdf(pdf, doc.title, doc.extractedLines)
                 is ParsedDocument.PdfHandle -> Unit
             }
@@ -255,6 +260,9 @@ object DocumentExporter {
         is ParsedDocument.StructuredTextDocument -> doc.plainTextLines.joinToString("\n")
         is ParsedDocument.WebHtmlDocument -> doc.plainTextLines.joinToString("\n")
         is ParsedDocument.EpubDocument -> doc.chapters.joinToString("\n\n") { "=== ${it.title} ===\n${it.plainText}" }
+        is ParsedDocument.ZipArchiveDocument -> doc.entries.joinToString("\n") {
+            "${it.entryPath} (${TextNormalizeUtils.formatFileSize(it.sizeBytes)})"
+        }
         is ParsedDocument.LegacyOfficeDocument -> doc.extractedLines.joinToString("\n")
         is ParsedDocument.PdfHandle -> doc.title
     }

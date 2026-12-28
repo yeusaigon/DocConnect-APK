@@ -239,6 +239,18 @@ private val SUPPORTED_DOC_MIMES = arrayOf(
     "text/calendar",
     "text/vcard",
     "text/x-vcard",
+    "image/svg+xml",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/vnd.ms-xpsdocument",
+    "application/oxps",
+    "application/vnd.oasis.opendocument.presentation",
+    "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+    "application/vnd.ms-outlook",
+    "application/vnd.sqlite3",
+    "application/x-sqlite3",
+    "application/x-cbz",
+    "application/x-ndjson",
     "text/*",
     "application/csv",
     "application/octet-stream"
@@ -494,7 +506,8 @@ private fun DocConnectAppShell(
                 isTabletopPosture = isTabletop,
                 showBackButton = true,
                 onBack = {
-                    if (usesDualPane) viewModel.setReaderFullscreen(false) else viewModel.closeReader()
+                    if (usesDualPane && state.parentZipEntry == null) viewModel.setReaderFullscreen(false)
+                    else viewModel.closeReader()
                 },
                 onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
                 onToggleReadAloud = viewModel::toggleReadAloud,
@@ -514,6 +527,7 @@ private fun DocConnectAppShell(
                 onFitWidthChange = viewModel::setFitWidthLocked,
                 onRenderPdfPage = viewModel::renderPdfPage,
                 onProgressChange = viewModel::updateReadingProgress,
+                onOpenZipEntry = viewModel::openZipNestedEntry,
                 modifier = Modifier.padding(
                     start = innerPadding.calculateStartPadding(layoutDir),
                     end = innerPadding.calculateEndPadding(layoutDir),
@@ -699,7 +713,8 @@ private fun DocConnectAppShell(
                                         onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
                                         onFitWidthChange = viewModel::setFitWidthLocked,
                                         onRenderPdfPage = viewModel::renderPdfPage,
-                                        onProgressChange = viewModel::updateReadingProgress
+                                        onProgressChange = viewModel::updateReadingProgress,
+                                        onOpenZipEntry = viewModel::openZipNestedEntry
                                     )
                                     if (state.activeDocument != null) {
                                         Surface(

@@ -66,6 +66,7 @@ class DocumentRepository(private val context: Context) {
             is ParsedDocument.PresentationDocument -> parsed.slides.size
             is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
             is ParsedDocument.EpubDocument -> parsed.chapters.size
+            is ParsedDocument.ZipArchiveDocument -> parsed.entries.size
             else -> 0
         }
 
@@ -120,6 +121,7 @@ class DocumentRepository(private val context: Context) {
             is ParsedDocument.PresentationDocument -> parsed.slides.size
             is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
             is ParsedDocument.EpubDocument -> parsed.chapters.size
+            is ParsedDocument.ZipArchiveDocument -> parsed.entries.size
             else -> entry.totalPagesOrSlides
         }
         val updated = entry.copy(
@@ -131,6 +133,42 @@ class DocumentRepository(private val context: Context) {
             isPasswordProtected = wasEncrypted || entry.isPasswordProtected
         )
         updated to parsed
+    }
+
+    suspend fun openZipNestedEntry(
+        zipFilePath: String,
+        entryPath: String,
+        displayName: String,
+        password: String? = null
+    ): Pair<RecentDocEntry, ParsedDocument> = withContext(Dispatchers.IO) {
+        val outDir = File(context.cacheDir, "zip_preview")
+        val extracted = ExtraFormatParsers.extractZipEntryToTempFile(File(zipFilePath), entryPath, outDir)
+            ?: throw IllegalStateException("Cannot extract nested ZIP entry")
+        val actualSize = extracted.length()
+        val initialFmt = TextNormalizeUtils.detectFormat(displayName, null)
+        val refinedFmt = refineFormatByMagicBytes(extracted, initialFmt)
+        val (parsed, wasEncrypted) = parseLocalFile(extracted, displayName, refinedFmt, actualSize, password)
+        val totalUnits = when (parsed) {
+            is ParsedDocument.PdfHandle -> parsed.pageCount
+            is ParsedDocument.PresentationDocument -> parsed.slides.size
+            is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
+            is ParsedDocument.EpubDocument -> parsed.chapters.size
+            is ParsedDocument.ZipArchiveDocument -> parsed.entries.size
+            else -> 0
+        }
+        val nestedEntry = RecentDocEntry(
+            id = UUID.nameUUIDFromBytes("$zipFilePath#$entryPath".toByteArray()).toString(),
+            uriString = Uri.fromFile(extracted).toString(),
+            cachedFileName = "zip_preview/${extracted.name}",
+            displayName = displayName,
+            sourceLabel = "ZIP",
+            format = parsed.format,
+            sizeBytes = actualSize,
+            lastOpenedMillis = System.currentTimeMillis(),
+            totalPagesOrSlides = totalUnits,
+            isPasswordProtected = wasEncrypted
+        )
+        nestedEntry to parsed
     }
 
     suspend fun copyUrisToTempFiles(uris: List<Uri>, prefix: String): List<File> =
@@ -324,8 +362,12 @@ class DocumentRepository(private val context: Context) {
         }
         DocFormat.CSV -> FileInputStream(file).use { SpreadsheetParser.parseCsv(it, displayName, sizeBytes) } to false
         DocFormat.PPTX -> {
+            val isOdp = displayName.endsWith(".odp", ignoreCase = true)
             val parsed = runCatching {
-                FileInputStream(file).use { PptxParser.parse(it, displayName, sizeBytes, file.absolutePath) }
+                FileInputStream(file).use {
+                    if (isOdp) ExtraFormatParsers.parseOdp(it, displayName, sizeBytes)
+                    else PptxParser.parse(it, displayName, sizeBytes, file.absolutePath)
+                }
             }.getOrElse {
                 val legacy = runCatching {
                     FileInputStream(file).use { LegacyOfficeExtractor.parse(it, displayName, sizeBytes) }
@@ -356,17 +398,46 @@ class DocumentRepository(private val context: Context) {
             ExtraFormatParsers.parseXml(it, displayName, sizeBytes)
         } to false
         DocFormat.JSON -> FileInputStream(file).use {
-            ExtraFormatParsers.parseJson(it, displayName, sizeBytes)
+            val lower = displayName.lowercase()
+            if (lower.endsWith(".ndjson") || lower.endsWith(".jsonl")) {
+                ExtraFormatParsers.parseNdjson(it, displayName, sizeBytes)
+            } else {
+                ExtraFormatParsers.parseJson(it, displayName, sizeBytes)
+            }
         } to false
         DocFormat.HTML -> FileInputStream(file).use {
             val ext = displayName.substringAfterLast('.', "html")
             ExtraFormatParsers.parseHtmlOrMhtml(it, displayName, ext, sizeBytes)
         } to false
         DocFormat.EPUB -> FileInputStream(file).use {
-            ExtraFormatParsers.parseEpub(it, displayName, sizeBytes)
+            val lower = displayName.lowercase()
+            when {
+                lower.endsWith(".fb2") -> ExtraFormatParsers.parseFb2(it, displayName, sizeBytes)
+                lower.endsWith(".cbz") -> ExtraFormatParsers.parseCbz(it, displayName, sizeBytes)
+                else -> ExtraFormatParsers.parseEpub(it, displayName, sizeBytes)
+            }
         } to false
         DocFormat.EMAIL -> FileInputStream(file).use {
-            ExtraFormatParsers.parseEml(it, displayName, sizeBytes)
+            if (displayName.endsWith(".msg", ignoreCase = true)) {
+                ExtraFormatParsers.parseMsg(it, displayName, sizeBytes)
+            } else {
+                ExtraFormatParsers.parseEml(it, displayName, sizeBytes)
+            }
+        } to false
+        DocFormat.SVG -> FileInputStream(file).use {
+            val ext = displayName.substringAfterLast('.', "svg")
+            ExtraFormatParsers.parseSvg(it, displayName, ext, sizeBytes)
+        } to false
+        DocFormat.XPS -> FileInputStream(file).use {
+            ExtraFormatParsers.parseXps(it, displayName, sizeBytes)
+        } to false
+        DocFormat.SQLITE -> runCatching {
+            SqliteDatabaseReader.parse(file, displayName, sizeBytes)
+        }.getOrElse {
+            FileInputStream(file).use { LegacyOfficeExtractor.parse(it, displayName, sizeBytes) }
+        } to false
+        DocFormat.ARCHIVE -> FileInputStream(file).use {
+            ExtraFormatParsers.parseZipArchive(it, file.absolutePath, displayName, sizeBytes)
         } to false
         DocFormat.CODE -> FileInputStream(file).use {
             val ext = displayName.substringAfterLast('.', "code")
@@ -436,21 +507,29 @@ class DocumentRepository(private val context: Context) {
             ) {
                 return DocFormat.RTF
             }
+            if (read >= 16) {
+                val magicStr = String(header.copyOf(8), Charsets.US_ASCII)
+                if (magicStr.startsWith("SQLite f")) {
+                    return DocFormat.SQLITE
+                }
+            }
             if (header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() && header[2] == 3.toByte()) {
                 if (initial == DocFormat.LEGACY_OFFICE || initial == DocFormat.XLS) {
                     val lower = file.name.lowercase()
                     return when {
                         lower.endsWith(".doc") -> DocFormat.DOCX
                         lower.endsWith(".xls") -> DocFormat.XLSX
-                        lower.endsWith(".ppt") -> DocFormat.PPTX
+                        lower.endsWith(".ppt") || lower.endsWith(".pps") -> DocFormat.PPTX
                         else -> DocFormat.DOCX
                     }
                 }
                 if (initial == DocFormat.UNKNOWN) {
-                    val probe = ByteArray(128)
+                    val probe = ByteArray(160)
                     val len = runCatching { FileInputStream(file).use { it.read(probe) } }.getOrDefault(0)
                     val ascii = if (len > 0) String(probe, 0, len, Charsets.US_ASCII) else ""
                     if (ascii.contains("application/epub+zip")) return DocFormat.EPUB
+                    if (ascii.contains("opendocument.presentation")) return DocFormat.PPTX
+                    return DocFormat.ARCHIVE
                 }
             }
             if (initial == DocFormat.UNKNOWN) {

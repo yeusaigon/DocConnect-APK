@@ -235,6 +235,17 @@ object WebViewPdfExporter {
                 mediaBytes = doc.media
             )
         }
+        is ParsedDocument.ZipArchiveDocument -> {
+            val lines = listOf("Tổng số tệp: ${doc.entries.size}") + doc.entries.mapIndexed { idx, e ->
+                "${idx + 1}. ${e.entryPath} (${TextNormalizeUtils.formatFileSize(e.sizeBytes)})"
+            }
+            VectorPrintPayload.InlineHtml(
+                html = renderPlainTextPrintHtml(doc.title, lines, isMarkdown = false),
+                baseCssWidth = 794,
+                baseCssHeight = 1123,
+                isLandscape = false
+            )
+        }
         is ParsedDocument.LegacyOfficeDocument -> {
             VectorPrintPayload.InlineHtml(
                 html = renderPlainTextPrintHtml(doc.title, doc.extractedLines, isMarkdown = false),

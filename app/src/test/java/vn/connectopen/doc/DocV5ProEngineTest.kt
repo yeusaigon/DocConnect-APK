@@ -1128,4 +1128,167 @@ class DocV5ProEngineTest {
         assertTrue(chHtml.contains("theme-sepia"))
         assertNotNull(WebViewPdfExporter.buildVectorPrintPayload(epubDoc))
     }
+
+    @Test
+    fun extraParsers_v58_zipArchiveListsAndExtractsSafelyWithZipSlipGuard() {
+        val tempDir = java.nio.file.Files.createTempDirectory("dc_zip_test").toFile()
+        try {
+            val zipBytes = createZip(
+                mapOf(
+                    "__MACOSX/._junk" to byteArrayOf(1, 2, 3),
+                    "hoadon/C26TYY.xml" to "<HDon><SHDon>999</SHDon></HDon>".toByteArray(),
+                    "notes/readme.txt" to "Tài liệu đính kèm".toByteArray(),
+                    "../evil.txt" to "hack".toByteArray(),
+                    "assets/raw.bin" to byteArrayOf(0x01, 0x02, 0x03)
+                )
+            )
+            val zipFile = java.io.File(tempDir, "hoadon.zip").apply { writeBytes(zipBytes) }
+            val parsed = ExtraFormatParsers.parseZipArchive(
+                ByteArrayInputStream(zipBytes),
+                zipFile.absolutePath,
+                "hoadon.zip",
+                zipBytes.size.toLong()
+            )
+            assertEquals(DocFormat.ARCHIVE, parsed.format)
+            assertFalse(parsed.entries.any { it.entryPath.contains("__MACOSX") })
+            assertTrue(parsed.entries.any { it.displayName == "C26TYY.xml" && it.isSupported && it.format == DocFormat.XML })
+            assertTrue(parsed.entries.any { it.displayName == "raw.bin" && !it.isSupported })
+
+            val outDir = java.io.File(tempDir, "extracted")
+            val extractedXml = ExtraFormatParsers.extractZipEntryToTempFile(zipFile, "hoadon/C26TYY.xml", outDir)
+            assertNotNull(extractedXml)
+            assertTrue(extractedXml!!.readText().contains("<SHDon>999</SHDon>"))
+
+            // Zip Slip entries stay safely confined inside outDir and never write outside
+            val safeNested = ExtraFormatParsers.extractZipEntryToTempFile(zipFile, "../evil.txt", outDir)
+            if (safeNested != null) {
+                assertTrue(safeNested.canonicalPath.startsWith(outDir.canonicalPath))
+            }
+            assertNotNull(WebViewPdfExporter.buildVectorPrintPayload(parsed))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun extraParsers_v58_xpsAndOdpParseCleanly() {
+        val xpsBytes = createZip(
+            mapOf(
+                "Documents/1/Pages/1.fpage" to """
+                    <FixedPage Width="793.76" Height="1122.56" xmlns="http://schemas.microsoft.com/xps/2005/06">
+                      <Glyphs OriginX="72" OriginY="96" UnicodeString="Biên bản bàn giao XPS"/>
+                      <Glyphs OriginX="72" OriginY="126" UnicodeString="Dòng thứ hai trên trang"/>
+                    </FixedPage>
+                """.trimIndent().toByteArray()
+            )
+        )
+        val xpsDoc = ExtraFormatParsers.parseXps(ByteArrayInputStream(xpsBytes), "banin.xps", xpsBytes.size.toLong())
+        assertEquals(DocFormat.XPS, xpsDoc.format)
+        assertTrue(xpsDoc.plainTextLines.any { it.contains("Biên bản bàn giao XPS") })
+        assertTrue(xpsDoc.htmlBody.contains("Trang 1 / 1"))
+
+        val odpBytes = createZip(
+            mapOf(
+                "mimetype" to "application/vnd.oasis.opendocument.presentation".toByteArray(),
+                "content.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <office:document-content
+                      xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+                      xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+                      xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+                      xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0">
+                      <office:body><office:presentation>
+                        <draw:page draw:name="Slide1">
+                          <draw:frame><draw:text-box>
+                            <text:p>Báo cáo ODP 2026</text:p>
+                            <text:p>Nội dung chi tiết slide 1</text:p>
+                          </draw:text-box></draw:frame>
+                          <presentation:notes><draw:frame><draw:text-box>
+                            <text:p>Ghi chú trình chiếu</text:p>
+                          </draw:text-box></draw:frame></presentation:notes>
+                        </draw:page>
+                      </office:presentation></office:body>
+                    </office:document-content>
+                """.trimIndent().toByteArray()
+            )
+        )
+        val odpDoc = ExtraFormatParsers.parseOdp(ByteArrayInputStream(odpBytes), "baocao.odp", odpBytes.size.toLong())
+        assertEquals(1, odpDoc.slides.size)
+        assertEquals("Báo cáo ODP 2026", odpDoc.slides[0].title)
+        assertEquals("Ghi chú trình chiếu", odpDoc.slides[0].speakerNotes)
+    }
+
+    @Test
+    fun extraParsers_v58_fb2CbzSvgNdjsonAndMsgWorkOffline() {
+        val pngStub = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3, 4)
+        val b64Png = java.util.Base64.getEncoder().encodeToString(pngStub)
+        val fb2 = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <FictionBook xmlns:l="http://www.w3.org/1999/xlink">
+              <description><title-info>
+                <book-title>Truyện ngắn offline</book-title>
+                <author><first-name>Minh</first-name><last-name>Trí</last-name></author>
+              </title-info></description>
+              <body>
+                <section><title><p>Mở đầu</p></title><image l:href="#pic1"/><p>Xin chào FB2.</p></section>
+                <section><title><p>Chương 2</p></title><p>Tiếp nối.</p></section>
+              </body>
+              <binary id="pic1" content-type="image/png">$b64Png</binary>
+            </FictionBook>
+        """.trimIndent().toByteArray()
+        val fb2Doc = ExtraFormatParsers.parseFb2(ByteArrayInputStream(fb2), "truyen.fb2", fb2.size.toLong())
+        assertEquals("Truyện ngắn offline", fb2Doc.title)
+        assertEquals("Minh Trí", fb2Doc.author)
+        assertEquals(2, fb2Doc.chapters.size)
+        assertTrue(fb2Doc.media.containsKey("pic1"))
+        assertTrue(ReaderOutlineHelper.hasNavigableOutline(fb2Doc))
+
+        val cbzBytes = createZip(
+            mapOf(
+                "02_page.png" to pngStub,
+                "01_page.jpg" to pngStub,
+                "10_page.webp" to pngStub
+            )
+        )
+        val cbzDoc = ExtraFormatParsers.parseCbz(ByteArrayInputStream(cbzBytes), "comic.cbz", cbzBytes.size.toLong())
+        assertEquals(3, cbzDoc.media.size)
+        assertTrue(cbzDoc.chapters[0].htmlBody.indexOf("01_page.jpg") < cbzDoc.chapters[0].htmlBody.indexOf("10_page.webp"))
+
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>Biểu đồ SVG</title><circle cx="50" cy="50" r="40"/><script>alert(1)</script></svg>""".toByteArray()
+        val svgDoc = ExtraFormatParsers.parseSvg(ByteArrayInputStream(svg), "icon.svg", "svg", svg.size.toLong())
+        assertEquals(DocFormat.SVG, svgDoc.format)
+        assertFalse(svgDoc.htmlBody.contains("<script>"))
+        assertTrue(svgDoc.htmlBody.contains("<svg"))
+
+        val ndjson = "{\"id\":1,\"name\":\"A\"}\n{\"id\":2,\"name\":\"B\"}\n".toByteArray()
+        val ndjsonDoc = ExtraFormatParsers.parseNdjson(ByteArrayInputStream(ndjson), "events.ndjson", ndjson.size.toLong())
+        assertEquals(DocFormat.JSON, ndjsonDoc.format)
+        assertTrue(ndjsonDoc.rows.any { it.key.contains("Dòng #1") })
+        assertTrue(ndjsonDoc.rows.any { it.key == "name" && it.value == "B" })
+
+        val utf16Sample = "Thông báo từ Outlook".toByteArray(Charsets.UTF_16LE)
+        val msgBytes = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11.toByte(), 0xE0.toByte()) +
+            utf16Sample + "\u0000\u0000".toByteArray(Charsets.UTF_16LE) +
+            "<html><body><p>Email nội dung MSG</p></body></html>".toByteArray(Charsets.UTF_8)
+        val msgDoc = ExtraFormatParsers.parseMsg(ByteArrayInputStream(msgBytes), "mail.msg", msgBytes.size.toLong())
+        assertEquals(DocFormat.EMAIL, msgDoc.format)
+        assertTrue(msgDoc.htmlBody.contains("Email nội dung MSG"))
+    }
+
+    @Test
+    fun extraParsers_v58_detectFormatCoversTemplatesSqliteAndArchive() {
+        assertEquals(DocFormat.ARCHIVE, TextNormalizeUtils.detectFormat("hoso.zip", null))
+        assertEquals(DocFormat.XPS, TextNormalizeUtils.detectFormat("phieu.oxps", null))
+        assertEquals(DocFormat.SVG, TextNormalizeUtils.detectFormat("sodo.svgz", null))
+        assertEquals(DocFormat.SQLITE, TextNormalizeUtils.detectFormat("ketoan.sqlite", null))
+        assertEquals(DocFormat.SQLITE, TextNormalizeUtils.detectFormat("backup.db", null))
+        assertEquals(DocFormat.DOCX, TextNormalizeUtils.detectFormat("mau.dotx", null))
+        assertEquals(DocFormat.XLSX, TextNormalizeUtils.detectFormat("mau.xltx", null))
+        assertEquals(DocFormat.PPTX, TextNormalizeUtils.detectFormat("trinhchieu.ppsx", null))
+        assertEquals(DocFormat.PPTX, TextNormalizeUtils.detectFormat("baocao.odp", null))
+        assertEquals(DocFormat.EMAIL, TextNormalizeUtils.detectFormat("thu.msg", null))
+        assertEquals(DocFormat.EPUB, TextNormalizeUtils.detectFormat("truyen.cbz", null))
+        assertEquals(DocFormat.EPUB, TextNormalizeUtils.detectFormat("sach.fb2", null))
+        assertEquals(DocFormat.JSON, TextNormalizeUtils.detectFormat("logs.ndjson", null))
+    }
 }

@@ -8,11 +8,16 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.URLEncoder
 import java.nio.charset.Charset
 import java.util.Base64
 import java.util.Locale
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 object ExtraFormatParsers {
@@ -84,6 +89,8 @@ object ExtraFormatParsers {
         val lower = text.lowercase(Locale.ROOT)
         return when {
             lower.startsWith("<!doctype html") || lower.startsWith("<html") -> DocFormat.HTML
+            lower.startsWith("<svg") || (lower.startsWith("<?xml") && lower.contains("<svg")) -> DocFormat.SVG
+            lower.startsWith("<?xml") && lower.contains("<fictionbook") -> DocFormat.EPUB
             lower.startsWith("<?xml") -> DocFormat.XML
             lower.startsWith("begin:vcalendar") || lower.startsWith("begin:vcard") -> DocFormat.CODE
             (lower.startsWith("from:") || lower.startsWith("received:") || lower.startsWith("mime-version:")) &&
@@ -907,4 +914,648 @@ object ExtraFormatParsers {
 
     private fun escapeHtmlText(s: String): String =
         escapeHtmlEntitiesMinimal(s).replace("\"", "&quot;")
+
+    fun parseZipArchive(
+        input: InputStream,
+        sourceFilePath: String,
+        title: String,
+        sizeBytes: Long
+    ): ParsedDocument.ZipArchiveDocument {
+        val entries = ArrayList<ZipArchiveEntryItem>()
+        val sourceFile = File(sourceFilePath)
+        if (sourceFilePath.isNotBlank() && sourceFile.exists()) {
+            runCatching {
+                ZipFile(sourceFile).use { zf ->
+                    val enumEntries = zf.entries()
+                    while (enumEntries.hasMoreElements() && entries.size < 2000) {
+                        val ze = enumEntries.nextElement()
+                        if (ze.isDirectory) continue
+                        val name = ze.name.trimStart('/')
+                        if (shouldSkipArchiveMetaPath(name)) continue
+                        val fileName = name.substringAfterLast('/')
+                        val fmt = TextNormalizeUtils.detectFormat(fileName, null)
+                        entries.add(
+                            ZipArchiveEntryItem(
+                                entryPath = ze.name,
+                                displayName = fileName.ifBlank { ze.name },
+                                sizeBytes = ze.size.coerceAtLeast(0L),
+                                format = fmt,
+                                isSupported = fmt != DocFormat.UNKNOWN
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        if (entries.isEmpty()) {
+            ZipInputStream(input).use { zis ->
+                while (entries.size < 2000) {
+                    val ze = zis.nextEntry ?: break
+                    if (!ze.isDirectory) {
+                        val name = ze.name.trimStart('/')
+                        if (!shouldSkipArchiveMetaPath(name)) {
+                            val fileName = name.substringAfterLast('/')
+                            val fmt = TextNormalizeUtils.detectFormat(fileName, null)
+                            entries.add(
+                                ZipArchiveEntryItem(
+                                    entryPath = ze.name,
+                                    displayName = fileName.ifBlank { ze.name },
+                                    sizeBytes = ze.size.coerceAtLeast(0L),
+                                    format = fmt,
+                                    isSupported = fmt != DocFormat.UNKNOWN
+                                )
+                            )
+                        }
+                    }
+                    zis.closeEntry()
+                }
+            }
+        }
+        val sorted = entries.sortedWith(
+            compareByDescending<ZipArchiveEntryItem> { it.isSupported }
+                .thenBy { it.entryPath.lowercase(Locale.ROOT) }
+        )
+        return ParsedDocument.ZipArchiveDocument(
+            title = title,
+            sizeBytes = sizeBytes,
+            sourceFilePath = sourceFilePath,
+            entries = sorted
+        )
+    }
+
+    fun extractZipEntryToTempFile(zipFile: File, entryPath: String, outDir: File): File? {
+        if (!zipFile.exists()) return null
+        outDir.mkdirs()
+        val canonicalOut = outDir.canonicalPath + File.separator
+        return runCatching {
+            ZipFile(zipFile).use { zf ->
+                val ze = zf.getEntry(entryPath) ?: return@use null
+                if (ze.isDirectory || ze.size > 32L * 1024L * 1024L) return@use null
+                val rawName = entryPath.substringAfterLast('/').ifBlank { "entry.bin" }
+                val safeName = rawName.replace(Regex("[^A-Za-z0-9._\\-\\p{L} ]"), "_")
+                val target = File(outDir, "${System.currentTimeMillis()}_$safeName")
+                if (!target.canonicalPath.startsWith(canonicalOut)) return@use null
+                zf.getInputStream(ze).use { inp ->
+                    FileOutputStream(target).use { out ->
+                        val buf = ByteArray(8192)
+                        var copied = 0L
+                        while (true) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            copied += n
+                            if (copied > 32L * 1024L * 1024L) {
+                                return@use null
+                            }
+                            out.write(buf, 0, n)
+                        }
+                    }
+                }
+                target.takeIf { it.exists() && it.length() > 0L }
+            }
+        }.getOrNull()
+    }
+
+    private fun shouldSkipArchiveMetaPath(path: String): Boolean {
+        if (path.isBlank()) return true
+        val lower = path.lowercase(Locale.ROOT)
+        return lower.startsWith("__macosx/") || lower.endsWith("/.ds_store") || lower == ".ds_store"
+    }
+
+    fun parseXps(input: InputStream, title: String, sizeBytes: Long): ParsedDocument.WebHtmlDocument {
+        val zipEntries = XmlHelper.unzipEntries(input, maxTotalBytes = 18L * 1024L * 1024L)
+        val media = LinkedHashMap<String, ByteArray>()
+        val pageEntries = ArrayList<Pair<String, ByteArray>>()
+        zipEntries.forEach { (name, bytes) ->
+            val lower = name.lowercase(Locale.ROOT)
+            when {
+                lower.endsWith(".fpage") -> pageEntries.add(name to bytes)
+                lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+                    lower.endsWith(".gif") || lower.endsWith(".webp") -> {
+                    media[name.trimStart('/')] = bytes
+                }
+            }
+        }
+        pageEntries.sortWith { a, b -> naturalCompare(a.first, b.first) }
+
+        val sb = StringBuilder(8192)
+        val plainLines = ArrayList<String>()
+        if (pageEntries.isEmpty()) {
+            sb.append("<p>Không tìm thấy nội dung trang FixedPage trong tệp XPS.</p>")
+        } else {
+            pageEntries.take(80).forEachIndexed { idx, (_, fpageBytes) ->
+                val dom = runCatching { parseDomAllowDoctype(fpageBytes) }.getOrNull()
+                sb.append("<div style=\"background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px 18px;margin-bottom:14px;color:#0f172a;\">")
+                sb.append("<div style=\"font-size:11px;font-weight:700;color:#64748b;margin-bottom:8px;border-bottom:1px solid #e2e8f0;padding-bottom:4px;\">Trang ${idx + 1} / ${pageEntries.size}</div>")
+                if (dom != null) {
+                    data class GlyphRun(val y: Double, val x: Double, val text: String)
+                    val runs = ArrayList<GlyphRun>()
+                    val glyphNodes = dom.getElementsByTagName("*")
+                    val pageImages = ArrayList<String>()
+                    for (i in 0 until glyphNodes.length) {
+                        val el = glyphNodes.item(i) as? Element ?: continue
+                        val local = el.localName ?: el.tagName.substringAfter(':')
+                        if (local == "Glyphs") {
+                            val str = el.getAttribute("UnicodeString").trim()
+                            if (str.isNotEmpty()) {
+                                val y = el.getAttribute("OriginY").toDoubleOrNull() ?: 0.0
+                                val x = el.getAttribute("OriginX").toDoubleOrNull() ?: 0.0
+                                runs.add(GlyphRun(y, x, str))
+                            }
+                        } else if (local == "ImageBrush") {
+                            val src = el.getAttribute("ImageSource").trim().trimStart('/')
+                            if (src.isNotEmpty() && src !in pageImages) {
+                                media.keys.firstOrNull { it.equals(src, ignoreCase = true) }?.let { pageImages.add(it) }
+                            }
+                        }
+                    }
+                    runs.sortWith(compareBy<GlyphRun> { kotlin.math.round(it.y / 5.0) }.thenBy { it.x })
+                    val groupedLines = ArrayList<String>()
+                    var lastY = Double.NaN
+                    val lineBuf = StringBuilder()
+                    for (run in runs) {
+                        if (!lastY.isNaN() && kotlin.math.abs(run.y - lastY) > 5.5) {
+                            val lineText = lineBuf.toString().trim()
+                            if (lineText.isNotEmpty()) groupedLines.add(lineText)
+                            lineBuf.clear()
+                        }
+                        if (lineBuf.isNotEmpty()) lineBuf.append(' ')
+                        lineBuf.append(run.text)
+                        lastY = run.y
+                    }
+                    if (lineBuf.isNotEmpty()) {
+                        val tail = lineBuf.toString().trim()
+                        if (tail.isNotEmpty()) groupedLines.add(tail)
+                    }
+                    groupedLines.forEach { l ->
+                        plainLines.add(l)
+                        sb.append("<p style=\"margin:3px 0;line-height:1.45;\">${escapeHtmlText(l)}</p>")
+                    }
+                    pageImages.forEach { key ->
+                        val encoded = URLEncoder.encode(key, "UTF-8")
+                        sb.append("<img src=\"https://offline.docconnect.local/media/$encoded\" style=\"margin:8px auto;\"/>")
+                    }
+                }
+                sb.append("</div>")
+            }
+        }
+        return ParsedDocument.WebHtmlDocument(
+            title = title,
+            format = DocFormat.XPS,
+            sizeBytes = sizeBytes,
+            htmlBody = sb.toString(),
+            media = media,
+            plainTextLines = plainLines.take(5000)
+        )
+    }
+
+    fun parseOdp(input: InputStream, title: String, sizeBytes: Long): ParsedDocument.PresentationDocument {
+        val zipEntries = XmlHelper.unzipEntries(input, maxTotalBytes = 16L * 1024L * 1024L)
+        val media = LinkedHashMap<String, ByteArray>()
+        zipEntries.forEach { (name, bytes) ->
+            val lower = name.lowercase(Locale.ROOT)
+            if (lower.startsWith("pictures/") &&
+                (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || lower.endsWith(".gif"))
+            ) {
+                media[name] = bytes
+            }
+        }
+        val contentBytes = zipEntries["content.xml"] ?: ByteArray(0)
+        val slides = ArrayList<PresentationSlide>()
+        val dom = if (contentBytes.isNotEmpty()) runCatching { parseDomAllowDoctype(contentBytes) }.getOrNull() else null
+        if (dom != null) {
+            val allNodes = dom.getElementsByTagName("*")
+            var slideNum = 0
+            for (i in 0 until allNodes.length) {
+                val el = allNodes.item(i) as? Element ?: continue
+                val local = el.localName ?: el.tagName.substringAfter(':')
+                if (local == "page" && el.tagName.contains("draw", ignoreCase = true)) {
+                    slideNum++
+                    val drawName = el.getAttribute("draw:name").trim()
+                    val bodyParas = ArrayList<PresentationParagraph>()
+                    val slideImages = ArrayList<String>()
+                    val tables = ArrayList<List<List<String>>>()
+                    val notes = StringBuilder()
+
+                    val descendants = el.getElementsByTagName("*")
+                    for (j in 0 until descendants.length) {
+                        val sub = descendants.item(j) as? Element ?: continue
+                        val subLocal = sub.localName ?: sub.tagName.substringAfter(':')
+                        val parentLocal = (sub.parentNode as? Element)?.let { it.localName ?: it.tagName.substringAfter(':') }.orEmpty()
+                        when {
+                            (subLocal == "p" || subLocal == "h") && parentLocal != "table-cell" -> {
+                                val text = sub.textContent?.trim().orEmpty()
+                                if (text.isNotEmpty()) {
+                                    // Check if inside presentation:notes
+                                    var isInNotes = false
+                                    var pNode: Node? = sub.parentNode
+                                    while (pNode is Element) {
+                                        val pName = pNode.localName ?: pNode.tagName.substringAfter(':')
+                                        if (pName == "notes") {
+                                            isInNotes = true
+                                            break
+                                        }
+                                        pNode = pNode.parentNode
+                                    }
+                                    if (isInNotes) {
+                                        notes.append(text).append('\n')
+                                    } else {
+                                        bodyParas.add(
+                                            PresentationParagraph(
+                                                text = text,
+                                                fontSizePt = if (subLocal == "h" || bodyParas.isEmpty()) 18f else 13.5f,
+                                                runs = listOf(SlideTextRun(text = text, bold = subLocal == "h" || bodyParas.isEmpty()))
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            subLocal == "image" -> {
+                                val href = sub.getAttribute("xlink:href").trim().trimStart('/')
+                                if (href.isNotEmpty() && media.containsKey(href) && href !in slideImages) {
+                                    slideImages.add(href)
+                                }
+                            }
+                            subLocal == "table" -> {
+                                val rowsOut = ArrayList<List<String>>()
+                                val trList = sub.getElementsByTagName("*")
+                                for (k in 0 until trList.length) {
+                                    val trEl = trList.item(k) as? Element ?: continue
+                                    val trLocal = trEl.localName ?: trEl.tagName.substringAfter(':')
+                                    if (trLocal == "table-row") {
+                                        val cellsOut = ArrayList<String>()
+                                        var cellChild = trEl.firstChild
+                                        while (cellChild != null) {
+                                            if (cellChild is Element) {
+                                                val cLocal = cellChild.localName ?: cellChild.tagName.substringAfter(':')
+                                                if (cLocal == "table-cell") {
+                                                    cellsOut.add(cellChild.textContent?.trim().orEmpty())
+                                                }
+                                            }
+                                            cellChild = cellChild.nextSibling
+                                        }
+                                        if (cellsOut.isNotEmpty()) rowsOut.add(cellsOut)
+                                    }
+                                }
+                                if (rowsOut.isNotEmpty()) tables.add(rowsOut)
+                            }
+                        }
+                    }
+
+                    val titleLine = bodyParas.firstOrNull()?.text ?: drawName.ifBlank { "Slide $slideNum" }
+                    val remainingBody = if (bodyParas.size > 1) bodyParas.drop(1) else emptyList()
+                    slides.add(
+                        PresentationSlide(
+                            number = slideNum,
+                            title = titleLine,
+                            body = remainingBody,
+                            tables = tables,
+                            imageKeys = slideImages,
+                            speakerNotes = notes.toString().trim()
+                        )
+                    )
+                }
+            }
+        }
+        return ParsedDocument.PresentationDocument(
+            title = title,
+            sizeBytes = sizeBytes,
+            slides = slides,
+            media = media
+        )
+    }
+
+    fun parseMsg(input: InputStream, title: String, sizeBytes: Long): ParsedDocument.WebHtmlDocument {
+        val bytes = readLimited(input)
+        // Decode readable UTF-16LE & ASCII segments from Outlook OLE2 .msg streams
+        val utf16Runs = extractUtf16Strings(bytes)
+        val rawUtf8Text = String(bytes, Charsets.UTF_8)
+
+        // Check if UTF-8 HTML body exists inside MAPI PR_HTML stream
+        val htmlMatch = Regex("<html[\\s\\S]{10,400000}?</html>", RegexOption.IGNORE_CASE).find(rawUtf8Text)
+        val headers = ArrayList<Pair<String, String>>()
+        val cleaned = utf16Runs
+            .map { it.trim() }
+            .filter { s ->
+                s.length >= 2 &&
+                    !s.startsWith("__substg", ignoreCase = true) &&
+                    !s.startsWith("__properties", ignoreCase = true) &&
+                    !s.startsWith("__nameid", ignoreCase = true) &&
+                    !s.startsWith("__attach", ignoreCase = true) &&
+                    !s.startsWith("__recip", ignoreCase = true) &&
+                    !s.equals("Root Entry", ignoreCase = true) &&
+                    !s.startsWith("IPM.Note", ignoreCase = true)
+            }
+            .distinct()
+
+        val emailRegex = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}")
+        val emailHits = cleaned.flatMap { emailRegex.findAll(it).map { m -> m.value } }.distinct().take(4)
+        if (emailHits.isNotEmpty()) {
+            headers.add("Liên hệ" to emailHits.joinToString(", "))
+        }
+        val subjectGuess = cleaned.firstOrNull { s ->
+            s.length in 5..140 && !s.contains('@') && !s.startsWith("http", ignoreCase = true) && s.contains(' ')
+        }
+        if (subjectGuess != null) {
+            headers.add("Chủ đề" to subjectGuess)
+        }
+
+        val bodyHtml = if (htmlMatch != null) {
+            sanitizeHtmlBody(htmlMatch.value)
+        } else {
+            val bodyLines = cleaned.take(400)
+            buildString {
+                append("<div style=\"white-space:pre-wrap;line-height:1.58;\">")
+                bodyLines.forEach { line ->
+                    append("<p style=\"margin:5px 0;\">${escapeHtmlText(line)}</p>")
+                }
+                append("</div>")
+            }
+        }
+        val plain = headers.map { "${it.first}: ${it.second}" } +
+            (if (htmlMatch != null) extractPlainLinesFromHtml(bodyHtml) else cleaned.take(400))
+
+        return ParsedDocument.WebHtmlDocument(
+            title = subjectGuess ?: title,
+            format = DocFormat.EMAIL,
+            sizeBytes = sizeBytes,
+            htmlBody = bodyHtml,
+            plainTextLines = plain,
+            headers = headers
+        )
+    }
+
+    fun parseSvg(
+        input: InputStream,
+        title: String,
+        extension: String,
+        sizeBytes: Long
+    ): ParsedDocument.WebHtmlDocument {
+        val rawBytes = readLimited(input)
+        val xmlBytes = if (extension.equals("svgz", ignoreCase = true) ||
+            (rawBytes.size >= 2 && rawBytes[0] == 0x1F.toByte() && rawBytes[1] == 0x8B.toByte())
+        ) {
+            runCatching {
+                GZIPInputStream(ByteArrayInputStream(rawBytes)).use { gz -> readLimited(gz) }
+            }.getOrDefault(rawBytes)
+        } else {
+            rawBytes
+        }
+        val svgText = decodeTextBytes(xmlBytes)
+        val safeSvg = sanitizeHtmlBody(svgText)
+        val svgBody = """
+            <div style="display:flex;justify-content:center;align-items:center;padding:12px;overflow:auto;">
+              $safeSvg
+            </div>
+        """.trimIndent()
+        val labels = extractPlainLinesFromHtml(safeSvg).ifEmpty { listOf(title) }
+        return ParsedDocument.WebHtmlDocument(
+            title = title,
+            format = DocFormat.SVG,
+            sizeBytes = sizeBytes,
+            htmlBody = svgBody,
+            plainTextLines = labels
+        )
+    }
+
+    fun parseFb2(input: InputStream, title: String, sizeBytes: Long): ParsedDocument.EpubDocument {
+        val bytes = readLimited(input)
+        val dom = runCatching { parseDomAllowDoctype(bytes) }.getOrNull()
+        val media = LinkedHashMap<String, ByteArray>()
+        var bookTitle = title
+        var author = ""
+        val chapters = ArrayList<EpubChapter>()
+
+        if (dom != null) {
+            val titleNodes = dom.getElementsByTagName("*")
+            for (i in 0 until titleNodes.length) {
+                val el = titleNodes.item(i) as? Element ?: continue
+                val local = el.localName ?: el.tagName.substringAfter(':')
+                when (local) {
+                    "book-title" -> if (bookTitle == title && !el.textContent.isNullOrBlank()) {
+                        bookTitle = el.textContent.trim()
+                    }
+                    "author" -> if (author.isBlank()) {
+                        val fn = el.getElementsByTagName("first-name").item(0)?.textContent?.trim().orEmpty()
+                        val ln = el.getElementsByTagName("last-name").item(0)?.textContent?.trim().orEmpty()
+                        val combined = listOf(fn, ln).filter { it.isNotBlank() }.joinToString(" ")
+                        if (combined.isNotBlank()) author = combined
+                    }
+                    "binary" -> {
+                        val id = el.getAttribute("id").trim()
+                        if (id.isNotBlank()) {
+                            runCatching {
+                                val cleanedB64 = el.textContent.orEmpty().replace(Regex("\\s+"), "")
+                                Base64.getDecoder().decode(cleanedB64)
+                            }.getOrNull()?.let { imgBytes ->
+                                if (imgBytes.isNotEmpty() && media.size < 200) media[id] = imgBytes
+                            }
+                        }
+                    }
+                }
+            }
+
+            fun renderFb2Node(node: Element, outHtml: StringBuilder, outPlain: StringBuilder) {
+                var child = node.firstChild
+                while (child != null) {
+                    if (child is Element) {
+                        val local = child.localName ?: child.tagName.substringAfter(':')
+                        when (local) {
+                            "title", "subtitle" -> {
+                                val t = child.textContent?.trim().orEmpty()
+                                if (t.isNotEmpty()) {
+                                    outHtml.append("<h2>${escapeHtmlText(t)}</h2>")
+                                    outPlain.appendLine(t)
+                                }
+                            }
+                            "p", "v" -> {
+                                val t = child.textContent?.trim().orEmpty()
+                                if (t.isNotEmpty()) {
+                                    outHtml.append("<p>${escapeHtmlText(t)}</p>")
+                                    outPlain.appendLine(t)
+                                }
+                            }
+                            "cite", "epigraph" -> {
+                                outHtml.append("<blockquote style=\"border-left:3px solid #94a3b8;padding-left:10px;opacity:0.88;\">")
+                                renderFb2Node(child, outHtml, outPlain)
+                                outHtml.append("</blockquote>")
+                            }
+                            "image" -> {
+                                val href = (child.getAttribute("l:href").ifBlank { child.getAttribute("xlink:href") }).trimStart('#')
+                                if (href.isNotBlank() && media.containsKey(href)) {
+                                    val enc = URLEncoder.encode(href, "UTF-8")
+                                    outHtml.append("<img src=\"https://offline.docconnect.local/media/$enc\"/>")
+                                }
+                            }
+                            "section" -> renderFb2Node(child, outHtml, outPlain)
+                            else -> {
+                                val t = child.textContent?.trim().orEmpty()
+                                if (t.isNotEmpty()) {
+                                    outHtml.append("<p>${escapeHtmlText(t)}</p>")
+                                    outPlain.appendLine(t)
+                                }
+                            }
+                        }
+                    }
+                    child = child.nextSibling
+                }
+            }
+
+            val bodyEl = dom.getElementsByTagName("body").item(0) as? Element
+            if (bodyEl != null) {
+                var chIdx = 0
+                var child = bodyEl.firstChild
+                val topSections = ArrayList<Element>()
+                while (child != null) {
+                    if (child is Element && (child.localName ?: child.tagName.substringAfter(':')) == "section") {
+                        topSections.add(child)
+                    }
+                    child = child.nextSibling
+                }
+                if (topSections.isNotEmpty()) {
+                    for (sec in topSections) {
+                        chIdx++
+                        val secTitle = sec.getElementsByTagName("title").item(0)?.textContent?.trim()?.replace(Regex("\\s+"), " ")
+                            ?.takeIf { it.isNotBlank() } ?: "Chương $chIdx"
+                        val htmlOut = StringBuilder()
+                        val plainOut = StringBuilder()
+                        renderFb2Node(sec, htmlOut, plainOut)
+                        if (htmlOut.isNotEmpty()) {
+                            chapters.add(EpubChapter(secTitle, htmlOut.toString(), plainOut.toString().trim()))
+                        }
+                    }
+                } else {
+                    val htmlOut = StringBuilder()
+                    val plainOut = StringBuilder()
+                    renderFb2Node(bodyEl, htmlOut, plainOut)
+                    if (htmlOut.isNotEmpty()) {
+                        chapters.add(EpubChapter(bookTitle, htmlOut.toString(), plainOut.toString().trim()))
+                    }
+                }
+            }
+        }
+        return ParsedDocument.EpubDocument(
+            title = bookTitle,
+            sizeBytes = sizeBytes,
+            author = author,
+            chapters = chapters.ifEmpty { listOf(EpubChapter(bookTitle, "<p>Không có nội dung hiển thị.</p>", "")) },
+            media = media
+        )
+    }
+
+    fun parseCbz(input: InputStream, title: String, sizeBytes: Long): ParsedDocument.EpubDocument {
+        val rawMap = XmlHelper.unzipEntries(input, maxTotalBytes = 28L * 1024L * 1024L)
+        val imageKeys = rawMap.keys
+            .filter { k ->
+                val lower = k.lowercase(Locale.ROOT)
+                !lower.startsWith("__macosx/") &&
+                    (lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+                        lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif"))
+            }
+            .sortedWith { a, b -> naturalCompare(a, b) }
+
+        val media = LinkedHashMap<String, ByteArray>()
+        imageKeys.forEach { k -> rawMap[k]?.let { media[k] = it } }
+
+        val pageSize = 10
+        val chapters = ArrayList<EpubChapter>()
+        imageKeys.chunked(pageSize).forEachIndexed { batchIdx, chunk ->
+            val startNum = batchIdx * pageSize + 1
+            val endNum = startNum + chunk.size - 1
+            val chTitle = if (imageKeys.size <= pageSize) title else "Trang $startNum–$endNum"
+            val html = buildString {
+                chunk.forEach { key ->
+                    val encoded = URLEncoder.encode(key, "UTF-8")
+                    append("<img src=\"https://offline.docconnect.local/media/$encoded\" style=\"width:100%;height:auto;margin:6px auto;border-radius:4px;\"/>")
+                }
+            }
+            chapters.add(EpubChapter(chTitle, html, "$chTitle (${chunk.size} ảnh)"))
+        }
+        return ParsedDocument.EpubDocument(
+            title = title,
+            sizeBytes = sizeBytes,
+            author = "CBZ · ${imageKeys.size} trang",
+            chapters = chapters.ifEmpty { listOf(EpubChapter(title, "<p>Tệp CBZ không chứa ảnh.</p>", "")) },
+            media = media
+        )
+    }
+
+    fun parseNdjson(input: InputStream, title: String, sizeBytes: Long): ParsedDocument.StructuredTextDocument {
+        val bytes = readLimited(input)
+        val raw = decodeTextBytes(bytes)
+        val rows = ArrayList<StructuredFieldRow>()
+        val prettySb = StringBuilder()
+        var recCount = 0
+        for (line in raw.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            recCount++
+            if (recCount > 400) break
+            val parsed = runCatching { JSONTokener(trimmed).nextValue() }.getOrNull()
+            rows.add(StructuredFieldRow("Dòng #$recCount", "", 0, isSection = true))
+            when (parsed) {
+                is JSONObject -> {
+                    prettySb.appendLine(parsed.toString(2))
+                    extractJsonObjectRows(parsed, 1, rows)
+                }
+                is JSONArray -> {
+                    prettySb.appendLine(parsed.toString(2))
+                    extractJsonArrayRows(parsed, 1, "Dòng #$recCount", rows)
+                }
+                else -> {
+                    prettySb.appendLine(trimmed)
+                    rows.add(StructuredFieldRow("Giá trị", trimmed, 1))
+                }
+            }
+        }
+        val pretty = prettySb.toString().ifBlank { raw }
+        return ParsedDocument.StructuredTextDocument(
+            title = title,
+            format = DocFormat.JSON,
+            sizeBytes = sizeBytes,
+            extensionLabel = "NDJSON",
+            summaryTitle = "Nhật ký JSON theo dòng ($recCount bản ghi)",
+            summaryBadges = listOf("Định dạng" to "NDJSON", "Số dòng" to "$recCount"),
+            rows = rows.take(MAX_STRUCTURED_ROWS),
+            prettySource = pretty,
+            plainTextLines = buildPlainLinesFromRows(rows, pretty),
+            supportsDualView = true
+        )
+    }
+
+    private fun extractUtf16Strings(bytes: ByteArray): List<String> {
+        val result = ArrayList<String>()
+        val sb = StringBuilder()
+        var i = 0
+        while (i + 1 < bytes.size) {
+            val code = (bytes[i].toInt() and 0xFF) or ((bytes[i + 1].toInt() and 0xFF) shl 8)
+            val ch = code.toChar()
+            if (ch == '\n' || ch == '\r' || ch == '\t' || ch == ' ' || Character.isLetterOrDigit(ch) ||
+                ch in ".,:;!?@#%&*()[]{}+=-_/\\'\""
+            ) {
+                sb.append(ch)
+            } else {
+                if (sb.length >= 3) result.add(sb.toString())
+                sb.clear()
+            }
+            i += 2
+        }
+        if (sb.length >= 3) result.add(sb.toString())
+        return result
+    }
+
+    private fun naturalCompare(a: String, b: String): Int {
+        val regex = Regex("(\\d+|\\D+)")
+        val partsA = regex.findAll(a.lowercase(Locale.ROOT)).map { it.value }.toList()
+        val partsB = regex.findAll(b.lowercase(Locale.ROOT)).map { it.value }.toList()
+        val len = minOf(partsA.size, partsB.size)
+        for (i in 0 until len) {
+            val pa = partsA[i]
+            val pb = partsB[i]
+            val na = pa.toLongOrNull()
+            val nb = pb.toLongOrNull()
+            val cmp = if (na != null && nb != null) na.compareTo(nb) else pa.compareTo(pb)
+            if (cmp != 0) return cmp
+        }
+        return partsA.size.compareTo(partsB.size)
+    }
 }

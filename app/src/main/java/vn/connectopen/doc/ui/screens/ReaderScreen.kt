@@ -113,6 +113,7 @@ import vn.connectopen.doc.ui.screens.readers.SpreadsheetReaderPane
 import vn.connectopen.doc.ui.screens.readers.StructuredDocReaderPane
 import vn.connectopen.doc.ui.screens.readers.WebHtmlReaderPane
 import vn.connectopen.doc.ui.screens.readers.WordReaderPane
+import vn.connectopen.doc.ui.screens.readers.ZipArchiveReaderPane
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.resolveReaderSurfaceColors
 import java.util.Locale
@@ -145,6 +146,7 @@ fun ReaderScreen(
     onFitWidthChange: (Boolean) -> Unit,
     onRenderPdfPage: suspend (String, Int, Int) -> Bitmap?,
     onProgressChange: (Int, Int) -> Unit,
+    onOpenZipEntry: (String, String, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
@@ -217,6 +219,10 @@ fun ReaderScreen(
         DocFormat.HTML -> listOf(Color(0xFFEA580C), Color(0xFFC2410C))
         DocFormat.EPUB -> listOf(Color(0xFF0D9488), Color(0xFF0F766E))
         DocFormat.EMAIL -> listOf(Color(0xFF4F46E5), Color(0xFF4338CA))
+        DocFormat.SVG -> listOf(Color(0xFFF43F5E), Color(0xFFBE123C))
+        DocFormat.XPS -> listOf(Color(0xFF475569), Color(0xFF334155))
+        DocFormat.SQLITE -> listOf(Color(0xFF0D9488), Color(0xFF115E59))
+        DocFormat.ARCHIVE -> listOf(Color(0xFFD97706), Color(0xFFB45309))
         DocFormat.CODE -> listOf(Color(0xFF334155), Color(0xFF1E293B))
         else -> listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
     }
@@ -469,6 +475,16 @@ fun ReaderScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
+                    doc is ParsedDocument.ZipArchiveDocument -> {
+                        ZipArchiveReaderPane(
+                            doc = doc,
+                            surface = surface,
+                            searchQuery = inDocQuery,
+                            hasStatusBarInset = hasStatusBarInset,
+                            onOpenZipEntry = onOpenZipEntry,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
                 // Auto-hiding format-colored TopAppBar overlay
@@ -535,7 +551,8 @@ fun ReaderScreen(
                                         doc is ParsedDocument.PlainTextDocument ||
                                         doc is ParsedDocument.StructuredTextDocument ||
                                         doc is ParsedDocument.WebHtmlDocument ||
-                                        doc is ParsedDocument.EpubDocument
+                                        doc is ParsedDocument.EpubDocument ||
+                                        doc is ParsedDocument.ZipArchiveDocument
                                     ) {
                                         IconButton(
                                             onClick = { showSearchBar = !showSearchBar },

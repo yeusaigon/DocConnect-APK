@@ -1,5 +1,10 @@
 package vn.connectopen.doc.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +49,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,10 +66,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -415,100 +420,31 @@ fun LibraryScreen(
                         )
                     }
                 } else if (state.sortOption == LibrarySortOption.FOLDER) {
-                    val treeLineColor = Color(0xFF93C5FD)
-                    folderGroups.forEach { group ->
+                    items(folderGroups, key = { "folder_${it.folderKey}" }) { group ->
                         val isExpanded = expandedFolderKey == group.folderKey
                         val isProtected = StorageDeleteHelper.isProtectedSystemFolder(group.folderLabel)
-                        item(key = "folder_hdr_${group.folderKey}") {
-                            FolderGroupHeader(
-                                folderName = group.folderLabel,
-                                fileCount = group.docs.size,
-                                isExpanded = isExpanded,
-                                isProtectedSystemFolder = isProtected,
-                                onToggle = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    expandedFolderKey = if (isExpanded) null else group.folderKey
-                                },
-                                onHideFolder = { onHideFolder(group.folderLabel, group.docs) },
-                                onDeleteFolderDocs = { onDeleteFolderDocsFromDevice(group.folderLabel, group.docs) }
-                            )
-                        }
-                        if (isExpanded) {
-                            if (useTwoColumnGrid) {
-                                val pairs = group.docs.chunked(2)
-                                items(pairs, key = { row -> "fg_${group.folderKey}_${row.joinToString("_") { it.id }}" }) { pair ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 14.dp)
-                                            .drawBehind {
-                                                drawLine(
-                                                    color = treeLineColor,
-                                                    start = Offset(0f, 0f),
-                                                    end = Offset(0f, size.height),
-                                                    strokeWidth = 5f
-                                                )
-                                            }
-                                            .padding(start = 11.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            pair.forEach { doc ->
-                                                DocumentRowCard(
-                                                    doc = doc,
-                                                    isSelected = state.activeEntry?.id == doc.id,
-                                                    onClick = { onSelectDoc(doc) },
-                                                    onTogglePin = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        onTogglePin(doc)
-                                                    },
-                                                    onShare = { onShareDoc(doc) },
-                                                    onRemove = { onRemoveDoc(doc) },
-                                                    onDeleteFromDevice = { onDeleteDocFromDevice(doc) },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                            if (pair.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                items(group.docs, key = { doc -> "fg_${group.folderKey}_${doc.id}" }) { doc ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 14.dp)
-                                            .drawBehind {
-                                                drawLine(
-                                                    color = treeLineColor,
-                                                    start = Offset(0f, 0f),
-                                                    end = Offset(0f, size.height),
-                                                    strokeWidth = 5f
-                                                )
-                                            }
-                                            .padding(start = 11.dp)
-                                    ) {
-                                        DocumentRowCard(
-                                            doc = doc,
-                                            isSelected = state.activeEntry?.id == doc.id,
-                                            onClick = { onSelectDoc(doc) },
-                                            onTogglePin = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                onTogglePin(doc)
-                                            },
-                                            onShare = { onShareDoc(doc) },
-                                            onRemove = { onRemoveDoc(doc) },
-                                            onDeleteFromDevice = { onDeleteDocFromDevice(doc) },
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        FolderGroupCard(
+                            folderName = group.folderLabel,
+                            docs = group.docs,
+                            activeDocId = state.activeEntry?.id,
+                            useTwoColumnGrid = useTwoColumnGrid,
+                            isExpanded = isExpanded,
+                            isProtectedSystemFolder = isProtected,
+                            onToggle = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                expandedFolderKey = if (isExpanded) null else group.folderKey
+                            },
+                            onHideFolder = { onHideFolder(group.folderLabel, group.docs) },
+                            onDeleteFolderDocs = { onDeleteFolderDocsFromDevice(group.folderLabel, group.docs) },
+                            onSelectDoc = onSelectDoc,
+                            onTogglePin = { doc ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onTogglePin(doc)
+                            },
+                            onShareDoc = onShareDoc,
+                            onRemoveDoc = onRemoveDoc,
+                            onDeleteDocFromDevice = onDeleteDocFromDevice
+                        )
                     }
                 } else if (useTwoColumnGrid) {
                     // 2-column card grid for Phone Landscape & Tablet Portrait (maximizes horizontal space!)
@@ -561,142 +497,218 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun FolderGroupHeader(
+private fun FolderGroupCard(
     folderName: String,
-    fileCount: Int,
+    docs: List<RecentDocEntry>,
+    activeDocId: String?,
+    useTwoColumnGrid: Boolean,
     isExpanded: Boolean,
     isProtectedSystemFolder: Boolean,
     onToggle: () -> Unit,
     onHideFolder: () -> Unit,
-    onDeleteFolderDocs: () -> Unit
+    onDeleteFolderDocs: () -> Unit,
+    onSelectDoc: (RecentDocEntry) -> Unit,
+    onTogglePin: (RecentDocEntry) -> Unit,
+    onShareDoc: (RecentDocEntry) -> Unit,
+    onRemoveDoc: (RecentDocEntry) -> Unit,
+    onDeleteDocFromDevice: (RecentDocEntry) -> Unit
 ) {
     val palette = LocalBrandPalette.current
     var menuExpanded by remember { mutableStateOf(false) }
 
+    val folderMeta = remember(docs) {
+        val badges = docs.map { it.format.badge }.distinct().take(3).joinToString(", ")
+        val totalSize = TextNormalizeUtils.formatFileSize(docs.sumOf { it.sizeBytes.coerceAtLeast(0L) })
+        if (badges.isNotBlank()) "$badges · $totalSize" else totalSize
+    }
+    val expandedHeaderBg = if (palette.isDark) Color(0xFF17253B) else Color(0xFFEFF5FF)
+    val expandedBodyBg = if (palette.isDark) Color(0xFF0E1626) else Color(0xFFF8FAFC)
+    val dividerTint = if (palette.isDark) Color(0xFF233554) else Color(0xFFD6E4FF)
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp)
-            .clickable(onClick = onToggle),
-        shape = RoundedCornerShape(15.dp),
-        color = if (isExpanded) palette.brandContainer.copy(alpha = 0.48f) else palette.surfaceLowest,
+            .padding(top = 2.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surfaceLowest,
         border = BorderStroke(
             width = if (isExpanded) 1.5.dp else 1.dp,
-            color = if (isExpanded) Color(0xFFF59E0B) else palette.surfaceStroke
+            color = if (isExpanded) palette.brandCobalt else palette.surfaceStroke
         ),
-        shadowElevation = if (isExpanded) 2.dp else 1.dp
+        shadowElevation = if (isExpanded) 3.dp else 1.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 11.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            DocLensFolderIcon(isOpen = isExpanded, size = 38.dp)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (isExpanded) expandedHeaderBg else palette.surfaceLowest)
+                    .clickable(onClick = onToggle)
+                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DocLensFolderIcon(isOpen = isExpanded, size = 38.dp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = folderName,
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = if (isExpanded) palette.brandCobalt else palette.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Text(
-                        text = folderName,
-                        color = palette.textPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = folderMeta,
+                        color = palette.textSecondary,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = if (isExpanded) palette.brandCobalt else palette.textSecondary,
-                        modifier = Modifier.size(16.dp)
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isExpanded) palette.brandCobalt else Color(0xFFFEF3C7)
+                ) {
+                    Text(
+                        text = stringResource(R.string.folder_files_count, docs.size),
+                        color = if (isExpanded) Color.White else Color(0xFFB45309),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
-                Text(
-                    text = stringResource(if (isExpanded) R.string.folder_tap_collapse else R.string.folder_tap_expand),
-                    color = palette.textSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (isExpanded) palette.brandCobalt else Color(0xFFFEF3C7)
-            ) {
-                Text(
-                    text = stringResource(R.string.folder_files_count, fileCount),
-                    color = if (isExpanded) Color.White else Color(0xFFB45309),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-            Box {
-                IconButton(
-                    onClick = { menuExpanded = true },
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = stringResource(R.string.doc_more_actions),
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
-                        text = { Text(stringResource(R.string.folder_action_hide)) },
-                        onClick = {
-                            menuExpanded = false
-                            onHideFolder()
-                        }
-                    )
-                    if (isProtectedSystemFolder) {
-                        DropdownMenuItem(
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Shield,
-                                    contentDescription = null,
-                                    tint = palette.textSecondary
-                                )
-                            },
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.folder_system_protected_hint),
-                                    color = palette.textSecondary,
-                                    fontSize = 12.sp
-                                )
-                            },
-                            enabled = false,
-                            onClick = {}
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = stringResource(R.string.doc_more_actions),
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
                         )
-                    } else {
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
                         DropdownMenuItem(
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.DeleteForever,
-                                    contentDescription = null,
-                                    tint = Color(0xFFE11D48)
-                                )
-                            },
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.folder_action_delete_docs),
-                                    color = Color(0xFFE11D48),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
+                            leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+                            text = { Text(stringResource(R.string.folder_action_hide)) },
                             onClick = {
                                 menuExpanded = false
-                                onDeleteFolderDocs()
+                                onHideFolder()
                             }
                         )
+                        if (isProtectedSystemFolder) {
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Shield,
+                                        contentDescription = null,
+                                        tint = palette.textSecondary
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.folder_system_protected_hint),
+                                        color = palette.textSecondary,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                enabled = false,
+                                onClick = {}
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteForever,
+                                        contentDescription = null,
+                                        tint = Color(0xFFE11D48)
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.folder_action_delete_docs),
+                                        color = Color(0xFFE11D48),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDeleteFolderDocs()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = dividerTint, thickness = 1.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(expandedBodyBg)
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (useTwoColumnGrid) {
+                            docs.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    pair.forEach { doc ->
+                                        DocumentRowCard(
+                                            doc = doc,
+                                            isSelected = activeDocId == doc.id,
+                                            onClick = { onSelectDoc(doc) },
+                                            onTogglePin = { onTogglePin(doc) },
+                                            onShare = { onShareDoc(doc) },
+                                            onRemove = { onRemoveDoc(doc) },
+                                            onDeleteFromDevice = { onDeleteDocFromDevice(doc) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            docs.forEach { doc ->
+                                DocumentRowCard(
+                                    doc = doc,
+                                    isSelected = activeDocId == doc.id,
+                                    onClick = { onSelectDoc(doc) },
+                                    onTogglePin = { onTogglePin(doc) },
+                                    onShare = { onShareDoc(doc) },
+                                    onRemove = { onRemoveDoc(doc) },
+                                    onDeleteFromDevice = { onDeleteDocFromDevice(doc) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -737,15 +749,18 @@ private fun DocumentRowCard(
         dateText.takeIf { it.isNotBlank() }
     ).joinToString(" · ")
 
+    val selectedCardBg = remember(isSelected, palette.surfaceLowest, palette.brandContainer) {
+        if (isSelected) lerp(palette.surfaceLowest, palette.brandContainer, 0.72f) else palette.surfaceLowest
+    }
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(15.dp),
-        color = if (isSelected) palette.brandContainer.copy(alpha = 0.72f) else palette.surfaceLowest,
+        shape = RoundedCornerShape(14.dp),
+        color = selectedCardBg,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
             color = if (isSelected) palette.brandCobalt else palette.surfaceStroke
         ),
-        shadowElevation = if (isSelected) 2.dp else 1.dp
+        shadowElevation = if (isSelected) 2.dp else 0.5.dp
     ) {
         Row(
             modifier = Modifier

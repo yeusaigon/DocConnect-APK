@@ -42,7 +42,7 @@
     <string name="all_docs_count">All (%1$d)</string>
     <string name="format_count_chip">%1$s (%2$d)</string>
     <string name="filter_pinned">Pinned</string>
-    <string name="library_summary_docs">%1$d documents</string>
+    <string name="library_summary_docs">%1$d files</string>
     <string name="library_active_filter_chip">%1$s (%2$d) ✕</string>
     <string name="sort_short_date">Date</string>
     <string name="sort_short_name">Name</string>
@@ -172,9 +172,9 @@
     <string name="canvas_sepia">Warm sepia</string>
     <string name="canvas_oled">OLED night</string>
     <string name="font_size_label">Font size</string>
-    <string name="pdf_night_invert">Invert PDF colors at night</string>
+    <string name="pdf_night_invert">Night PDF color invert</string>
     <string name="freeze_header_row">Freeze Excel header row</string>
-    <string name="fit_width_default">Lock Fit-Width by default</string>
+    <string name="fit_width_default">PDF Fit-Width default</string>
 
     <!-- Tools Hub -->
     <string name="tools_title">Convert &amp; Share Tools</string>
@@ -239,20 +239,20 @@
     <string name="empty_doc_content">No displayable text content found.</string>
 
     <!-- Guide Tab -->
-    <string name="guide_title">Guide &amp; About</string>
-    <string name="guide_gestures_section">4 Smart Reading Gestures</string>
-    <string name="gesture_1_title">Tap center: Immersive fullscreen</string>
-    <string name="gesture_1_desc">Toggle toolbars smoothly for maximum reading space.</string>
-    <string name="gesture_2_title">Pinch to zoom on all 5 formats</string>
-    <string name="gesture_2_desc" formatted="false">PDF up to 500% HD · Word/Text font resize · Excel &amp; Slides pinch zoom.</string>
-    <string name="gesture_3_title">Focal double-tap &amp; Swipe slides</string>
-    <string name="gesture_3_desc">Zoom 240% right where you tap; swipe smoothly across slides.</string>
-    <string name="gesture_4_title">Quick page jump &amp; ⋮ Reader menu</string>
-    <string name="gesture_4_desc">Tap page counter to jump; open ⋮ for TTS, PDF export &amp; print.</string>
+    <string name="guide_title">Guide</string>
+    <string name="guide_gestures_section">4 Quick Gestures</string>
+    <string name="gesture_1_title">Tap center</string>
+    <string name="gesture_1_desc">Fullscreen view</string>
+    <string name="gesture_2_title">Pinch 2 fingers</string>
+    <string name="gesture_2_desc" formatted="false">HD zoom 500%</string>
+    <string name="gesture_3_title">Double-tap · Swipe</string>
+    <string name="gesture_3_desc">Zoom · Next slide</string>
+    <string name="gesture_4_title">Outline &amp; Menu ⋮</string>
+    <string name="gesture_4_desc">Jump · PDF · TTS</string>
 
     <string name="authorized_folders_section">Authorized Folders (%1$d)</string>
     <string name="add_folder_button">+ Add folder</string>
-    <string name="no_folder_granted">No folder connected yet. Grant access to Downloads / Documents anytime.</string>
+    <string name="no_folder_granted">No folders yet</string>
     <string name="remove_folder">Remove folder</string>
 
     <!-- Settings -->

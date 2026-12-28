@@ -546,32 +546,27 @@ private fun DocConnectAppShell(
                 },
                 floatingActionButton = {
                     if (state.selectedTab == MainTab.LIBRARY) {
-                        // Commercial Gradient FAB with Doc Lens Coral Accent Dot
+                        // Compact 48dp circular FAB (unobtrusive, keeps list rows visible)
                         Surface(
-                            modifier = Modifier.clickable { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
-                            shape = RoundedCornerShape(17.dp),
-                            shadowElevation = 8.dp,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
+                            shape = CircleShape,
+                            shadowElevation = 6.dp,
+                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)),
                             color = Color.Transparent
                         ) {
-                            Row(
+                            Box(
                                 modifier = Modifier
-                                    .background(Brush.linearGradient(listOf(palette.brandBright, palette.brandCobalt)))
-                                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    .fillMaxSize()
+                                    .background(Brush.linearGradient(listOf(palette.brandBright, palette.brandCobalt))),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFF7A59))
-                                )
-                                Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
-                                Text(
-                                    text = stringResource(R.string.open_file),
-                                    color = Color.White,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                Icon(
+                                    imageVector = Icons.Outlined.CreateNewFolder,
+                                    contentDescription = stringResource(R.string.open_file),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -722,7 +717,6 @@ private fun DocConnectAppShell(
                             state = state,
                             onAddFolder = { openFolderLauncher.launch(null) },
                             onRemoveFolder = viewModel::removeAuthorizedFolder,
-                            onCheckUpdates = { viewModel.checkUpdates(manual = true) },
                             modifier = contentMod
                         )
                     }

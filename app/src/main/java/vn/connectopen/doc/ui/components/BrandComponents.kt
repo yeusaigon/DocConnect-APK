@@ -201,11 +201,6 @@ fun CommunityManifestoCard(modifier: Modifier = Modifier) {
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    text = stringResource(R.string.manifesto_offline_note),
-                    color = palette.textSecondary,
-                    fontSize = 11.5.sp
-                )
             }
         }
     }

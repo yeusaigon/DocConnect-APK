@@ -366,12 +366,6 @@ fun SettingsScreen(
                             }
                         }
 
-                        Text(
-                            text = stringResource(R.string.builtin_fonts_summary),
-                            color = palette.textSecondary,
-                            fontSize = 12.sp
-                        )
-
                         HorizontalDivider(color = palette.dividerSep)
 
                         Row(

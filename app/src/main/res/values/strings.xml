@@ -43,7 +43,7 @@
     <string name="all_docs_count">Tất cả (%1$d)</string>
     <string name="format_count_chip">%1$s (%2$d)</string>
     <string name="filter_pinned">Đã ghim</string>
-    <string name="library_summary_docs">%1$d tài liệu</string>
+    <string name="library_summary_docs">%1$d tệp</string>
     <string name="library_active_filter_chip">%1$s (%2$d) ✕</string>
     <string name="sort_short_date">Ngày</string>
     <string name="sort_short_name">Tên</string>
@@ -174,9 +174,9 @@
     <string name="canvas_sepia">Giấy ấm</string>
     <string name="canvas_oled">Tối OLED</string>
     <string name="font_size_label">Cỡ chữ</string>
-    <string name="pdf_night_invert">Đảo màu PDF ban đêm (dịu mắt)</string>
-    <string name="freeze_header_row">Cố định dòng đầu bảng Excel</string>
-    <string name="fit_width_default">Mặc định Khóa lề ngang khi đọc</string>
+    <string name="pdf_night_invert">Đảo màu PDF ban đêm</string>
+    <string name="freeze_header_row">Cố định dòng đầu Excel</string>
+    <string name="fit_width_default">Khóa lề ngang PDF</string>
 
     <!-- Tools Hub (Full Open-Source Convert & Share) -->
     <string name="tools_title">Công cụ Chuyển đổi</string>
@@ -240,21 +240,21 @@
     <string name="legacy_notice_body">Tệp %1$s dùng định dạng nhị phân đời cũ. Dưới đây là văn bản thô trích xuất nhanh; nên lưu sang .docx / .xlsx / .pptx hoặc .pdf để giữ đủ bố cục.</string>
     <string name="empty_doc_content">Tài liệu không có nội dung văn bản hiển thị.</string>
 
-    <!-- Guide Tab (4 Smart Gestures + Folders + Brand Info) -->
-    <string name="guide_title">Hướng dẫn &amp; Thông tin</string>
-    <string name="guide_gestures_section">4 Cử chỉ thông minh khi đọc</string>
-    <string name="gesture_1_title">Chạm giữa màn hình: Toàn màn hình</string>
-    <string name="gesture_1_desc">Ẩn hoặc hiện thanh công cụ mượt mà để đọc tối đa nội dung.</string>
-    <string name="gesture_2_title">Chụm 2 ngón thu phóng cả 5 định dạng</string>
-    <string name="gesture_2_desc" formatted="false">PDF tới 500% tự nét HD · Word/Text đổi cỡ chữ · Excel &amp; Slide thu phóng mượt.</string>
-    <string name="gesture_3_title">Chạm đúp đúng điểm &amp; Vuốt ngang Slide</string>
-    <string name="gesture_3_desc">Phóng to 240% đúng nơi chạm; vuốt ngang mượt giữa các trang slide.</string>
-    <string name="gesture_4_title">Nhảy trang nhanh &amp; Menu đọc ⋮</string>
-    <string name="gesture_4_desc">Chạm số trang góc dưới để nhảy trang; mở Menu ⋮ để nghe TTS, xuất PDF &amp; in.</string>
+    <!-- Guide Tab (4 Visual Gesture Illustrations + Folders) -->
+    <string name="guide_title">Hướng dẫn</string>
+    <string name="guide_gestures_section">4 Cử chỉ đọc nhanh</string>
+    <string name="gesture_1_title">Chạm giữa màn</string>
+    <string name="gesture_1_desc">Toàn màn hình</string>
+    <string name="gesture_2_title">Chụm 2 ngón</string>
+    <string name="gesture_2_desc" formatted="false">Thu phóng HD</string>
+    <string name="gesture_3_title">Chạm đúp · Vuốt</string>
+    <string name="gesture_3_desc">Zoom · Đổi slide</string>
+    <string name="gesture_4_title">Mục lục &amp; Menu ⋮</string>
+    <string name="gesture_4_desc">Nhảy trang · PDF · TTS</string>
 
     <string name="authorized_folders_section">Thư mục đã cấp quyền (%1$d)</string>
     <string name="add_folder_button">+ Thêm thư mục</string>
-    <string name="no_folder_granted">Chưa gắn thư mục nào. Bạn có thể cấp quyền thư mục Download / Documents bất kỳ lúc nào.</string>
+    <string name="no_folder_granted">Chưa chọn thư mục</string>
     <string name="remove_folder">Gỡ thư mục</string>
 
     <!-- Settings -->

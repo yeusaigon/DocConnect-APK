@@ -180,7 +180,7 @@ fun LibraryScreen(
             // Put filter strip inside LazyColumn so the entire library scrolls seamlessly and triggers auto-hide TopAppBar!
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 76.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (state.recentDocs.isNotEmpty()) {

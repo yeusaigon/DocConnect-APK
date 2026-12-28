@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -30,7 +31,9 @@ data class StoredAppState(
     val onboardingCompleted: Boolean = false,
     val gestureHintsHidden: Boolean = false,
     val librarySortOption: LibrarySortOption = LibrarySortOption.DATE,
-    val librarySortAscending: Boolean = false
+    val librarySortAscending: Boolean = false,
+    val hiddenDocIds: Set<String> = emptySet(),
+    val hiddenFolderKeys: Set<String> = emptySet()
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -60,7 +63,9 @@ class AppPreferencesStore(private val context: Context) {
             librarySortOption = runCatching {
                 LibrarySortOption.valueOf(prefs[KEY_LIBRARY_SORT_OPTION] ?: LibrarySortOption.DATE.name)
             }.getOrDefault(LibrarySortOption.DATE),
-            librarySortAscending = prefs[KEY_LIBRARY_SORT_ASC] ?: false
+            librarySortAscending = prefs[KEY_LIBRARY_SORT_ASC] ?: false,
+            hiddenDocIds = prefs[KEY_HIDDEN_DOC_IDS] ?: emptySet(),
+            hiddenFolderKeys = prefs[KEY_HIDDEN_FOLDER_KEYS] ?: emptySet()
         )
     }
 
@@ -121,6 +126,14 @@ class AppPreferencesStore(private val context: Context) {
             it[KEY_LIBRARY_SORT_OPTION] = option.name
             it[KEY_LIBRARY_SORT_ASC] = ascending
         }
+    }
+
+    suspend fun saveHiddenDocIds(ids: Set<String>) {
+        store.edit { it[KEY_HIDDEN_DOC_IDS] = ids }
+    }
+
+    suspend fun saveHiddenFolderKeys(keys: Set<String>) {
+        store.edit { it[KEY_HIDDEN_FOLDER_KEYS] = keys }
     }
 
     private fun encodeDocs(items: List<RecentDocEntry>): String {
@@ -226,5 +239,7 @@ class AppPreferencesStore(private val context: Context) {
         private val KEY_GESTURE_HINTS_HIDDEN = booleanPreferencesKey("gesture_hints_hidden")
         private val KEY_LIBRARY_SORT_OPTION = stringPreferencesKey("library_sort_option")
         private val KEY_LIBRARY_SORT_ASC = booleanPreferencesKey("library_sort_ascending")
+        private val KEY_HIDDEN_DOC_IDS = stringSetPreferencesKey("hidden_doc_ids")
+        private val KEY_HIDDEN_FOLDER_KEYS = stringSetPreferencesKey("hidden_folder_keys")
     }
 }

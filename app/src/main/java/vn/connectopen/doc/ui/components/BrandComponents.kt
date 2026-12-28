@@ -26,9 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -129,6 +134,104 @@ fun FormatBadgePill(
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             modifier = Modifier.padding(bottom = 7.dp)
+        )
+    }
+}
+
+/**
+ * Original Doc Connect Folder Icon (Mẫu 3):
+ * Warm amber-gold folder silhouette with peeking Doc Connect document sheet when open
+ * and a crisp Cobalt Doc Lens magnifier badge at the bottom-right corner.
+ */
+@Composable
+fun DocLensFolderIcon(
+    isOpen: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp
+) {
+    Canvas(modifier = modifier.size(width = size, height = size * 0.92f)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        // Back warm amber tab
+        val backPath = Path().apply {
+            moveTo(w * 0.06f, h * 0.18f)
+            quadraticTo(w * 0.06f, h * 0.07f, w * 0.17f, h * 0.07f)
+            lineTo(w * 0.39f, h * 0.07f)
+            lineTo(w * 0.48f, h * 0.19f)
+            lineTo(w * 0.86f, h * 0.19f)
+            quadraticTo(w * 0.95f, h * 0.19f, w * 0.95f, h * 0.30f)
+            lineTo(w * 0.95f, h * 0.82f)
+            quadraticTo(w * 0.95f, h * 0.93f, w * 0.84f, h * 0.93f)
+            lineTo(w * 0.17f, h * 0.93f)
+            quadraticTo(w * 0.06f, h * 0.93f, w * 0.06f, h * 0.82f)
+            close()
+        }
+        drawPath(
+            path = backPath,
+            brush = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309)))
+        )
+
+        // When expanded: show a crisp Cobalt Doc Connect page peeking higher from inside
+        if (isOpen) {
+            drawRoundRect(
+                brush = Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF004BE5))),
+                topLeft = Offset(w * 0.18f, h * 0.17f),
+                size = Size(w * 0.62f, h * 0.36f),
+                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(w * 0.28f, h * 0.28f),
+                end = Offset(w * 0.66f, h * 0.28f),
+                strokeWidth = w * 0.045f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Front rounded golden pocket (tilts slightly down when open)
+        val frontTop = if (isOpen) h * 0.42f else h * 0.32f
+        val leftSkew = if (isOpen) w * 0.02f else w * 0.06f
+        val rightTopX = if (isOpen) w * 0.98f else w * 0.95f
+        val frontPath = Path().apply {
+            moveTo(leftSkew, frontTop + h * 0.08f)
+            quadraticTo(leftSkew, frontTop, leftSkew + w * 0.10f, frontTop)
+            lineTo(rightTopX - w * 0.10f, frontTop)
+            quadraticTo(rightTopX, frontTop, rightTopX, frontTop + h * 0.09f)
+            lineTo(w * 0.93f, h * 0.84f)
+            quadraticTo(w * 0.92f, h * 0.93f, w * 0.82f, h * 0.93f)
+            lineTo(w * 0.17f, h * 0.93f)
+            quadraticTo(w * 0.08f, h * 0.93f, w * 0.07f, h * 0.84f)
+            close()
+        }
+        drawPath(
+            path = frontPath,
+            brush = Brush.linearGradient(listOf(Color(0xFFFDE047), Color(0xFFF59E0B)))
+        )
+
+        // Original Doc Lens Magnifier Badge (Cobalt ring + crisp white border)
+        val badgeCenter = Offset(w * 0.74f, h * 0.71f)
+        val badgeRadius = w * 0.22f
+        drawCircle(color = Color.White, radius = badgeRadius + w * 0.038f, center = badgeCenter)
+        drawCircle(
+            brush = Brush.linearGradient(listOf(Color(0xFF06ACFF), Color(0xFF004BE5))),
+            radius = badgeRadius,
+            center = badgeCenter
+        )
+        val lensCenter = Offset(badgeCenter.x - badgeRadius * 0.14f, badgeCenter.y - badgeRadius * 0.14f)
+        val lensR = badgeRadius * 0.36f
+        drawCircle(
+            color = Color.White,
+            radius = lensR,
+            center = lensCenter,
+            style = Stroke(width = w * 0.048f)
+        )
+        drawLine(
+            color = Color.White,
+            start = Offset(lensCenter.x + lensR * 0.72f, lensCenter.y + lensR * 0.72f),
+            end = Offset(badgeCenter.x + badgeRadius * 0.50f, badgeCenter.y + badgeRadius * 0.50f),
+            strokeWidth = w * 0.052f,
+            cap = StrokeCap.Round
         )
     }
 }

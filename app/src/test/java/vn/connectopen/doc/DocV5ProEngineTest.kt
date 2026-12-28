@@ -22,6 +22,7 @@ import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderOutlineHelper
 import vn.connectopen.doc.data.ReaderOutlineKind
 import vn.connectopen.doc.data.RecentDocEntry
+import vn.connectopen.doc.data.StorageDeleteHelper
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
 import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.data.SpreadsheetParser
@@ -847,5 +848,20 @@ class DocV5ProEngineTest {
         val groups = LibrarySortHelper.groupByFolder(docs, ascending = true, unknownFolderLabel = "Tệp lẻ")
         assertEquals(listOf("Documents", "Download", "Zalo", "Tệp lẻ"), groups.map { it.folderLabel })
         assertEquals(listOf("5", "2"), groups[0].docs.map { it.id })
+    }
+
+    @Test
+    fun storageDeleteHelper_protectsSystemFoldersAndAllowsCustomSubfolders() {
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("Download"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("downloads"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("Documents"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("Zalo"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("Telegram"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("Download/TaiLieu"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder("Tệp lẻ khác"))
+        assertTrue(StorageDeleteHelper.isProtectedSystemFolder(""))
+
+        assertFalse(StorageDeleteHelper.isProtectedSystemFolder("Hồ sơ công tác 2026"))
+        assertFalse(StorageDeleteHelper.isProtectedSystemFolder("CongVan_IUH"))
     }
 }

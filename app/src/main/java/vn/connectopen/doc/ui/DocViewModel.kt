@@ -2,6 +2,7 @@ package vn.connectopen.doc.ui
 
 import android.app.Application
 import android.content.Intent
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -18,6 +19,7 @@ import vn.connectopen.doc.R
 import vn.connectopen.doc.data.AuthorizedFolder
 import vn.connectopen.doc.data.CustomFontEntry
 import vn.connectopen.doc.data.CustomFontManager
+import vn.connectopen.doc.data.DeleteOutcome
 import vn.connectopen.doc.data.DeviceDocumentScanner
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocumentExporter
@@ -37,6 +39,7 @@ import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.data.RecentDocEntry
+import vn.connectopen.doc.data.StorageDeleteHelper
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.ThemeMode
 import vn.connectopen.doc.data.WebViewPdfExporter
@@ -67,6 +70,19 @@ data class PendingPdfToolTarget(
     val displayName: String
 )
 
+data class PendingDeleteConfirm(
+    val entries: List<RecentDocEntry>,
+    val targetLabel: String,
+    val folderLabelIfBulk: String? = null
+)
+
+sealed interface DeletePermissionAction {
+    data object OpenAllFilesSettings : DeletePermissionAction
+    data object RequestLegacyWritePermission : DeletePermissionAction
+    data class RequestSafWriteTree(val initialTreeUri: Uri?) : DeletePermissionAction
+    data class LaunchMediaStoreDelete(val intentSender: IntentSender) : DeletePermissionAction
+}
+
 data class DocUiState(
     val isPrefsLoaded: Boolean = false,
     val onboardingCompleted: Boolean = true,
@@ -78,6 +94,10 @@ data class DocUiState(
     val pinnedOnly: Boolean = false,
     val sortOption: LibrarySortOption = LibrarySortOption.DATE,
     val sortAscending: Boolean = false,
+    val hiddenDocIds: Set<String> = emptySet(),
+    val hiddenFolderKeys: Set<String> = emptySet(),
+    val pendingDeleteConfirm: PendingDeleteConfirm? = null,
+    val pendingDeletePermAction: DeletePermissionAction? = null,
     val hasDeviceScanAccess: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
@@ -122,6 +142,9 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(DocUiState())
     val uiState: StateFlow<DocUiState> = _uiState.asStateFlow()
 
+    private var inProgressDeleteTargets: List<RecentDocEntry> = emptyList()
+    private var inProgressDeleteFolderLabel: String? = null
+
     init {
         loadPersistedState()
     }
@@ -153,6 +176,8 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     gestureHintsHidden = saved.gestureHintsHidden,
                     sortOption = saved.librarySortOption,
                     sortAscending = saved.librarySortAscending,
+                    hiddenDocIds = saved.hiddenDocIds,
+                    hiddenFolderKeys = saved.hiddenFolderKeys,
                     cacheFileCount = count,
                     cacheSizeBytes = bytes
                 )
@@ -294,11 +319,17 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addAuthorizedFolder(treeUri: Uri) {
         val ctx = getApplication<Application>()
-        runCatching {
-            ctx.contentResolver.takePersistableUriPermission(
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+        val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val rwGranted = runCatching {
+            ctx.contentResolver.takePersistableUriPermission(treeUri, rwFlags)
+        }.isSuccess
+        if (!rwGranted) {
+            runCatching {
+                ctx.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
         }
         val name = FolderScanner.resolveFolderName(ctx, treeUri)
         val newFolder = AuthorizedFolder(
@@ -307,14 +338,19 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
             addedAtMillis = System.currentTimeMillis()
         )
         val updatedFolders = (_uiState.value.authorizedFolders + newFolder).distinctBy { it.treeUriString }
+        val updatedHiddenFolders = _uiState.value.hiddenFolderKeys - name.trim().lowercase()
         viewModelScope.launch {
             repo.prefsStore.setOnboardingCompleted(true)
             repo.prefsStore.saveAuthorizedFolders(updatedFolders)
+            if (updatedHiddenFolders.size != _uiState.value.hiddenFolderKeys.size) {
+                repo.prefsStore.saveHiddenFolderKeys(updatedHiddenFolders)
+            }
         }
         _uiState.update {
             it.copy(
                 onboardingCompleted = true,
-                authorizedFolders = updatedFolders
+                authorizedFolders = updatedFolders,
+                hiddenFolderKeys = updatedHiddenFolders
             )
         }
         rescanAuthorizedFolders(silent = false)
@@ -337,7 +373,11 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val deviceDocs = if (hasDeviceAccess) DeviceDocumentScanner.scanEntireDevice(ctx) else emptyList()
             val folderDocs = if (folders.isNotEmpty()) FolderScanner.scanFolders(ctx, folders) else emptyList()
-            val combinedNew = deviceDocs + folderDocs
+            val hiddenIds = _uiState.value.hiddenDocIds
+            val hiddenFolders = _uiState.value.hiddenFolderKeys
+            val combinedNew = (deviceDocs + folderDocs).filterNot { doc ->
+                doc.id in hiddenIds || doc.sourceLabel.trim().lowercase() in hiddenFolders
+            }
             val merged = TextNormalizeUtils.deduplicateEntries(_uiState.value.recentDocs + combinedNew)
             repo.prefsStore.saveDocs(merged)
             val banner = when {
@@ -372,11 +412,16 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                 repo.importAndOpenUri(uri, password)
             }.onSuccess { (entry, parsed) ->
                 val merged = TextNormalizeUtils.deduplicateEntries(listOf(entry) + _uiState.value.recentDocs)
+                val updatedHiddenIds = _uiState.value.hiddenDocIds - entry.id
                 repo.prefsStore.saveDocs(merged)
+                if (updatedHiddenIds.size != _uiState.value.hiddenDocIds.size) {
+                    repo.prefsStore.saveHiddenDocIds(updatedHiddenIds)
+                }
                 val (count, bytes) = repo.cacheStats()
                 _uiState.update {
                     it.copy(
                         recentDocs = merged,
+                        hiddenDocIds = updatedHiddenIds,
                         activeEntry = entry,
                         activeDocument = parsed,
                         isReaderFullscreen = enterFullscreen,
@@ -535,17 +580,211 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     fun removeRecent(entry: RecentDocEntry) {
         repo.deleteCachedFile(entry)
         val newList = _uiState.value.recentDocs.filterNot { it.id == entry.id }
-        viewModelScope.launch { repo.prefsStore.saveDocs(newList) }
+        val newHiddenIds = _uiState.value.hiddenDocIds + entry.id
+        viewModelScope.launch {
+            repo.prefsStore.saveDocs(newList)
+            repo.prefsStore.saveHiddenDocIds(newHiddenIds)
+        }
         val (count, bytes) = repo.cacheStats()
         _uiState.update { state ->
             val closedActive = state.activeEntry?.id == entry.id
             state.copy(
                 recentDocs = newList,
+                hiddenDocIds = newHiddenIds,
                 activeEntry = if (closedActive) null else state.activeEntry,
                 activeDocument = if (closedActive) null else state.activeDocument,
                 isReaderFullscreen = if (closedActive) false else state.isReaderFullscreen,
                 cacheFileCount = count,
                 cacheSizeBytes = bytes
+            )
+        }
+    }
+
+    fun hideFolderFromLibrary(folderLabel: String, entriesInFolder: List<RecentDocEntry>) {
+        val folderNorm = folderLabel.trim().lowercase()
+        val idsToRemove = entriesInFolder.map { it.id }.toSet()
+        entriesInFolder.forEach { repo.deleteCachedFile(it) }
+        val newList = _uiState.value.recentDocs.filterNot { it.id in idsToRemove }
+        val newHiddenFolders = _uiState.value.hiddenFolderKeys + folderNorm
+        viewModelScope.launch {
+            repo.prefsStore.saveDocs(newList)
+            repo.prefsStore.saveHiddenFolderKeys(newHiddenFolders)
+        }
+        val (count, bytes) = repo.cacheStats()
+        _uiState.update { state ->
+            val closedActive = state.activeEntry?.id in idsToRemove
+            state.copy(
+                recentDocs = newList,
+                hiddenFolderKeys = newHiddenFolders,
+                activeEntry = if (closedActive) null else state.activeEntry,
+                activeDocument = if (closedActive) null else state.activeDocument,
+                isReaderFullscreen = if (closedActive) false else state.isReaderFullscreen,
+                cacheFileCount = count,
+                cacheSizeBytes = bytes,
+                statusMessage = getApplication<Application>().getString(R.string.folder_hidden_banner, folderLabel)
+            )
+        }
+    }
+
+    fun restoreHiddenItems() {
+        viewModelScope.launch {
+            repo.prefsStore.saveHiddenDocIds(emptySet())
+            repo.prefsStore.saveHiddenFolderKeys(emptySet())
+        }
+        _uiState.update { it.copy(hiddenDocIds = emptySet(), hiddenFolderKeys = emptySet()) }
+        rescanAllSources(silent = false)
+    }
+
+    fun requestDeleteEntryFromDevice(entry: RecentDocEntry) {
+        _uiState.update {
+            it.copy(
+                pendingDeleteConfirm = PendingDeleteConfirm(
+                    entries = listOf(entry),
+                    targetLabel = entry.displayName,
+                    folderLabelIfBulk = null
+                )
+            )
+        }
+    }
+
+    fun requestDeleteFolderDocsFromDevice(folderLabel: String, entries: List<RecentDocEntry>) {
+        if (StorageDeleteHelper.isProtectedSystemFolder(folderLabel)) {
+            _uiState.update {
+                it.copy(errorMessage = getApplication<Application>().getString(R.string.system_folder_delete_blocked))
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                pendingDeleteConfirm = PendingDeleteConfirm(
+                    entries = entries,
+                    targetLabel = folderLabel,
+                    folderLabelIfBulk = folderLabel
+                )
+            )
+        }
+    }
+
+    fun dismissDeleteConfirm() {
+        _uiState.update { it.copy(pendingDeleteConfirm = null) }
+    }
+
+    fun confirmDeleteFromDevice() {
+        val req = _uiState.value.pendingDeleteConfirm ?: return
+        _uiState.update { it.copy(pendingDeleteConfirm = null) }
+        inProgressDeleteTargets = req.entries
+        inProgressDeleteFolderLabel = req.folderLabelIfBulk
+        executeInProgressDelete()
+    }
+
+    fun clearDeletePermAction() {
+        _uiState.update { it.copy(pendingDeletePermAction = null) }
+    }
+
+    fun retryInProgressDelete() {
+        if (inProgressDeleteTargets.isNotEmpty()) {
+            executeInProgressDelete()
+        }
+    }
+
+    fun onSafWriteGrantedForDelete(treeUri: Uri) {
+        addAuthorizedFolder(treeUri)
+        retryInProgressDelete()
+    }
+
+    fun onMediaStoreDeleteConfirmed() {
+        val targets = inProgressDeleteTargets
+        val folderLabel = inProgressDeleteFolderLabel
+        inProgressDeleteTargets = emptyList()
+        inProgressDeleteFolderLabel = null
+        finalizeDeletedIds(targets.map { it.id }.toSet(), failedCount = 0, folderLabel = folderLabel)
+    }
+
+    fun cancelInProgressDelete(deniedByUser: Boolean = true) {
+        inProgressDeleteTargets = emptyList()
+        inProgressDeleteFolderLabel = null
+        if (deniedByUser) {
+            _uiState.update {
+                it.copy(statusMessage = getApplication<Application>().getString(R.string.delete_permission_denied))
+            }
+        }
+    }
+
+    private fun executeInProgressDelete() {
+        val ctx = getApplication<Application>()
+        val targets = inProgressDeleteTargets
+        val folderLabel = inProgressDeleteFolderLabel
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            when (
+                val outcome = StorageDeleteHelper.performDelete(
+                    context = ctx,
+                    targets = targets,
+                    authorizedFolders = _uiState.value.authorizedFolders,
+                    deleteEmptyCustomFolderLabel = folderLabel
+                )
+            ) {
+                is DeleteOutcome.Completed -> {
+                    inProgressDeleteTargets = emptyList()
+                    inProgressDeleteFolderLabel = null
+                    finalizeDeletedIds(outcome.deletedIds, outcome.failedCount, folderLabel)
+                }
+                is DeleteOutcome.NeedsAllFilesPermission -> {
+                    _uiState.update { it.copy(pendingDeletePermAction = DeletePermissionAction.OpenAllFilesSettings) }
+                }
+                is DeleteOutcome.NeedsLegacyWritePermission -> {
+                    _uiState.update { it.copy(pendingDeletePermAction = DeletePermissionAction.RequestLegacyWritePermission) }
+                }
+                is DeleteOutcome.NeedsSafWritePermission -> {
+                    _uiState.update {
+                        it.copy(pendingDeletePermAction = DeletePermissionAction.RequestSafWriteTree(outcome.initialTreeUri))
+                    }
+                }
+                is DeleteOutcome.NeedsMediaStoreDeleteConfirm -> {
+                    _uiState.update {
+                        it.copy(pendingDeletePermAction = DeletePermissionAction.LaunchMediaStoreDelete(outcome.intentSender))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun finalizeDeletedIds(deletedIds: Set<String>, failedCount: Int, folderLabel: String?) {
+        val ctx = getApplication<Application>()
+        val currentList = _uiState.value.recentDocs
+        val deletedEntries = currentList.filter { it.id in deletedIds }
+        deletedEntries.forEach { repo.deleteCachedFile(it) }
+
+        val remainingDocs = currentList.filterNot { it.id in deletedIds }
+        val updatedFolders = if (folderLabel != null && failedCount == 0 && !StorageDeleteHelper.isProtectedSystemFolder(folderLabel)) {
+            _uiState.value.authorizedFolders.filterNot { it.displayName.equals(folderLabel, ignoreCase = true) }
+        } else {
+            _uiState.value.authorizedFolders
+        }
+
+        viewModelScope.launch {
+            repo.prefsStore.saveDocs(remainingDocs)
+            if (updatedFolders.size != _uiState.value.authorizedFolders.size) {
+                repo.prefsStore.saveAuthorizedFolders(updatedFolders)
+            }
+        }
+        val (count, bytes) = repo.cacheStats()
+        val msg = when {
+            deletedIds.isNotEmpty() && failedCount == 0 -> ctx.getString(R.string.delete_success_banner, deletedIds.size)
+            deletedIds.isNotEmpty() -> ctx.getString(R.string.delete_partial_banner, deletedIds.size, failedCount)
+            else -> ctx.getString(R.string.delete_failed_banner)
+        }
+        _uiState.update { state ->
+            val closedActive = state.activeEntry?.id in deletedIds
+            state.copy(
+                recentDocs = remainingDocs,
+                authorizedFolders = updatedFolders,
+                activeEntry = if (closedActive) null else state.activeEntry,
+                activeDocument = if (closedActive) null else state.activeDocument,
+                isReaderFullscreen = if (closedActive) false else state.isReaderFullscreen,
+                cacheFileCount = count,
+                cacheSizeBytes = bytes,
+                statusMessage = msg
             )
         }
     }

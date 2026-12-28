@@ -1,6 +1,7 @@
 package vn.connectopen.doc
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
@@ -53,8 +55,10 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.TableView
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -114,8 +118,10 @@ import vn.connectopen.doc.data.DevicePostureResolver
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.HingeGeometry
 import vn.connectopen.doc.data.LibraryFilter
+import vn.connectopen.doc.data.StorageDeleteHelper
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.WebViewPdfExporter
+import vn.connectopen.doc.ui.DeletePermissionAction
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.DocViewModel
 import vn.connectopen.doc.ui.MainTab
@@ -291,6 +297,9 @@ private fun DocConnectAppShell(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshDeviceScanPermission(autoScanIfNewlyGranted = true)
+                if (StorageDeleteHelper.hasFileUriWriteAccess(context)) {
+                    viewModel.retryInProgressDelete()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -302,6 +311,48 @@ private fun DocConnectAppShell(
     ) { granted ->
         viewModel.refreshDeviceScanPermission(autoScanIfNewlyGranted = true)
         if (granted) viewModel.rescanAllSources(silent = false)
+    }
+
+    val legacyWritePermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.retryInProgressDelete() else viewModel.cancelInProgressDelete()
+    }
+
+    val safWriteDeleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) viewModel.onSafWriteGrantedForDelete(treeUri)
+        else viewModel.cancelInProgressDelete()
+    }
+
+    val mediaDeleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) viewModel.onMediaStoreDeleteConfirmed()
+        else viewModel.cancelInProgressDelete()
+    }
+
+    LaunchedEffect(state.pendingDeletePermAction) {
+        val action = state.pendingDeletePermAction ?: return@LaunchedEffect
+        viewModel.clearDeletePermAction()
+        when (action) {
+            is DeletePermissionAction.OpenAllFilesSettings -> {
+                val primary = DeviceDocumentScanner.buildAllFilesAccessIntent(context)
+                runCatching { context.startActivity(primary) }.onFailure {
+                    runCatching { context.startActivity(DeviceDocumentScanner.buildAllFilesAccessFallbackIntent()) }
+                }
+            }
+            is DeletePermissionAction.RequestLegacyWritePermission -> {
+                legacyWritePermLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+            is DeletePermissionAction.RequestSafWriteTree -> {
+                safWriteDeleteLauncher.launch(action.initialTreeUri)
+            }
+            is DeletePermissionAction.LaunchMediaStoreDelete -> {
+                mediaDeleteLauncher.launch(IntentSenderRequest.Builder(action.intentSender).build())
+            }
+        }
     }
 
     val openDocLauncher = rememberLauncherForActivityResult(
@@ -601,6 +652,9 @@ private fun DocConnectAppShell(
                                     onTogglePin = viewModel::togglePin,
                                     onShareDoc = viewModel::shareEntry,
                                     onRemoveDoc = viewModel::removeRecent,
+                                    onDeleteDocFromDevice = viewModel::requestDeleteEntryFromDevice,
+                                    onHideFolder = viewModel::hideFolderFromLibrary,
+                                    onDeleteFolderDocsFromDevice = viewModel::requestDeleteFolderDocsFromDevice,
                                     modifier = Modifier.weight(listWeight).fillMaxHeight()
                                 )
                                 Box(
@@ -676,6 +730,9 @@ private fun DocConnectAppShell(
                                 onTogglePin = viewModel::togglePin,
                                 onShareDoc = viewModel::shareEntry,
                                 onRemoveDoc = viewModel::removeRecent,
+                                onDeleteDocFromDevice = viewModel::requestDeleteEntryFromDevice,
+                                onHideFolder = viewModel::hideFolderFromLibrary,
+                                onDeleteFolderDocsFromDevice = viewModel::requestDeleteFolderDocsFromDevice,
                                 modifier = contentMod
                             )
                         }
@@ -806,6 +863,10 @@ private fun DocConnectAppShell(
                             onSelectTab = { tab ->
                                 viewModel.selectTab(tab)
                                 scope.launch { drawerState.close() }
+                            },
+                            onRestoreHidden = {
+                                scope.launch { drawerState.close() }
+                                viewModel.restoreHiddenItems()
                             }
                         )
                     }
@@ -813,6 +874,35 @@ private fun DocConnectAppShell(
                 content = mainScaffold
             )
         }
+    }
+
+    // Confirm Permanent Delete from Device Storage (with JIT Permission)
+    state.pendingDeleteConfirm?.let { confirm ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteConfirm,
+            title = { Text(stringResource(R.string.delete_confirm_title), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                val msg = if (confirm.folderLabelIfBulk != null) {
+                    stringResource(R.string.delete_confirm_folder_msg, confirm.entries.size, confirm.folderLabelIfBulk)
+                } else {
+                    stringResource(R.string.delete_confirm_file_msg, confirm.targetLabel)
+                }
+                Text(text = msg, fontSize = 13.5.sp)
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::confirmDeleteFromDevice,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48), contentColor = Color.White)
+                ) {
+                    Text(stringResource(R.string.delete_confirm_cta), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissDeleteConfirm) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+        )
     }
 
     // Offline Password-Protected PDF Prompt Dialog
@@ -980,7 +1070,8 @@ private fun DocDrawerContent(
     onRequestFullScan: () -> Unit,
     onQuickFolder: (String) -> Unit,
     onAddOtherFolder: () -> Unit,
-    onSelectTab: (MainTab) -> Unit
+    onSelectTab: (MainTab) -> Unit,
+    onRestoreHidden: () -> Unit = {}
 ) {
     val palette = LocalBrandPalette.current
     val allCount = state.recentDocs.size
@@ -1059,6 +1150,10 @@ private fun DocDrawerContent(
         DrawerRowItem(Icons.Outlined.Build, stringResource(R.string.nav_tools), "", state.selectedTab == MainTab.TOOLS) { onSelectTab(MainTab.TOOLS) }
         DrawerRowItem(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.nav_guide), "", state.selectedTab == MainTab.GUIDE) { onSelectTab(MainTab.GUIDE) }
         DrawerRowItem(Icons.Outlined.Settings, stringResource(R.string.nav_settings), "", state.selectedTab == MainTab.SETTINGS) { onSelectTab(MainTab.SETTINGS) }
+        val hiddenCount = state.hiddenDocIds.size + state.hiddenFolderKeys.size
+        if (hiddenCount > 0) {
+            DrawerRowItem(Icons.Outlined.Visibility, stringResource(R.string.restore_hidden_items), "$hiddenCount", false, onRestoreHidden)
+        }
     }
 }
 

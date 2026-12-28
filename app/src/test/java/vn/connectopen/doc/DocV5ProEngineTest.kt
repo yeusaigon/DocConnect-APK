@@ -10,6 +10,8 @@ import vn.connectopen.doc.data.CustomFontManager
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocHeading
 import vn.connectopen.doc.data.DocxParser
+import vn.connectopen.doc.data.EpubChapter
+import vn.connectopen.doc.data.ExtraFormatParsers
 import vn.connectopen.doc.data.GitHubUpdateChecker
 import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.LibrarySortHelper
@@ -22,11 +24,12 @@ import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderOutlineHelper
 import vn.connectopen.doc.data.ReaderOutlineKind
 import vn.connectopen.doc.data.RecentDocEntry
-import vn.connectopen.doc.data.StorageDeleteHelper
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
+import vn.connectopen.doc.data.RichStructuredHtmlRenderer
 import vn.connectopen.doc.data.ScrollChromeGuard
 import vn.connectopen.doc.data.SpreadsheetParser
 import vn.connectopen.doc.data.SpreadsheetSheet
+import vn.connectopen.doc.data.StorageDeleteHelper
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.WebViewPdfExporter
 import vn.connectopen.doc.data.WordAlign
@@ -863,5 +866,250 @@ class DocV5ProEngineTest {
 
         assertFalse(StorageDeleteHelper.isProtectedSystemFolder("Hồ sơ công tác 2026"))
         assertFalse(StorageDeleteHelper.isProtectedSystemFolder("CongVan_IUH"))
+    }
+
+    @Test
+    fun extraParsers_xmlInvoiceExtractsVnSummaryAndNestedRows() {
+        val invoiceXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <HDon>
+              <DLHDon>
+                <TTChung>
+                  <KHMSHDon>1</KHMSHDon>
+                  <KHHDon>C26TYY</KHHDon>
+                  <SHDon>0000128</SHDon>
+                  <NLap>2026-12-28</NLap>
+                  <DVTTe>VND</DVTTe>
+                </TTChung>
+                <NDHDon>
+                  <NBan>
+                    <Ten>Công ty Phần mềm Connect Open</Ten>
+                    <MST>0312345678</MST>
+                  </NBan>
+                  <TToan>
+                    <TgTCThue>1000000</TgTCThue>
+                    <TgTThue>100000</TgTThue>
+                    <TgTTTBSo>1100000</TgTTTBSo>
+                  </TToan>
+                </NDHDon>
+              </DLHDon>
+            </HDon>
+        """.trimIndent().toByteArray()
+
+        val doc = ExtraFormatParsers.parseXml(ByteArrayInputStream(invoiceXml), "hoadon.xml", invoiceXml.size.toLong())
+        assertEquals(DocFormat.XML, doc.format)
+        assertTrue(doc.supportsDualView)
+        assertNotNull(doc.summaryTitle)
+        assertTrue(doc.summaryBadges.any { it.second.contains("0000128") })
+        assertTrue(doc.summaryBadges.any { it.second.contains("1100000") })
+        assertTrue(doc.rows.any { it.key.contains("Mã số thuế") && it.value == "0312345678" })
+        assertTrue(doc.rows.any { it.key.contains("Số hóa đơn") && it.value == "0000128" })
+        assertTrue(doc.prettySource.contains("<SHDon>0000128</SHDon>"))
+    }
+
+    @Test
+    fun extraParsers_xmlStaysResilientWithEntityDeclaration() {
+        val trickyXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE note [ <!ENTITY test "safe"> ]>
+            <note><msg>Hello &amp; OK</msg></note>
+        """.trimIndent().toByteArray()
+
+        val doc = ExtraFormatParsers.parseXml(ByteArrayInputStream(trickyXml), "note.xml", trickyXml.size.toLong())
+        assertEquals(DocFormat.XML, doc.format)
+        assertTrue(doc.prettySource.contains("<note>"))
+        assertTrue(doc.plainTextLines.any { it.contains("Hello") })
+    }
+
+    @Test
+    fun extraParsers_jsonFormatsPrettyAndExtractsRows() {
+        val json = """{"app":"Doc Connect","version":5.7,"features":["XML","EPUB","EML"],"meta":{"offline":true}}""".toByteArray()
+        val doc = ExtraFormatParsers.parseJson(ByteArrayInputStream(json), "config.json", json.size.toLong())
+        assertEquals(DocFormat.JSON, doc.format)
+        assertTrue(doc.supportsDualView)
+        assertTrue(doc.rows.any { it.key == "app" && it.value == "Doc Connect" })
+        assertTrue(doc.rows.any { it.key == "offline" && it.value == "true" })
+        assertTrue(doc.prettySource.contains("\"app\""))
+    }
+
+    @Test
+    fun extraParsers_utilityFormatsParseIcsVcfSrtAndYaml() {
+        val ics = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            SUMMARY:Họp triển khai Doc Connect v5.7
+            DTSTART:20261228T090000
+            LOCATION:Phòng A1
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+        val icsDoc = ExtraFormatParsers.parseCodeOrUtility(ByteArrayInputStream(ics), "meeting.ics", DocFormat.CODE, "ics", ics.size.toLong())
+        assertTrue(icsDoc.supportsDualView)
+        assertTrue(icsDoc.rows.any { it.value.contains("Doc Connect") })
+
+        val vcf = """
+            BEGIN:VCARD
+            FN:Nguyễn Văn A
+            TEL;TYPE=CELL:0909123456
+            EMAIL:nguyenvana@example.com
+            END:VCARD
+        """.trimIndent().toByteArray()
+        val vcfDoc = ExtraFormatParsers.parseCodeOrUtility(ByteArrayInputStream(vcf), "contact.vcf", DocFormat.CODE, "vcf", vcf.size.toLong())
+        assertTrue(vcfDoc.rows.any { it.value.contains("0909123456") })
+
+        val srt = """
+            1
+            00:00:01,000 --> 00:00:04,000
+            Xin chào Doc Connect!
+        """.trimIndent().toByteArray()
+        val srtDoc = ExtraFormatParsers.parseCodeOrUtility(ByteArrayInputStream(srt), "sub.srt", DocFormat.CODE, "srt", srt.size.toLong())
+        assertTrue(srtDoc.rows.any { it.value.contains("Xin chào Doc Connect!") })
+
+        val yaml = """
+            server:
+              host: localhost
+              port: 8080
+        """.trimIndent().toByteArray()
+        val yamlDoc = ExtraFormatParsers.parseCodeOrUtility(ByteArrayInputStream(yaml), "app.yaml", DocFormat.CODE, "yaml", yaml.size.toLong())
+        assertTrue(yamlDoc.supportsDualView)
+        assertTrue(yamlDoc.rows.any { it.key == "port" && it.value == "8080" })
+    }
+
+    @Test
+    fun extraParsers_emlDecodesRfc2047SubjectAndHtmlBody() {
+        val encodedSubject = "=?UTF-8?B?VGjDtG5nIGLDoW8gaOG7jXA=?=" // "Thông báo họp"
+        val eml = """
+            From: sender@connectopen.vn
+            To: team@connectopen.vn
+            Subject: $encodedSubject
+            MIME-Version: 1.0
+            Content-Type: text/html; charset=UTF-8
+
+            <html><body><p>Nội dung <b>email offline</b></p></body></html>
+        """.trimIndent().toByteArray()
+
+        val doc = ExtraFormatParsers.parseEml(ByteArrayInputStream(eml), "thongbao.eml", eml.size.toLong())
+        assertEquals(DocFormat.EMAIL, doc.format)
+        assertEquals("Thông báo họp", doc.title)
+        assertTrue(doc.htmlBody.contains("email offline"))
+        assertTrue(doc.headers.any { it.first == "From" || it.first.contains("Gửi") || it.second.contains("sender@connectopen.vn") })
+    }
+
+    @Test
+    fun extraParsers_epubParsesChaptersMediaAndFeedsThreeBarOutline() {
+        val epubBytes = createZip(
+            mapOf(
+                "mimetype" to "application/epub+zip".toByteArray(),
+                "META-INF/container.xml" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                      <rootfiles>
+                        <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                      </rootfiles>
+                    </container>
+                """.trimIndent().toByteArray(),
+                "OEBPS/content.opf" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                        <dc:title>Cẩm nang Doc Connect</dc:title>
+                        <dc:creator>Connect Open</dc:creator>
+                      </metadata>
+                      <manifest>
+                        <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                        <item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
+                        <item id="ch2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/>
+                        <item id="img1" href="images/cover.png" media-type="image/png"/>
+                      </manifest>
+                      <spine toc="ncx">
+                        <itemref idref="ch1"/>
+                        <itemref idref="ch2"/>
+                      </spine>
+                    </package>
+                """.trimIndent().toByteArray(),
+                "OEBPS/toc.ncx" to """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                      <navMap>
+                        <navPoint id="p1" playOrder="1"><navLabel><text>Chương 1: Giới thiệu</text></navLabel><content src="text/ch1.xhtml"/></navPoint>
+                        <navPoint id="p2" playOrder="2"><navLabel><text>Chương 2: Thực hành</text></navLabel><content src="text/ch2.xhtml"/></navPoint>
+                      </navMap>
+                    </ncx>
+                """.trimIndent().toByteArray(),
+                "OEBPS/text/ch1.xhtml" to """
+                    <html><body><h1>Chương 1</h1><img src="../images/cover.png"/><p>Đoạn mở đầu.</p></body></html>
+                """.trimIndent().toByteArray(),
+                "OEBPS/text/ch2.xhtml" to """
+                    <html><body><h1>Chương 2</h1><p>Đoạn tiếp theo.</p></body></html>
+                """.trimIndent().toByteArray(),
+                "OEBPS/images/cover.png" to byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3, 4)
+            )
+        )
+
+        val doc = ExtraFormatParsers.parseEpub(ByteArrayInputStream(epubBytes), "fallback.epub", epubBytes.size.toLong())
+        assertEquals("Cẩm nang Doc Connect", doc.title)
+        assertEquals("Connect Open", doc.author)
+        assertEquals(2, doc.chapters.size)
+        assertTrue(doc.chapters[0].title.contains("Giới thiệu"))
+        assertTrue(doc.chapters[0].htmlBody.contains("/media/"))
+        assertTrue(doc.media.containsKey("OEBPS/images/cover.png"))
+
+        assertTrue(ReaderOutlineHelper.hasNavigableOutline(doc))
+        val outline = ReaderOutlineHelper.buildOutlineEntries(doc = doc, currentEpubChapterIndex = 1)
+        assertEquals(2, outline.size)
+        assertEquals(ReaderOutlineKind.CHAPTER, outline[1].kind)
+        assertTrue(outline[1].isActive)
+        assertFalse(outline[0].isActive)
+    }
+
+    @Test
+    fun extraParsers_smartFallbackDetectsMagicAndRejectsBinary() {
+        assertTrue(ExtraFormatParsers.isProbablyReadableText("{\"hello\":\"world\"}".toByteArray()))
+        assertFalse(ExtraFormatParsers.isProbablyReadableText(byteArrayOf(0x00, 0x01, 0x7F, 0x10, 0x00, 0x45)))
+
+        assertEquals(DocFormat.XML, ExtraFormatParsers.detectTextFormatFromMagic("<?xml version=\"1.0\"?><root/>".toByteArray()))
+        assertEquals(DocFormat.HTML, ExtraFormatParsers.detectTextFormatFromMagic("<!DOCTYPE html><html></html>".toByteArray()))
+        assertEquals(DocFormat.JSON, ExtraFormatParsers.detectTextFormatFromMagic("  {\"key\": \"val\"}".toByteArray()))
+        assertEquals(DocFormat.EMAIL, ExtraFormatParsers.detectTextFormatFromMagic("From: a@b.com\nSubject: Hi\nMIME-Version: 1.0\n\nHi".toByteArray()))
+
+        assertEquals(DocFormat.XML, TextNormalizeUtils.detectFormat("invoice.xml", null))
+        assertEquals(DocFormat.EPUB, TextNormalizeUtils.detectFormat("sach.epub", null))
+        assertTrue(TextNormalizeUtils.matchesFilter(DocFormat.XML, LibraryFilter.OTHER))
+        assertTrue(TextNormalizeUtils.matchesFilter(DocFormat.EPUB, LibraryFilter.OTHER))
+    }
+
+    @Test
+    fun extraRenderers_buildStructuredWebEpubHtmlAndVectorPrintPayloads() {
+        val xmlBytes = "<root><item>Giá trị</item></root>".toByteArray()
+        val xmlDoc = ExtraFormatParsers.parseXml(ByteArrayInputStream(xmlBytes), "test.xml", xmlBytes.size.toLong())
+        val xmlHtml = RichStructuredHtmlRenderer.renderStructuredHtml(xmlDoc, darkCanvas = false, sepiaCanvas = false, searchQuery = "Giá trị")
+        assertTrue(xmlHtml.contains("mark class=\"dc-hit\""))
+        assertTrue(xmlHtml.contains("setViewMode"))
+        assertNotNull(WebViewPdfExporter.buildVectorPrintPayload(xmlDoc))
+
+        val webDoc = ParsedDocument.WebHtmlDocument(
+            title = "mail.eml",
+            format = DocFormat.EMAIL,
+            sizeBytes = 128,
+            htmlBody = "<p>Hello offline reader</p>",
+            plainTextLines = listOf("Hello offline reader"),
+            headers = listOf("Subject" to "Chào bạn")
+        )
+        val webHtml = RichStructuredHtmlRenderer.renderWebHtml(webDoc, darkCanvas = true, sepiaCanvas = false, searchQuery = "offline")
+        assertTrue(webHtml.contains("theme-dark"))
+        assertTrue(webHtml.contains("<mark class=\"dc-hit\">offline</mark>"))
+        assertNotNull(WebViewPdfExporter.buildVectorPrintPayload(webDoc))
+
+        val epubDoc = ParsedDocument.EpubDocument(
+            title = "Sách",
+            author = "Tác giả",
+            sizeBytes = 512,
+            chapters = listOf(EpubChapter("Chương 1", "<p>Nội dung sách</p>", "Nội dung sách")),
+            media = emptyMap()
+        )
+        val chHtml = RichStructuredHtmlRenderer.renderEpubChapterHtml(epubDoc.chapters.first(), epubDoc.title, epubDoc.author, false, true)
+        assertTrue(chHtml.contains("theme-sepia"))
+        assertNotNull(WebViewPdfExporter.buildVectorPrintPayload(epubDoc))
     }
 }

@@ -56,6 +56,13 @@ object DocumentExporter {
                 is ParsedDocument.SpreadsheetDocument -> writeSpreadsheetToPdf(pdf, doc)
                 is ParsedDocument.PresentationDocument -> writePresentationToPdf(pdf, doc)
                 is ParsedDocument.PlainTextDocument -> writeLinesToPdf(pdf, doc.title, doc.lines)
+                is ParsedDocument.StructuredTextDocument -> writeLinesToPdf(pdf, doc.title, doc.plainTextLines)
+                is ParsedDocument.WebHtmlDocument -> writeLinesToPdf(pdf, doc.title, doc.plainTextLines)
+                is ParsedDocument.EpubDocument -> writeLinesToPdf(
+                    pdf,
+                    doc.title,
+                    doc.chapters.flatMap { listOf("=== ${it.title} ===") + it.plainText.lines() }
+                )
                 is ParsedDocument.LegacyOfficeDocument -> writeLinesToPdf(pdf, doc.title, doc.extractedLines)
                 is ParsedDocument.PdfHandle -> Unit
             }
@@ -245,6 +252,9 @@ object DocumentExporter {
             }
         }
         is ParsedDocument.PlainTextDocument -> doc.lines.joinToString("\n")
+        is ParsedDocument.StructuredTextDocument -> doc.plainTextLines.joinToString("\n")
+        is ParsedDocument.WebHtmlDocument -> doc.plainTextLines.joinToString("\n")
+        is ParsedDocument.EpubDocument -> doc.chapters.joinToString("\n\n") { "=== ${it.title} ===\n${it.plainText}" }
         is ParsedDocument.LegacyOfficeDocument -> doc.extractedLines.joinToString("\n")
         is ParsedDocument.PdfHandle -> doc.title
     }

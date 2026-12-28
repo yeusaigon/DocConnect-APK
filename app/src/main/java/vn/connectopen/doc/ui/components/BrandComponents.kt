@@ -83,6 +83,12 @@ fun FormatBadgePill(
             }
         )
         DocFormat.PPTX -> Triple(Color(0xFFFB923C), Color(0xFFEA580C), "PPT")
+        DocFormat.XML -> Triple(Color(0xFF06B6D4), Color(0xFF0E7490), "XML")
+        DocFormat.JSON -> Triple(Color(0xFFF59E0B), Color(0xFFB45309), "JSON")
+        DocFormat.HTML -> Triple(Color(0xFFF97316), Color(0xFFC2410C), "HTML")
+        DocFormat.EPUB -> Triple(Color(0xFF14B8A6), Color(0xFF0F766E), "EPUB")
+        DocFormat.EMAIL -> Triple(Color(0xFF6366F1), Color(0xFF4338CA), "EML")
+        DocFormat.CODE -> Triple(Color(0xFF475569), Color(0xFF1E293B), "CODE")
         DocFormat.MARKDOWN -> Triple(Color(0xFF8B5CF6), Color(0xFF6D28D9), "MD")
         DocFormat.TEXT -> Triple(Color(0xFF8B5CF6), Color(0xFF6D28D9), "TXT")
         else -> Triple(Color(0xFF64748B), Color(0xFF334155), format.badge.take(4))

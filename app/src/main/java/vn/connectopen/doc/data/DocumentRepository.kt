@@ -65,6 +65,7 @@ class DocumentRepository(private val context: Context) {
             is ParsedDocument.PdfHandle -> parsed.pageCount
             is ParsedDocument.PresentationDocument -> parsed.slides.size
             is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
+            is ParsedDocument.EpubDocument -> parsed.chapters.size
             else -> 0
         }
 
@@ -118,6 +119,7 @@ class DocumentRepository(private val context: Context) {
             is ParsedDocument.PdfHandle -> parsed.pageCount
             is ParsedDocument.PresentationDocument -> parsed.slides.size
             is ParsedDocument.SpreadsheetDocument -> parsed.sheets.size
+            is ParsedDocument.EpubDocument -> parsed.chapters.size
             else -> entry.totalPagesOrSlides
         }
         val updated = entry.copy(
@@ -350,12 +352,48 @@ class DocumentRepository(private val context: Context) {
         DocFormat.MARKDOWN, DocFormat.TEXT -> FileInputStream(file).use {
             PlainTextParser.parse(it, displayName, format, sizeBytes)
         } to false
+        DocFormat.XML -> FileInputStream(file).use {
+            ExtraFormatParsers.parseXml(it, displayName, sizeBytes)
+        } to false
+        DocFormat.JSON -> FileInputStream(file).use {
+            ExtraFormatParsers.parseJson(it, displayName, sizeBytes)
+        } to false
+        DocFormat.HTML -> FileInputStream(file).use {
+            val ext = displayName.substringAfterLast('.', "html")
+            ExtraFormatParsers.parseHtmlOrMhtml(it, displayName, ext, sizeBytes)
+        } to false
+        DocFormat.EPUB -> FileInputStream(file).use {
+            ExtraFormatParsers.parseEpub(it, displayName, sizeBytes)
+        } to false
+        DocFormat.EMAIL -> FileInputStream(file).use {
+            ExtraFormatParsers.parseEml(it, displayName, sizeBytes)
+        } to false
+        DocFormat.CODE -> FileInputStream(file).use {
+            val ext = displayName.substringAfterLast('.', "code")
+            ExtraFormatParsers.parseCodeOrUtility(it, displayName, format, ext, sizeBytes)
+        } to false
         DocFormat.LEGACY_OFFICE -> FileInputStream(file).use {
             LegacyOfficeExtractor.parse(it, displayName, sizeBytes)
         } to false
-        DocFormat.UNKNOWN -> FileInputStream(file).use {
-            PlainTextParser.parse(it, displayName, DocFormat.TEXT, sizeBytes)
-        } to false
+        DocFormat.UNKNOWN -> {
+            val ext = displayName.substringAfterLast('.', "")
+            val sample = ByteArray(4096)
+            val readLen = runCatching { FileInputStream(file).use { it.read(sample) } }.getOrDefault(0)
+            val headBytes = if (readLen > 0) sample.copyOf(readLen) else ByteArray(0)
+            val magic = ExtraFormatParsers.detectTextFormatFromMagic(headBytes)
+            when {
+                magic == DocFormat.XML -> FileInputStream(file).use { ExtraFormatParsers.parseXml(it, displayName, sizeBytes) }
+                magic == DocFormat.JSON -> FileInputStream(file).use { ExtraFormatParsers.parseJson(it, displayName, sizeBytes) }
+                magic == DocFormat.HTML -> FileInputStream(file).use { ExtraFormatParsers.parseHtmlOrMhtml(it, displayName, ext, sizeBytes) }
+                magic == DocFormat.EMAIL -> FileInputStream(file).use { ExtraFormatParsers.parseEml(it, displayName, sizeBytes) }
+                ExtraFormatParsers.isProbablyReadableText(headBytes) -> FileInputStream(file).use {
+                    ExtraFormatParsers.parseCodeOrUtility(it, displayName, DocFormat.CODE, ext, sizeBytes)
+                }
+                else -> FileInputStream(file).use {
+                    LegacyOfficeExtractor.parse(it, displayName, sizeBytes)
+                }
+            } to false
+        }
     }
 
     private fun safeFallbackWordDocument(
@@ -407,6 +445,19 @@ class DocumentRepository(private val context: Context) {
                         lower.endsWith(".ppt") -> DocFormat.PPTX
                         else -> DocFormat.DOCX
                     }
+                }
+                if (initial == DocFormat.UNKNOWN) {
+                    val probe = ByteArray(128)
+                    val len = runCatching { FileInputStream(file).use { it.read(probe) } }.getOrDefault(0)
+                    val ascii = if (len > 0) String(probe, 0, len, Charsets.US_ASCII) else ""
+                    if (ascii.contains("application/epub+zip")) return DocFormat.EPUB
+                }
+            }
+            if (initial == DocFormat.UNKNOWN) {
+                val probe = ByteArray(2048)
+                val len = runCatching { FileInputStream(file).use { it.read(probe) } }.getOrDefault(0)
+                if (len > 0) {
+                    ExtraFormatParsers.detectTextFormatFromMagic(probe.copyOf(len))?.let { return it }
                 }
             }
         }

@@ -315,4 +315,12 @@
     <string name="download_update">Tải về</string>
     <string name="skip_update">Bỏ qua</string>
     <string name="update_check_failed">Chưa kiểm tra được bản mới (%1$s)</string>
+
+    <!-- Gói 2 Structured / Web / EPUB Reader -->
+    <string name="structured_view_table">Dễ đọc</string>
+    <string name="structured_view_code">Mã nguồn</string>
+    <string name="epub_prev_chapter">Chương trước</string>
+    <string name="epub_next_chapter">Chương tiếp</string>
+    <string name="epub_chapter_counter">Chương %1$d/%2$d</string>
+    <string name="epub_chapter_fallback">Chương %1$d</string>
 </resources>

@@ -29,7 +29,10 @@ object LibrarySortHelper {
         DocFormat.DOCX, DocFormat.ODT, DocFormat.RTF -> 1
         DocFormat.XLSX, DocFormat.XLS, DocFormat.ODS, DocFormat.CSV -> 2
         DocFormat.PPTX -> 3
-        DocFormat.MARKDOWN, DocFormat.TEXT, DocFormat.LEGACY_OFFICE, DocFormat.UNKNOWN -> 4
+        DocFormat.EPUB -> 4
+        DocFormat.HTML, DocFormat.EMAIL -> 5
+        DocFormat.XML, DocFormat.JSON -> 6
+        DocFormat.MARKDOWN, DocFormat.TEXT, DocFormat.CODE, DocFormat.LEGACY_OFFICE, DocFormat.UNKNOWN -> 7
     }
 
     fun sortDocs(

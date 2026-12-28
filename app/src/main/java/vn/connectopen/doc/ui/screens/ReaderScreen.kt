@@ -105,10 +105,13 @@ import vn.connectopen.doc.data.ReaderTtsController
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.components.ConciseBanner
 import vn.connectopen.doc.ui.components.OfflineWebViewController
+import vn.connectopen.doc.ui.screens.readers.EpubReaderPane
 import vn.connectopen.doc.ui.screens.readers.PdfReaderPane
 import vn.connectopen.doc.ui.screens.readers.PlainTextReaderPane
 import vn.connectopen.doc.ui.screens.readers.PresentationReaderPane
 import vn.connectopen.doc.ui.screens.readers.SpreadsheetReaderPane
+import vn.connectopen.doc.ui.screens.readers.StructuredDocReaderPane
+import vn.connectopen.doc.ui.screens.readers.WebHtmlReaderPane
 import vn.connectopen.doc.ui.screens.readers.WordReaderPane
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import vn.connectopen.doc.ui.theme.resolveReaderSurfaceColors
@@ -164,6 +167,8 @@ fun ReaderScreen(
     var currentPdfPage by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
     var currentSlideIndex by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
     var jumpToSlideRequest by remember(entry?.id) { mutableStateOf<Int?>(null) }
+    var currentEpubChapterIndex by rememberSaveable(entry?.id) { mutableIntStateOf(entry?.lastPageOrSlide ?: 0) }
+    var jumpToEpubChapterRequest by remember(entry?.id) { mutableStateOf<Int?>(null) }
     var activeWordHeadingIndex by rememberSaveable(entry?.id) { mutableIntStateOf(-1) }
     var webSearchCurrent by remember(entry?.id) { mutableIntStateOf(0) }
     var webSearchTotal by remember(entry?.id) { mutableIntStateOf(0) }
@@ -175,7 +180,8 @@ fun ReaderScreen(
         currentPdfPage,
         currentSlideIndex,
         activeSheetIndex,
-        activeWordHeadingIndex
+        activeWordHeadingIndex,
+        currentEpubChapterIndex
     ) {
         ReaderOutlineHelper.buildOutlineEntries(
             doc = doc,
@@ -183,8 +189,10 @@ fun ReaderScreen(
             currentSlideIndex = currentSlideIndex,
             activeSheetIndex = activeSheetIndex,
             activeWordHeadingIndex = activeWordHeadingIndex,
+            currentEpubChapterIndex = currentEpubChapterIndex,
             pageLabelFormatter = { num -> context.getString(R.string.page_label, num) },
-            slideFallbackFormatter = { num -> "Slide $num" }
+            slideFallbackFormatter = { num -> "Slide $num" },
+            chapterFallbackFormatter = { num -> context.getString(R.string.epub_chapter_fallback, num) }
         )
     }
 
@@ -198,12 +206,18 @@ fun ReaderScreen(
         }
     }
 
-    // Format-aware commercial header gradient (PDF Ruby, Word Cobalt, Excel Emerald, Slide Amber, Text Indigo)
+    // Format-aware commercial header gradient (PDF Ruby, Word Cobalt, Excel Emerald, Slide Amber, Text Indigo, EPUB Teal, XML Cyan, JSON Amber)
     val headerColors = when (doc?.format ?: entry?.format) {
         DocFormat.PDF -> listOf(Color(0xFFE11D48), Color(0xFFBE123C))
         DocFormat.XLSX, DocFormat.XLS, DocFormat.ODS, DocFormat.CSV -> listOf(Color(0xFF059669), Color(0xFF047857))
         DocFormat.PPTX -> listOf(Color(0xFFEA580C), Color(0xFFC2410C))
         DocFormat.TEXT, DocFormat.MARKDOWN -> listOf(Color(0xFF7C3AED), Color(0xFF5B21B6))
+        DocFormat.XML -> listOf(Color(0xFF0891B2), Color(0xFF0E7490))
+        DocFormat.JSON -> listOf(Color(0xFFD97706), Color(0xFFB45309))
+        DocFormat.HTML -> listOf(Color(0xFFEA580C), Color(0xFFC2410C))
+        DocFormat.EPUB -> listOf(Color(0xFF0D9488), Color(0xFF0F766E))
+        DocFormat.EMAIL -> listOf(Color(0xFF4F46E5), Color(0xFF4338CA))
+        DocFormat.CODE -> listOf(Color(0xFF334155), Color(0xFF1E293B))
         else -> listOf(palette.brandBright, palette.brandCobalt, palette.brandDeep)
     }
     val outlineAccent = headerColors.first()
@@ -228,6 +242,10 @@ fun ReaderScreen(
             }
             ReaderOutlineKind.SHEET -> {
                 activeSheetIndex = item.targetIndex
+            }
+            ReaderOutlineKind.CHAPTER -> {
+                currentEpubChapterIndex = item.targetIndex
+                jumpToEpubChapterRequest = item.targetIndex
             }
         }
         if (!(isTabletExpanded && isOutlinePinned)) {
@@ -390,6 +408,67 @@ fun ReaderScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
+                    doc is ParsedDocument.StructuredTextDocument -> {
+                        StructuredDocReaderPane(
+                            doc = doc,
+                            surface = surface,
+                            canvasTheme = state.readerCanvasTheme,
+                            fontSizeSp = state.fontSizeSp,
+                            searchQuery = inDocQuery,
+                            webController = webController,
+                            onSearchMatches = { cur, total ->
+                                webSearchCurrent = cur
+                                webSearchTotal = total
+                            },
+                            hasStatusBarInset = hasStatusBarInset,
+                            chromeVisible = showChrome,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.WebHtmlDocument -> {
+                        WebHtmlReaderPane(
+                            doc = doc,
+                            surface = surface,
+                            canvasTheme = state.readerCanvasTheme,
+                            fontSizeSp = state.fontSizeSp,
+                            searchQuery = inDocQuery,
+                            webController = webController,
+                            onSearchMatches = { cur, total ->
+                                webSearchCurrent = cur
+                                webSearchTotal = total
+                            },
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    doc is ParsedDocument.EpubDocument -> {
+                        EpubReaderPane(
+                            doc = doc,
+                            initialChapterIndex = entry?.lastPageOrSlide ?: 0,
+                            jumpToChapterRequest = jumpToEpubChapterRequest,
+                            onJumpHandled = { jumpToEpubChapterRequest = null },
+                            onChapterChanged = { chIdx ->
+                                currentEpubChapterIndex = chIdx
+                                onProgressChange(chIdx, doc.chapters.size)
+                            },
+                            surface = surface,
+                            canvasTheme = state.readerCanvasTheme,
+                            fontSizeSp = state.fontSizeSp,
+                            searchQuery = inDocQuery,
+                            webController = webController,
+                            onSearchMatches = { cur, total ->
+                                webSearchCurrent = cur
+                                webSearchTotal = total
+                            },
+                            chromeVisible = showChrome,
+                            onToggleChrome = toggleChrome,
+                            onScrollDirection = onScrollDirection,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
                 // Auto-hiding format-colored TopAppBar overlay
@@ -453,7 +532,10 @@ fun ReaderScreen(
                                     if (doc is ParsedDocument.PdfHandle ||
                                         doc is ParsedDocument.WordDocument ||
                                         doc is ParsedDocument.SpreadsheetDocument ||
-                                        doc is ParsedDocument.PlainTextDocument
+                                        doc is ParsedDocument.PlainTextDocument ||
+                                        doc is ParsedDocument.StructuredTextDocument ||
+                                        doc is ParsedDocument.WebHtmlDocument ||
+                                        doc is ParsedDocument.EpubDocument
                                     ) {
                                         IconButton(
                                             onClick = { showSearchBar = !showSearchBar },
@@ -522,7 +604,12 @@ fun ReaderScreen(
                                             modifier = Modifier.defaultMinSize(minHeight = 46.dp),
                                             shape = RoundedCornerShape(12.dp)
                                         ) { Icon(Icons.Outlined.Search, contentDescription = null) }
-                                    } else if ((doc is ParsedDocument.WordDocument || doc is ParsedDocument.SpreadsheetDocument) && inDocQuery.isNotBlank()) {
+                                    } else if ((doc is ParsedDocument.WordDocument ||
+                                            doc is ParsedDocument.SpreadsheetDocument ||
+                                            doc is ParsedDocument.StructuredTextDocument ||
+                                            doc is ParsedDocument.WebHtmlDocument ||
+                                            doc is ParsedDocument.EpubDocument) && inDocQuery.isNotBlank()
+                                    ) {
                                         Text(
                                             text = "$webSearchCurrent/$webSearchTotal",
                                             color = palette.textSecondary,

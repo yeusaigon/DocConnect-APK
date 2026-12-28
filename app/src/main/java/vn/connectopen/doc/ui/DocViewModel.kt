@@ -1180,6 +1180,11 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
             DocFormat.CSV -> "text/csv"
             DocFormat.PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             DocFormat.MARKDOWN -> "text/markdown"
+            DocFormat.XML -> "application/xml"
+            DocFormat.JSON -> "application/json"
+            DocFormat.HTML -> "text/html"
+            DocFormat.EPUB -> "application/epub+zip"
+            DocFormat.EMAIL -> "message/rfc822"
             else -> "text/plain"
         }
         launchShareIntent(cached, mime)
@@ -1403,6 +1408,11 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     DocFormat.CSV -> "text/csv"
                     DocFormat.PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
                     DocFormat.MARKDOWN -> "text/markdown"
+                    DocFormat.XML -> "application/xml"
+                    DocFormat.JSON -> "application/json"
+                    DocFormat.HTML -> "text/html"
+                    DocFormat.EPUB -> "application/epub+zip"
+                    DocFormat.EMAIL -> "message/rfc822"
                     else -> "*/*"
                 }
                 launchShareIntent(targetFile, mime)

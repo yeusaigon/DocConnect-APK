@@ -91,7 +91,15 @@ object TextNormalizeUtils {
             "csv", "tsv" -> return DocFormat.CSV
             "pptx", "pptm" -> return DocFormat.PPTX
             "md", "markdown" -> return DocFormat.MARKDOWN
-            "txt", "log", "json", "xml", "yaml", "yml" -> return DocFormat.TEXT
+            "xml", "xsd", "xsl", "rss", "atom", "gpx", "kml" -> return DocFormat.XML
+            "json", "geojson", "har" -> return DocFormat.JSON
+            "html", "htm", "xhtml", "mhtml", "mht" -> return DocFormat.HTML
+            "epub" -> return DocFormat.EPUB
+            "eml" -> return DocFormat.EMAIL
+            "yaml", "yml", "log", "sql", "ini", "conf", "cfg", "properties",
+            "toml", "env", "sh", "py", "js", "ts", "kt", "java", "css",
+            "c", "cpp", "h", "srt", "vtt", "ics", "vcf", "tex" -> return DocFormat.CODE
+            "txt" -> return DocFormat.TEXT
             "doc", "ppt" -> return DocFormat.LEGACY_OFFICE
         }
 
@@ -107,7 +115,14 @@ object TextNormalizeUtils {
             "text/csv", "text/comma-separated-values", "application/csv", "text/tab-separated-values" -> DocFormat.CSV
             "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> DocFormat.PPTX
             "text/markdown" -> DocFormat.MARKDOWN
-            "text/plain", "application/json", "text/xml", "application/xml" -> DocFormat.TEXT
+            "text/xml", "application/xml", "application/xhtml+xml" -> if (mime.contains("xhtml")) DocFormat.HTML else DocFormat.XML
+            "application/json", "text/json" -> DocFormat.JSON
+            "text/html", "multipart/related", "application/x-mimearchive" -> DocFormat.HTML
+            "application/epub+zip" -> DocFormat.EPUB
+            "message/rfc822" -> DocFormat.EMAIL
+            "text/calendar", "text/vcard", "text/x-vcard", "application/x-subrip", "text/vtt",
+            "text/x-yaml", "application/x-yaml", "text/x-sql", "text/css", "application/javascript" -> DocFormat.CODE
+            "text/plain" -> DocFormat.TEXT
             "application/msword", "application/vnd.ms-powerpoint" -> DocFormat.LEGACY_OFFICE
             else -> DocFormat.UNKNOWN
         }
@@ -124,6 +139,12 @@ object TextNormalizeUtils {
         LibraryFilter.SLIDES -> format == DocFormat.PPTX
         LibraryFilter.OTHER -> format == DocFormat.TEXT ||
             format == DocFormat.MARKDOWN ||
+            format == DocFormat.XML ||
+            format == DocFormat.JSON ||
+            format == DocFormat.HTML ||
+            format == DocFormat.EPUB ||
+            format == DocFormat.EMAIL ||
+            format == DocFormat.CODE ||
             format == DocFormat.LEGACY_OFFICE ||
             format == DocFormat.UNKNOWN
     }

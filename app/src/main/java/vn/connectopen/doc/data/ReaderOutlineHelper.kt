@@ -4,7 +4,8 @@ enum class ReaderOutlineKind {
     HEADING,
     PAGE,
     SLIDE,
-    SHEET
+    SHEET,
+    CHAPTER
 }
 
 data class ReaderOutlineEntry(
@@ -22,6 +23,7 @@ object ReaderOutlineHelper {
         is ParsedDocument.PdfHandle -> doc.pageCount > 1
         is ParsedDocument.PresentationDocument -> doc.slides.size > 1
         is ParsedDocument.SpreadsheetDocument -> doc.sheets.size > 1
+        is ParsedDocument.EpubDocument -> doc.chapters.size > 1
         else -> false
     }
 
@@ -31,8 +33,10 @@ object ReaderOutlineHelper {
         currentSlideIndex: Int = 0,
         activeSheetIndex: Int = 0,
         activeWordHeadingIndex: Int = -1,
+        currentEpubChapterIndex: Int = 0,
         pageLabelFormatter: (Int) -> String = { pageNum -> "Trang $pageNum" },
-        slideFallbackFormatter: (Int) -> String = { slideNum -> "Slide $slideNum" }
+        slideFallbackFormatter: (Int) -> String = { slideNum -> "Slide $slideNum" },
+        chapterFallbackFormatter: (Int) -> String = { chNum -> "Chương $chNum" }
     ): List<ReaderOutlineEntry> = when (doc) {
         is ParsedDocument.WordDocument -> {
             doc.outline.mapIndexed { idx, heading ->
@@ -93,6 +97,27 @@ object ReaderOutlineHelper {
                         level = 1,
                         targetIndex = idx,
                         isActive = idx == activeSheetIndex
+                    )
+                }
+            }
+        }
+        is ParsedDocument.EpubDocument -> {
+            if (doc.chapters.size <= 1) {
+                emptyList()
+            } else {
+                doc.chapters.mapIndexed { idx, chapter ->
+                    val rawTitle = chapter.title.trim()
+                    val display = if (rawTitle.isNotEmpty()) {
+                        "${idx + 1}. $rawTitle"
+                    } else {
+                        chapterFallbackFormatter(idx + 1)
+                    }
+                    ReaderOutlineEntry(
+                        kind = ReaderOutlineKind.CHAPTER,
+                        label = display,
+                        level = 1,
+                        targetIndex = idx,
+                        isActive = idx == currentEpubChapterIndex
                     )
                 }
             }

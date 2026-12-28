@@ -199,6 +199,42 @@ object WebViewPdfExporter {
                 isLandscape = false
             )
         }
+        is ParsedDocument.StructuredTextDocument -> {
+            VectorPrintPayload.InlineHtml(
+                html = RichStructuredHtmlRenderer.renderStructuredHtml(
+                    doc = doc,
+                    darkCanvas = false,
+                    sepiaCanvas = false,
+                    printMode = true
+                ),
+                baseCssWidth = 794,
+                baseCssHeight = 1123,
+                isLandscape = false
+            )
+        }
+        is ParsedDocument.WebHtmlDocument -> {
+            VectorPrintPayload.InlineHtml(
+                html = RichStructuredHtmlRenderer.renderWebHtml(
+                    doc = doc,
+                    darkCanvas = false,
+                    sepiaCanvas = false,
+                    printMode = true
+                ),
+                baseCssWidth = 794,
+                baseCssHeight = 1123,
+                isLandscape = false,
+                mediaBytes = doc.media
+            )
+        }
+        is ParsedDocument.EpubDocument -> {
+            VectorPrintPayload.InlineHtml(
+                html = RichStructuredHtmlRenderer.renderEpubPrintHtml(doc),
+                baseCssWidth = 794,
+                baseCssHeight = 1123,
+                isLandscape = false,
+                mediaBytes = doc.media
+            )
+        }
         is ParsedDocument.LegacyOfficeDocument -> {
             VectorPrintPayload.InlineHtml(
                 html = renderPlainTextPrintHtml(doc.title, doc.extractedLines, isMarkdown = false),

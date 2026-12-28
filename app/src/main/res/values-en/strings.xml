@@ -313,4 +313,12 @@
     <string name="download_update">Download</string>
     <string name="skip_update">Skip</string>
     <string name="update_check_failed">Unable to check updates (%1$s)</string>
+
+    <!-- Package 2 Structured / Web / EPUB Reader -->
+    <string name="structured_view_table">Readable</string>
+    <string name="structured_view_code">Source</string>
+    <string name="epub_prev_chapter">Prev</string>
+    <string name="epub_next_chapter">Next</string>
+    <string name="epub_chapter_counter">Ch. %1$d/%2$d</string>
+    <string name="epub_chapter_fallback">Chapter %1$d</string>
 </resources>

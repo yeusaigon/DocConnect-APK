@@ -12,6 +12,12 @@ enum class DocFormat(val badge: String) {
     PPTX("PPTX"),
     TEXT("TXT"),
     MARKDOWN("MD"),
+    XML("XML"),
+    JSON("JSON"),
+    HTML("HTML"),
+    EPUB("EPUB"),
+    EMAIL("EML"),
+    CODE("CODE"),
     LEGACY_OFFICE("97-03"),
     UNKNOWN("FILE")
 }
@@ -158,7 +164,53 @@ sealed interface ParsedDocument {
     ) : ParsedDocument {
         override val format: DocFormat = DocFormat.LEGACY_OFFICE
     }
+
+    data class StructuredTextDocument(
+        override val title: String,
+        override val format: DocFormat,
+        override val sizeBytes: Long,
+        val extensionLabel: String,
+        val summaryTitle: String? = null,
+        val summaryBadges: List<Pair<String, String>> = emptyList(),
+        val rows: List<StructuredFieldRow> = emptyList(),
+        val prettySource: String = "",
+        val plainTextLines: List<String> = emptyList(),
+        val supportsDualView: Boolean = true
+    ) : ParsedDocument
+
+    data class WebHtmlDocument(
+        override val title: String,
+        override val format: DocFormat,
+        override val sizeBytes: Long,
+        val htmlBody: String,
+        val media: Map<String, ByteArray> = emptyMap(),
+        val plainTextLines: List<String> = emptyList(),
+        val headers: List<Pair<String, String>> = emptyList()
+    ) : ParsedDocument
+
+    data class EpubDocument(
+        override val title: String,
+        override val sizeBytes: Long,
+        val author: String = "",
+        val chapters: List<EpubChapter>,
+        val media: Map<String, ByteArray> = emptyMap()
+    ) : ParsedDocument {
+        override val format: DocFormat = DocFormat.EPUB
+    }
 }
+
+data class StructuredFieldRow(
+    val key: String,
+    val value: String,
+    val depth: Int = 0,
+    val isSection: Boolean = false
+)
+
+data class EpubChapter(
+    val title: String,
+    val htmlBody: String,
+    val plainText: String
+)
 
 data class WordRun(
     val text: String,

@@ -229,8 +229,19 @@ private val SUPPORTED_DOC_MIMES = arrayOf(
     "application/vnd.oasis.opendocument.spreadsheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/vnd.ms-powerpoint",
+    "application/xml",
+    "text/xml",
+    "application/json",
+    "text/html",
+    "application/xhtml+xml",
+    "application/epub+zip",
+    "message/rfc822",
+    "text/calendar",
+    "text/vcard",
+    "text/x-vcard",
     "text/*",
-    "application/csv"
+    "application/csv",
+    "application/octet-stream"
 )
 
 private val FONT_IMPORT_MIMES = arrayOf(

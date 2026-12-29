@@ -236,7 +236,7 @@ fun LibraryScreen(
                                     border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.25f))
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.library_active_filter_chip, activeFilterLabel, filteredDocs.size),
+                                        text = stringResource(R.string.library_active_filter_chip, filteredDocs.size),
                                         color = palette.brandCobalt,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -682,6 +682,7 @@ private fun FolderGroupCard(
                                         DocumentRowCard(
                                             doc = doc,
                                             isSelected = activeDocId == doc.id,
+                                            hideFolderLabel = true,
                                             onClick = { onSelectDoc(doc) },
                                             onTogglePin = { onTogglePin(doc) },
                                             onShare = { onShareDoc(doc) },
@@ -700,6 +701,7 @@ private fun FolderGroupCard(
                                 DocumentRowCard(
                                     doc = doc,
                                     isSelected = activeDocId == doc.id,
+                                    hideFolderLabel = true,
                                     onClick = { onSelectDoc(doc) },
                                     onTogglePin = { onTogglePin(doc) },
                                     onShare = { onShareDoc(doc) },
@@ -720,6 +722,7 @@ private fun FolderGroupCard(
 private fun DocumentRowCard(
     doc: RecentDocEntry,
     isSelected: Boolean,
+    hideFolderLabel: Boolean = false,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onShare: () -> Unit,
@@ -743,7 +746,7 @@ private fun DocumentRowCard(
         else -> ""
     }
     val metaParts = listOfNotNull(
-        doc.sourceLabel.takeIf { it.isNotBlank() },
+        if (hideFolderLabel) null else doc.sourceLabel.takeIf { it.isNotBlank() },
         TextNormalizeUtils.formatFileSize(doc.sizeBytes),
         progressLabel.takeIf { it.isNotBlank() },
         dateText.takeIf { it.isNotBlank() }

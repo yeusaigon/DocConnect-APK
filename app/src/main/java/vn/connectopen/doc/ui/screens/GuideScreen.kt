@@ -52,7 +52,9 @@ private enum class GestureIllustrationKind {
     TAP_FULLSCREEN,
     PINCH_ZOOM,
     DOUBLE_TAP_SWIPE,
-    TOP_OUTLINE_MENU
+    TOP_OUTLINE_MENU,
+    READING_POINTER,
+    TTS_KARAOKE
 }
 
 @Composable
@@ -125,6 +127,28 @@ fun GuideScreen(
                         subtitle = stringResource(R.string.gesture_4_desc),
                         accent = palette.badgeOther,
                         stageTint = palette.badgeOtherBg.copy(alpha = 0.85f),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    VisualGestureCard(
+                        kind = GestureIllustrationKind.READING_POINTER,
+                        title = stringResource(R.string.gesture_5_title),
+                        subtitle = stringResource(R.string.gesture_5_desc),
+                        accent = Color(0xFF0284C7),
+                        stageTint = Color(0xFFE0F2FE).copy(alpha = if (palette.isDark) 0.14f else 0.9f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    VisualGestureCard(
+                        kind = GestureIllustrationKind.TTS_KARAOKE,
+                        title = stringResource(R.string.gesture_6_title),
+                        subtitle = stringResource(R.string.gesture_6_desc),
+                        accent = Color(0xFF059669),
+                        stageTint = Color(0xFFD1FAE5).copy(alpha = if (palette.isDark) 0.14f else 0.9f),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -470,6 +494,87 @@ private fun VisualGestureCard(
                                 )
                                 drawLine(accent.copy(alpha = 0.65f), Offset(left + 16f, drTop + drH * 0.38f), Offset(left + drW * 0.82f, drTop + drH * 0.38f), 4.5f, StrokeCap.Round)
                                 drawLine(lineTint, Offset(left + 16f, drTop + drH * 0.68f), Offset(left + drW * 0.66f, drTop + drH * 0.68f), 4f, StrokeCap.Round)
+                            }
+                        }
+                        GestureIllustrationKind.READING_POINTER -> {
+                            Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+                                val docW = size.width * 0.78f
+                                val docH = size.height * 0.86f
+                                val left = (size.width - docW) / 2f
+                                val top = (size.height - docH) / 2f
+                                drawRoundRect(
+                                    color = cardSurface,
+                                    topLeft = Offset(left, top),
+                                    size = Size(docW, docH),
+                                    cornerRadius = CornerRadius(16f, 16f)
+                                )
+                                drawRoundRect(
+                                    color = accent.copy(alpha = 0.45f),
+                                    topLeft = Offset(left, top),
+                                    size = Size(docW, docH),
+                                    cornerRadius = CornerRadius(16f, 16f),
+                                    style = Stroke(width = 2.5f)
+                                )
+                                // Active focal wash + Caret bar + glowing bead
+                                val lineY = top + docH * 0.48f
+                                drawRoundRect(
+                                    color = accent.copy(alpha = 0.16f),
+                                    topLeft = Offset(left + 6f, lineY - 11f),
+                                    size = Size(docW - 12f, 22f),
+                                    cornerRadius = CornerRadius(6f, 6f)
+                                )
+                                drawLine(lineTint, Offset(left + 16f, top + docH * 0.26f), Offset(left + docW * 0.82f, top + docH * 0.26f), 4f, StrokeCap.Round)
+                                drawLine(accent.copy(alpha = 0.85f), Offset(left + 16f, lineY), Offset(left + docW * 0.78f, lineY), 4.5f, StrokeCap.Round)
+                                drawLine(lineTint, Offset(left + 16f, top + docH * 0.72f), Offset(left + docW * 0.68f, top + docH * 0.72f), 4f, StrokeCap.Round)
+                                val cx = left + docW * 0.44f
+                                drawLine(accent, Offset(cx, lineY - 12f), Offset(cx, lineY + 12f), 4.5f, StrokeCap.Round)
+                                drawCircle(Color(0xFF06ACFF), radius = 6.5f, center = Offset(cx, lineY - 16f))
+                            }
+                        }
+                        GestureIllustrationKind.TTS_KARAOKE -> {
+                            Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+                                val cardW = size.width * 0.82f
+                                val cardH = size.height * 0.84f
+                                val left = (size.width - cardW) / 2f
+                                val top = (size.height - cardH) / 2f
+                                drawRoundRect(
+                                    color = cardSurface,
+                                    topLeft = Offset(left, top),
+                                    size = Size(cardW, cardH),
+                                    cornerRadius = CornerRadius(16f, 16f)
+                                )
+                                drawRoundRect(
+                                    color = accent.copy(alpha = 0.45f),
+                                    topLeft = Offset(left, top),
+                                    size = Size(cardW, cardH),
+                                    cornerRadius = CornerRadius(16f, 16f),
+                                    style = Stroke(width = 2.5f)
+                                )
+                                // Yellow Karaoke word pill + sentence bar
+                                val r1 = top + cardH * 0.28f
+                                drawLine(lineTint, Offset(left + 14f, r1), Offset(left + cardW * 0.36f, r1), 5f, StrokeCap.Round)
+                                drawRoundRect(
+                                    color = Color(0xFFFDE047),
+                                    topLeft = Offset(left + cardW * 0.41f, r1 - 8f),
+                                    size = Size(cardW * 0.28f, 16f),
+                                    cornerRadius = CornerRadius(6f, 6f)
+                                )
+                                drawLine(lineTint, Offset(left + cardW * 0.74f, r1), Offset(left + cardW - 14f, r1), 5f, StrokeCap.Round)
+                                // Bottom dark floating dock bar
+                                val dockH = cardH * 0.32f
+                                val dockTop = top + cardH * 0.56f
+                                drawRoundRect(
+                                    color = Color(0xFF0F172A),
+                                    topLeft = Offset(left + 10f, dockTop),
+                                    size = Size(cardW - 20f, dockH),
+                                    cornerRadius = CornerRadius(10f, 10f)
+                                )
+                                drawCircle(accent, radius = dockH * 0.30f, center = Offset(left + cardW * 0.26f, dockTop + dockH / 2f))
+                                listOf(0.45f, 0.55f, 0.65f, 0.75f).forEachIndexed { i, xf ->
+                                    val bh = if (i % 2 == 0) dockH * 0.44f else dockH * 0.28f
+                                    val bx = left + cardW * xf
+                                    drawLine(Color(0xFF38BDF8), Offset(bx, dockTop + (dockH - bh) / 2f), Offset(bx, dockTop + (dockH + bh) / 2f), 4f, StrokeCap.Round)
+                                }
                             }
                         }
                     }

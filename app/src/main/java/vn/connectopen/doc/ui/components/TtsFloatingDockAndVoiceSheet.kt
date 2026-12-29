@@ -39,8 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -354,12 +352,10 @@ fun SystemVoicePickerSheet(
     selectedEnVoiceName: String,
     selectedDefaultVoiceName: String,
     previewingVoiceName: String?,
-    speechRate: Float,
     onDismiss: () -> Unit,
     onAutoDetectChange: (Boolean) -> Unit,
     onSelectVoice: (SystemVoiceOption) -> Unit,
-    onPreviewVoice: (SystemVoiceOption) -> Unit,
-    onSpeechRateChange: (Float) -> Unit
+    onPreviewVoice: (SystemVoiceOption) -> Unit
 ) {
     val palette = LocalBrandPalette.current
     val context = LocalContext.current
@@ -449,7 +445,7 @@ fun SystemVoicePickerSheet(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 290.dp),
+                        .heightIn(max = 340.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (viVoices.isNotEmpty()) {
@@ -527,32 +523,6 @@ fun SystemVoicePickerSheet(
                             )
                         }
                     }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = palette.surface,
-                border = BorderStroke(1.dp, palette.surfaceStroke)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.tts_default_rate), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(String.format(Locale.US, "%.2fx", speechRate), color = palette.brandCobalt, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Slider(
-                        value = speechRate,
-                        onValueChange = onSpeechRateChange,
-                        valueRange = 0.75f..1.75f,
-                        steps = 3,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.brandCobalt,
-                            activeTrackColor = palette.brandCobalt
-                        )
-                    )
                 }
             }
 

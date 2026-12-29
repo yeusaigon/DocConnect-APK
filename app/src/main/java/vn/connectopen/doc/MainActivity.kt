@@ -41,8 +41,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
@@ -653,7 +655,7 @@ private fun DocConnectAppShell(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.CreateNewFolder,
+                                    imageVector = Icons.AutoMirrored.Outlined.NoteAdd,
                                     contentDescription = stringResource(R.string.open_file),
                                     tint = Color.White,
                                     modifier = Modifier.size(22.dp)
@@ -809,7 +811,6 @@ private fun DocConnectAppShell(
                             onProtectPdfClick = { protectPdfLauncher.launch(arrayOf("application/pdf")) },
                             onUnlockPdfClick = { unlockPdfLauncher.launch(arrayOf("application/pdf")) },
                             onExtractOfficeImagesClick = { extractMediaLauncher.launch(OFFICE_MEDIA_MIMES) },
-                            onOpenForTtsClick = { openDocLauncher.launch(SUPPORTED_DOC_MIMES) },
                             onExecuteSplit = viewModel::executeSplitPdf,
                             onDismissSplit = viewModel::dismissSplitDialog,
                             onExecuteRotate = viewModel::executeRotatePdf,
@@ -1203,7 +1204,7 @@ private fun DocDrawerContent(
         DrawerRowItem(Icons.Outlined.TableView, stringResource(R.string.filter_excel), "$excelCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.EXCEL) { onSelectFilter(LibraryFilter.EXCEL) }
         DrawerRowItem(Icons.Outlined.Slideshow, stringResource(R.string.filter_slides), "$slideCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.SLIDES) { onSelectFilter(LibraryFilter.SLIDES) }
         if (otherCount > 0) {
-            DrawerRowItem(Icons.Outlined.Description, stringResource(R.string.filter_other), "$otherCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.OTHER) { onSelectFilter(LibraryFilter.OTHER) }
+            DrawerRowItem(Icons.Outlined.Category, stringResource(R.string.filter_other), "$otherCount", state.selectedTab == MainTab.LIBRARY && !state.pinnedOnly && state.selectedFilter == LibraryFilter.OTHER) { onSelectFilter(LibraryFilter.OTHER) }
         }
 
         HorizontalDivider(color = palette.dividerSep, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))

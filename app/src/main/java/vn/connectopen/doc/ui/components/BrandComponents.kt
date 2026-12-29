@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -271,62 +273,16 @@ fun ConciseBanner(
 }
 
 /**
- * Connect Open Standard: Community Manifesto Card.
+ * Unified Brand, Commitment, Cache & Update Footer Card (zero duplicate "Doc Connect" blocks).
  */
 @Composable
-fun CommunityManifestoCard(modifier: Modifier = Modifier) {
-    val palette = LocalBrandPalette.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = palette.brandContainer,
-        border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.25f))
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.brandCobalt),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.VerifiedUser,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.manifesto_title),
-                    color = palette.onBrandContainer,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = stringResource(R.string.manifesto_commitment),
-                    color = palette.brandCobalt,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-/**
- * Connect Open Standard: 2-line · 1-action-button Author & Update Card.
- */
-@Composable
-fun AuthorAndUpdateCard(
+fun BrandFooterAndStorageCard(
+    cacheFileCount: Int,
+    cacheSummaryText: String,
     latestFoundTag: String?,
     isChecking: Boolean,
-    onActionClick: () -> Unit,
+    onClearCache: () -> Unit,
+    onCheckUpdates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
@@ -336,90 +292,153 @@ fun AuthorAndUpdateCard(
         color = palette.surfaceLowest,
         border = BorderStroke(1.dp, palette.surfaceStroke)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            DocConnectLogoImage(size = 42.dp, cornerRadius = 11.dp)
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.brandContainer.copy(alpha = 0.55f))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                DocConnectLogoImage(size = 42.dp, cornerRadius = 11.dp)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            color = palette.textPrimary,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = palette.brandCobalt.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                color = palette.brandCobalt,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.VerifiedUser,
+                            contentDescription = null,
+                            tint = palette.brandCobalt,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.manifesto_commitment),
+                            color = palette.brandCobalt,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.app_name),
-                        color = palette.textPrimary,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = "${stringResource(R.string.author_name)} · ${BuildConfig.BUILD_DATE}",
+                        color = palette.textSecondary,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = palette.brandContainer
+                }
+
+                if (latestFoundTag != null) {
+                    Button(
+                        onClick = onCheckUpdates,
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.brandCobalt,
+                            contentColor = Color.White
+                        )
                     ) {
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
-                            color = palette.brandCobalt,
-                            fontSize = 11.sp,
+                            text = stringResource(R.string.update_button_tag, latestFoundTag),
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            maxLines = 1
+                        )
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = onCheckUpdates,
+                        enabled = !isChecking,
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = palette.brandCobalt,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = if (isChecking) stringResource(R.string.checking_updates)
+                            else stringResource(R.string.check_button),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }
                 }
-                Text(
-                    text = "${stringResource(R.string.author_name)} · ${BuildConfig.BUILD_DATE}",
-                    color = palette.textSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
 
-            if (latestFoundTag != null) {
-                Button(
-                    onClick = onActionClick,
-                    modifier = Modifier.defaultMinSize(minHeight = 42.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.brandCobalt,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_button_tag, latestFoundTag),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-            } else {
+            HorizontalDivider(color = palette.dividerSep)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = cacheSummaryText,
+                    color = palette.textSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
                 FilledTonalButton(
-                    onClick = onActionClick,
-                    enabled = !isChecking,
-                    modifier = Modifier.defaultMinSize(minHeight = 42.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    onClick = onClearCache,
+                    enabled = cacheFileCount > 0,
+                    modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = palette.brandCobalt,
-                        contentColor = Color.White
+                        containerColor = palette.tonalButtonBg,
+                        contentColor = palette.textPrimary
                     )
                 ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CleaningServices,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Text(
-                        text = if (isChecking) stringResource(R.string.checking_updates)
-                        else stringResource(R.string.check_button),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        text = stringResource(R.string.clear_cache_short),
+                        modifier = Modifier.padding(start = 5.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

@@ -22,16 +22,14 @@ import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.MergeType
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Compress
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.PermMedia
 import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.AlertDialog
@@ -92,7 +90,6 @@ fun ToolsHubScreen(
     onProtectPdfClick: () -> Unit,
     onUnlockPdfClick: () -> Unit,
     onExtractOfficeImagesClick: () -> Unit,
-    onOpenForTtsClick: () -> Unit,
     onExecuteSplit: (String) -> Unit,
     onDismissSplit: () -> Unit,
     onExecuteRotate: (Int) -> Unit,
@@ -117,7 +114,8 @@ fun ToolsHubScreen(
         ToolTileSpec(Icons.Outlined.PictureAsPdf, R.string.t_office_pdf, Color(0xFF3B82F6), Color(0xFF1D4ED8), onOfficePdfPrintClick),
         ToolTileSpec(Icons.Outlined.Collections, R.string.t_pdf_png, Color(0xFFFB7185), Color(0xFFE11D48), onPdfOpenForPngClick),
         ToolTileSpec(Icons.Outlined.TextFields, R.string.t_pdf_txt, Color(0xFF8B5CF6), Color(0xFF6D28D9), onPdfToTxtClick),
-        ToolTileSpec(Icons.Outlined.TableView, R.string.t_xls_csv, Color(0xFF10B981), Color(0xFF059669), onExcelToCsvClick)
+        ToolTileSpec(Icons.Outlined.TableView, R.string.t_xls_csv, Color(0xFF10B981), Color(0xFF059669), onExcelToCsvClick),
+        ToolTileSpec(Icons.Outlined.PermMedia, R.string.t_extract_media, Color(0xFF7C3AED), Color(0xFF5B21B6), onExtractOfficeImagesClick)
     )
 
     val pdfProTools = listOf(
@@ -129,11 +127,6 @@ fun ToolsHubScreen(
         ToolTileSpec(Icons.Outlined.Compress, R.string.t_compress_pdf, Color(0xFF10B981), Color(0xFF047857), onCompressPdfClick),
         ToolTileSpec(Icons.Outlined.Lock, R.string.t_protect_pdf, Color(0xFFF59E0B), Color(0xFFD97706), onProtectPdfClick),
         ToolTileSpec(Icons.Outlined.LockOpen, R.string.t_unlock_pdf, Color(0xFF22C55E), Color(0xFF15803D), onUnlockPdfClick)
-    )
-
-    val utilityTools = listOf(
-        ToolTileSpec(Icons.Outlined.Collections, R.string.t_extract_media, Color(0xFF8B5CF6), Color(0xFF5B21B6), onExtractOfficeImagesClick),
-        ToolTileSpec(Icons.AutoMirrored.Outlined.VolumeUp, R.string.t_tts, Color(0xFF0172FC), Color(0xFF002CCB), onOpenForTtsClick)
     )
 
     Column(
@@ -163,14 +156,6 @@ fun ToolsHubScreen(
                     title = stringResource(R.string.tools_group_pdf),
                     accent = palette.badgePdf,
                     tools = pdfProTools,
-                    columns = cols
-                )
-            }
-            item(key = "sec_util") {
-                ToolGroupSection(
-                    title = stringResource(R.string.tools_group_util),
-                    accent = palette.badgeExcel,
-                    tools = utilityTools,
                     columns = cols
                 )
             }

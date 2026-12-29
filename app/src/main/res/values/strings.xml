@@ -1,29 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Doc Connect</string>
-    <string name="app_tagline">Sạch · Offline · 0 Quảng cáo</string>
-    <string name="app_tagline_full">Đọc PDF &amp; Office siêu nhẹ, chuyển đổi &amp; chia sẻ tức thì</string>
     <string name="author_name">Phan Minh Trí</string>
-
-    <!-- Navigation (4 clean tabs) -->
-    <string name="nav_library">Thư viện</string>
     <string name="nav_tools">Công cụ</string>
     <string name="nav_guide">Hướng dẫn</string>
     <string name="nav_settings">Cài đặt</string>
     <string name="nav_menu">Mở menu</string>
     <string name="nav_pinned">Đã ghim</string>
-    <string name="drawer_section_library">Tài liệu</string>
-    <string name="drawer_section_formats">Phân loại nhanh</string>
-    <string name="drawer_section_sources">Nguồn dữ liệu</string>
-    <string name="drawer_section_tools">Tiện ích &amp; Hệ thống</string>
     <string name="source_full_device_on">✓ Đang quét toàn máy</string>
     <string name="source_folder_count">%1$d thư mục đã chọn</string>
     <string name="source_none">Chưa cấp quyền quét</string>
-
-    <!-- Full Device Scan & Quick Folders -->
     <string name="scan_all_device_cta">Quét toàn bộ tài liệu trong máy</string>
     <string name="scan_all_device_short">Quét toàn máy</string>
-    <string name="scan_all_device_desc">Cấp quyền 1 lần để tự động tìm toàn bộ PDF, Word, Excel, Slide trong Download, Documents, Zalo, Telegram.</string>
     <string name="quick_folder_download">Quét thư mục Download</string>
     <string name="quick_folder_documents">Quét thư mục Documents</string>
     <string name="quick_folder_other">Thêm thư mục khác</string>
@@ -36,16 +24,12 @@
     <string name="jump_page_hint">Nhập số trang (1–%1$d)</string>
     <string name="jump_go">Đến</string>
     <string name="reader_menu_more">Menu đọc</string>
-    <string name="reader_fullscreen_hint">Chạm giữa trang để ẩn/hiện thanh công cụ</string>
     <string name="zoom_indicator_percent">%1$d%%</string>
     <string name="font_indicator_sp">%1$dsp</string>
-    <string name="swipe_or_pinch_hint">Vuốt ngang đổi slide · Chụm 2 ngón phóng to</string>
-    <string name="all_docs_count">Tất cả (%1$d)</string>
-    <string name="format_count_chip">%1$s (%2$d)</string>
     <string name="filter_pinned">Đã ghim</string>
     <string name="library_summary_docs">%1$d tệp</string>
     <string name="library_summary_folders_docs">%1$d thư mục · %2$d tệp</string>
-    <string name="library_active_filter_chip">%1$s (%2$d) ✕</string>
+    <string name="library_active_filter_chip">%1$d tệp · Bỏ lọc ✕</string>
     <string name="sort_short_date">Ngày</string>
     <string name="sort_short_name">Tên</string>
     <string name="sort_short_type">Loại</string>
@@ -61,15 +45,13 @@
     <string name="sort_menu_folder">Nhóm theo Thư mục</string>
     <string name="folder_unknown">Tệp lẻ khác</string>
     <string name="folder_files_count">%1$d tệp</string>
-    <string name="folder_tap_expand">Bấm để mở</string>
-    <string name="folder_tap_collapse">Đang mở · Bấm để thu gọn</string>
     <string name="folder_action_hide">Ẩn / Gỡ khỏi app</string>
     <string name="folder_action_delete_docs">Xóa tài liệu trong thư mục</string>
     <string name="folder_system_protected_hint">Thư mục hệ thống · Đã bảo vệ</string>
     <string name="action_delete_from_device">Xóa tệp khỏi máy</string>
     <string name="delete_confirm_title">Xóa vĩnh viễn khỏi máy?</string>
     <string name="delete_confirm_file_msg">Tệp \"%1$s\" sẽ bị xóa khỏi bộ nhớ thiết bị và không thể khôi phục.</string>
-    <string name="delete_confirm_folder_msg">Xóa %1$d tài liệu trong thư mục \"%2$s\" khỏi bộ nhớ thiết bị. Nếu chưa có quyền ghi, app sẽ mở cấp quyền ngay sau bước này.</string>
+    <string name="delete_confirm_folder_msg">Xóa %1$d tài liệu trong "%2$s" khỏi máy. Nếu cần, app sẽ xin quyền ghi ở bước tiếp theo.</string>
     <string name="delete_confirm_cta">Xóa</string>
     <string name="delete_success_banner">✓ Đã xóa %1$d tệp khỏi máy</string>
     <string name="delete_partial_banner">Đã xóa %1$d tệp (%2$d tệp không có quyền xóa)</string>
@@ -81,11 +63,8 @@
     <string name="word_mode_label">Bố cục</string>
     <string name="word_mode_a4">Trang A4</string>
     <string name="word_mode_mobile">Di động</string>
-
-    <!-- Redesigned Commercial Tools Hub (concise 2-3 word labels, zero fluff) -->
     <string name="tools_group_convert">Chuyển đổi</string>
     <string name="tools_group_pdf">Xử lý PDF</string>
-    <string name="tools_group_util">Tiện ích</string>
     <string name="t_img_pdf">Ảnh → PDF</string>
     <string name="t_office_pdf">Office → PDF / In</string>
     <string name="t_pdf_png">PDF → Ảnh</string>
@@ -106,17 +85,9 @@
     <string name="t_apply">Thực hiện</string>
     <string name="t_no_media_found">Tệp này không có ảnh nhúng.</string>
     <string name="t_media_extracted">✓ Đã trích %1$d ảnh (.zip)</string>
-
-    <!-- Onboarding & Folder Permission (No Login) -->
     <string name="no_login_badge">100% Offline · Không cần đăng nhập · 0 Quảng cáo</string>
-    <string name="onboarding_perm_title">Tự động liệt kê tài liệu trên máy</string>
-    <string name="onboarding_perm_desc">Chọn thư mục lưu file (Tải về, Tài liệu, Zalo) để ứng dụng quét, phân loại và đọc offline an toàn theo chuẩn Google Play.</string>
-    <string name="onboarding_privacy_note">Dữ liệu chỉ nằm trên máy bạn, không gửi ra ngoài.</string>
-    <string name="grant_folder_cta">Cấp quyền Thư mục Tài liệu</string>
     <string name="pick_single_file_cta">Hoặc chọn từng tệp ngay</string>
     <string name="skip_to_library">Vào thẳng Thư viện</string>
-
-    <!-- Library -->
     <string name="open_file">Mở tệp</string>
     <string name="refresh_folders">Quét lại thư mục</string>
     <string name="search_documents_hint">Tìm nhanh tên tài liệu...</string>
@@ -126,66 +97,31 @@
     <string name="filter_excel">Excel</string>
     <string name="filter_slides">Slide</string>
     <string name="filter_other">Khác</string>
-
     <string name="sync_summary_banner">✓ %1$d tệp từ %2$d thư mục · Đã lọc bản trùng</string>
-    <string name="library_count_banner">%1$d tệp offline · 0 Quảng cáo</string>
-    <string name="resume_kicker">ĐỌC TIẾP GẦN NHẤT</string>
-    <string name="resume_cta">Đọc tiếp →</string>
-    <string name="section_pinned">Đã ghim</string>
-    <string name="section_recent">Tài liệu trong thư viện</string>
-    <string name="locked_pdf_hint">Có mật khẩu bảo vệ</string>
-
     <string name="empty_library_title">Chưa có tài liệu nào</string>
-    <string name="empty_library_subtitle">Cấp quyền thư mục (Download, Documents, Zalo) để tự động liệt kê hoặc mở tệp lẻ ngay.</string>
     <string name="empty_search_title">Không tìm thấy tài liệu</string>
-    <string name="empty_search_subtitle">Thử từ khóa khác hoặc bấm vào thẻ Tất cả.</string>
     <string name="choose_file_cta">Chọn tệp từ thiết bị</string>
-
     <string name="action_pin">Ghim</string>
     <string name="action_unpin">Bỏ ghim</string>
     <string name="action_remove">Xóa khỏi danh sách</string>
-    <string name="progress_page_format">Trang %1$d / %2$d</string>
-    <string name="progress_slide_format">Slide %1$d / %2$d</string>
-    <string name="progress_sheets_format">%1$d bảng tính</string>
-
-    <!-- Tablet -->
-    <string name="tablet_workspace_subtitle">Tài liệu offline · Phím tắt (Ctrl+F, ←/→) · Không quảng cáo</string>
     <string name="tablet_select_prompt_title">Chọn tài liệu để đọc</string>
-    <string name="tablet_select_prompt_subtitle">Chạm một tài liệu bên trái hoặc bấm Mở tệp để bắt đầu đọc ngay.</string>
     <string name="expand_fullscreen">Đọc toàn màn hình</string>
-    <string name="quick_export_label">Xuất nhanh</string>
-
-    <!-- Reader -->
     <string name="back">Quay lại</string>
-    <string name="loading_document">Đang mở tài liệu...</string>
     <string name="error_open_document">Không thể đọc tệp này. Vui lòng kiểm tra lại định dạng hoặc quyền truy cập.</string>
     <string name="search_in_doc">Tìm trong tài liệu</string>
     <string name="search_in_doc_hint">Nhập từ khóa cần tìm...</string>
     <string name="search_prev">Kết quả trước</string>
     <string name="search_next">Kết quả tiếp</string>
     <string name="safe_mode_badge">An toàn</string>
-    <string name="pdf_search_hits_title">Tìm thấy ở %1$d trang:</string>
     <string name="pdf_search_page_chip">Trang %1$d</string>
-    <string name="reader_options">Tùy chỉnh hiển thị</string>
     <string name="outline_toc">Mục lục</string>
-    <string name="outline_items_count">%1$d mục</string>
-    <string name="no_outline_found">Tài liệu này chưa có tiêu đề mục lục.</string>
     <string name="page_label">Trang %1$d</string>
     <string name="page_counter">%1$d/%2$d</string>
-    <string name="fit_width_label">Khóa lề</string>
-    <string name="night_mode_short">Đêm</string>
-    <string name="zoom_reset">Đặt lại 100%</string>
-    <string name="gesture_hint_inline">Chạm đúp 2x · Chụm phóng to · Vuốt đổi trang</string>
-    <string name="hide_label">Ẩn</string>
-
-    <!-- Password PDF Dialog -->
     <string name="pdf_password_title">Mở khóa PDF có mật khẩu (Offline)</string>
     <string name="pdf_password_desc">Tệp %1$s được bảo vệ bằng mật khẩu. Mật khẩu chỉ giải mã tạm trên máy và không lưu lại.</string>
     <string name="pdf_password_hint">Nhập mật khẩu tệp PDF...</string>
     <string name="pdf_password_wrong">Mật khẩu chưa đúng, vui lòng thử lại.</string>
     <string name="unlock_and_read">Mở đọc</string>
-
-    <!-- Reader Canvas & Options -->
     <string name="canvas_theme_label">Nền trang đọc</string>
     <string name="canvas_follow_app">Theo app</string>
     <string name="canvas_paper">Giấy trắng</string>
@@ -195,72 +131,29 @@
     <string name="pdf_night_invert">Đảo màu PDF ban đêm</string>
     <string name="freeze_header_row">Cố định dòng đầu Excel</string>
     <string name="fit_width_default">Khóa lề ngang PDF</string>
-
-    <!-- Tools Hub (Full Open-Source Convert & Share) -->
     <string name="tools_title">Công cụ Chuyển đổi</string>
-    <string name="tool_office_img_pdf_title">Office / Ảnh → PDF</string>
-    <string name="tool_office_img_pdf_sub">DOCX, XLSX, PPTX, JPG/PNG sang PDF A4</string>
-    <string name="tool_merge_pdf_title">Gộp nhiều PDF</string>
-    <string name="tool_merge_pdf_sub">Chọn 2+ file PDF nối thành 1 tệp</string>
-    <string name="tool_split_pdf_title">Tách trang PDF</string>
-    <string name="tool_split_pdf_sub">Trích riêng dải trang (vd: 1-3, 5)</string>
-    <string name="tool_pdf_png_txt_title">PDF → PNG / TXT</string>
-    <string name="tool_pdf_png_txt_sub">Xuất ảnh trang sắc nét hoặc lấy chữ</string>
-    <string name="tool_excel_csv_title">Excel → CSV / PDF</string>
-    <string name="tool_excel_csv_sub">Xuất bảng UTF-8 mở chuẩn tiếng Việt</string>
-    <string name="tool_tts_print_title">Đọc TTS &amp; In A4</string>
-    <string name="tool_tts_print_sub">Nghe offline tiếng Việt hoặc In máy in</string>
-    <string name="oss_engine_footer">Lõi mã nguồn mở chuẩn Play: PdfRenderer · PDFBox-Android · docx-preview · SheetJS CE · OpenXML · Tinos/Carlito</string>
-
-    <string name="split_dialog_title">Tách trang PDF</string>
-    <string name="split_dialog_hint">Nhập trang hoặc khoảng trang (vd: 1-3 hoặc 2,4)</string>
     <string name="split_dialog_range_info">Tổng số trang của tệp: %1$d</string>
-    <string name="split_action">Tách &amp; Mở / Chia sẻ</string>
     <string name="invalid_page_range">Khoảng trang không hợp lệ.</string>
     <string name="pick_at_least_two_pdfs">Vui lòng chọn từ 2 tệp PDF trở lên để gộp.</string>
     <string name="pdf_locked_for_tool_error">Tệp PDF đang khóa mật khẩu — hãy mở đọc để gỡ khóa trước.</string>
     <string name="tool_done_banner">✓ Hoàn tất: %1$s</string>
-
-    <string name="choose_convert_mode_title">Chọn thao tác nhanh</string>
-    <string name="convert_images_to_pdf_option">Chọn ảnh (JPG / PNG) → PDF A4</string>
-    <string name="convert_office_to_pdf_option">Chọn tệp Office / Văn bản → PDF A4</string>
-    <string name="extract_pdf_txt_option">Trích xuất toàn bộ văn bản (.TXT)</string>
-    <string name="open_pdf_export_png_option">Mở trang PDF để xuất ảnh (.PNG)</string>
-    <string name="export_excel_csv_option">Chuyển bảng tính sang .CSV (UTF-8)</string>
-    <string name="export_excel_pdf_option">Chuyển bảng tính sang .PDF A4</string>
-    <string name="open_for_tts_option">Mở tài liệu để đọc thành tiếng (TTS)</string>
-    <string name="print_file_option">Chọn tệp để In không dây (A4)</string>
-
-    <!-- Convert / Share / Print / TTS -->
     <string name="convert_and_share">Chuyển đổi &amp; Chia sẻ</string>
-    <string name="share_original">Chia sẻ tệp gốc</string>
     <string name="export_to_txt">Xuất văn bản (.txt)</string>
     <string name="export_sheet_csv">Xuất bảng hiện tại (.csv)</string>
     <string name="export_pdf_page_png">Xuất trang hiện tại dạng ảnh (.png)</string>
-    <string name="converting_status">Đang xử lý tệp...</string>
     <string name="export_error">Không thể xử lý tệp này.</string>
-    <string name="tts_read_aloud">Đọc thành tiếng</string>
     <string name="tts_stop">Dừng đọc</string>
-    <string name="tts_speed_label">Tốc độ đọc</string>
-    <string name="tts_playing_banner">Đang đọc thành tiếng · Chạm nút loa để dừng</string>
-
-    <!-- Spreadsheet / Presentation / Legacy -->
     <string name="cell_detail_title">Nội dung ô %1$s</string>
     <string name="copy_text">Sao chép</string>
-    <string name="copied_toast">✓ Đã sao chép nội dung</string>
     <string name="close">Đóng</string>
-    <string name="slide_mode_pager">Từng slide</string>
-    <string name="slide_mode_list">Cuộn dọc</string>
     <string name="speaker_notes">Ghi chú diễn giả</string>
     <string name="prev_slide">Trước</string>
     <string name="next_slide">Tiếp</string>
     <string name="legacy_notice_title">Định dạng Office cũ (97–2003)</string>
-    <string name="legacy_notice_body">Tệp %1$s dùng định dạng nhị phân đời cũ. Dưới đây là văn bản thô trích xuất nhanh; nên lưu sang .docx / .xlsx / .pptx hoặc .pdf để giữ đủ bố cục.</string>
+    <string name="legacy_notice_body">%1$s dùng định dạng Office 97–2003 cũ nên chỉ trích văn bản thô; hãy lưu sang .docx/.xlsx/.pptx hoặc .pdf để giữ đủ bố cục.</string>
     <string name="empty_doc_content">Tài liệu không có nội dung văn bản hiển thị.</string>
-
-    <!-- Guide Tab (4 Visual Gesture Illustrations + Folders) -->
     <string name="guide_title">Hướng dẫn</string>
-    <string name="guide_gestures_section">4 Cử chỉ đọc nhanh</string>
+    <string name="guide_gestures_section">6 Cử chỉ &amp; Tính năng đọc</string>
     <string name="gesture_1_title">Chạm giữa màn</string>
     <string name="gesture_1_desc">Toàn màn hình</string>
     <string name="gesture_2_title">Chụm 2 ngón</string>
@@ -269,43 +162,28 @@
     <string name="gesture_3_desc">Zoom · Đổi slide</string>
     <string name="gesture_4_title">Mục lục &amp; Menu ⋮</string>
     <string name="gesture_4_desc">Nhảy trang · PDF · TTS</string>
-
     <string name="authorized_folders_section">Thư mục đã cấp quyền (%1$d)</string>
     <string name="add_folder_button">+ Thêm thư mục</string>
     <string name="no_folder_granted">Chưa chọn thư mục</string>
     <string name="remove_folder">Gỡ thư mục</string>
-
-    <!-- Settings -->
-    <string name="settings_appearance">Giao diện &amp; Màu sắc</string>
     <string name="theme_system">Hệ thống</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối OLED</string>
     <string name="brand_color_label">Bảng màu</string>
-    <string name="color_brand_cobalt">Doc Connect</string>
     <string name="color_material_you">Hình nền máy</string>
-
     <string name="settings_reading_defaults">Trình đọc mặc định</string>
-    <string name="settings_fonts_section">Font chữ &amp; Font cá nhân</string>
     <string name="font_preset_default">Gốc Office</string>
     <string name="font_preset_system">Hệ thống</string>
     <string name="font_preset_bevietnam">Be Vietnam</string>
     <string name="font_preset_serif">Times VN</string>
-    <string name="builtin_fonts_summary">Sẵn 6 họ khớp MS Office: Tinos · Caladea · Carlito · Arimo · Cousine · Be Vietnam Pro</string>
     <string name="custom_fonts_count">Font cá nhân (%1$d)</string>
     <string name="import_custom_fonts_cta">Nạp .ttf/.otf</string>
     <string name="remove_font">Xóa font</string>
     <string name="custom_fonts_imported_toast">✓ Đã nạp %1$d font cá nhân</string>
     <string name="custom_fonts_invalid_toast">Vui lòng chọn tệp font .ttf hoặc .otf hợp lệ.</string>
-    <string name="settings_storage">Lưu trữ &amp; Bộ nhớ đệm</string>
     <string name="cache_summary_format">%1$d tệp lưu offline (%2$s)</string>
-    <string name="clear_cache">Dọn bộ nhớ đệm</string>
     <string name="cache_cleared_toast">✓ Đã dọn sạch bộ nhớ đệm</string>
-
-    <!-- Manifesto & Author Card (2 lines · 1 button) -->
-    <string name="manifesto_title">Doc Connect · Connect Open</string>
     <string name="manifesto_commitment">100% Miễn phí · 0 Quảng cáo · 0 Login</string>
-    <string name="manifesto_offline_note">Hoạt động offline trên điện thoại và tablet, không thu thập dữ liệu người dùng.</string>
-
     <string name="check_button">Kiểm tra</string>
     <string name="update_button_tag">Cập nhật %1$s</string>
     <string name="checking_updates">Đang kiểm tra...</string>
@@ -316,30 +194,22 @@
     <string name="download_update">Cập nhật</string>
     <string name="skip_update">Để sau</string>
     <string name="update_check_failed">Chưa kiểm tra được bản mới (%1$s)</string>
-
-    <!-- Gói 2 Structured / Web / EPUB Reader -->
     <string name="structured_view_table">Dễ đọc</string>
     <string name="structured_view_code">Mã nguồn</string>
     <string name="epub_prev_chapter">Chương trước</string>
     <string name="epub_next_chapter">Chương tiếp</string>
     <string name="epub_chapter_counter">Chương %1$d/%2$d</string>
     <string name="epub_chapter_fallback">Chương %1$d</string>
-
-    <!-- v5.8 ZIP Archive & Strange Files -->
     <string name="zip_summary_bar">%1$d tệp · Chạm tệp hỗ trợ để đọc trực tiếp</string>
-    <string name="zip_search_hint">Lọc tệp trong gói ZIP...</string>
     <string name="zip_empty">Gói ZIP không có tệp nào.</string>
     <string name="zip_unsupported_entry">Chỉ xem tên</string>
     <string name="zip_entry_open_error">Không thể trích xuất hoặc mở tệp này từ gói ZIP.</string>
-
-    <!-- v5.9 Reading Pointer, TTS Karaoke, System Voice Picker, Bookmarks, Auto-Scroll, X-Ray -->
     <string name="pointer_style_label">Con trỏ dẫn đọc</string>
     <string name="pointer_off">Tắt</string>
     <string name="pointer_caret">Con nháy |</string>
     <string name="pointer_ruler">Thước ngang</string>
     <string name="pointer_speak_from_here">Đọc từ đây</string>
     <string name="pointer_drag_ruler_hint">Kéo thước để theo dòng</string>
-
     <string name="tts_karaoke_banner">Câu %1$d/%2$d</string>
     <string name="tts_prev_sentence">Câu trước</string>
     <string name="tts_next_sentence">Câu sau</string>
@@ -356,11 +226,11 @@
     <string name="tts_badge_network">Cần mạng</string>
     <string name="tts_voice_preview">Thử ▶</string>
     <string name="tts_voice_previewing">Đang thử</string>
-    <string name="tts_no_voices_found">Máy chưa trả về danh sách giọng nói. Chạm nút bên dưới để kiểm tra gói giọng nói Android.</string>
+    <string name="tts_no_voices_found">Chưa thấy giọng đọc trên máy. Chạm nút dưới để kiểm tra gói giọng nói Android.</string>
     <string name="tts_open_android_settings">Mở Cài đặt Giọng nói Android ↗</string>
     <string name="tts_default_rate">Tốc độ đọc mặc định</string>
     <string name="tts_unsupported_title">Không hỗ trợ đọc giọng nói</string>
-    <string name="tts_unsupported_scan_msg">Tài liệu PDF/Slide này chủ yếu là ảnh scan hoặc chữ mờ/lỗi font nên Doc Connect ngừng đọc để tránh đọc sai nội dung.</string>
+    <string name="tts_unsupported_scan_msg">PDF hoặc Slide này chỉ có ảnh scan / chữ mờ nên tạm ngừng đọc để tránh phát âm sai.</string>
     <string name="tts_karaoke_label">Nháy chữ từng từ khi đọc (Karaoke)</string>
     <string name="tts_strict_scan_label">Chặn đọc file PDF/Slide scan chữ mờ</string>
     <string name="tts_sleep_timer">Hẹn giờ tắt giọng đọc</string>
@@ -368,26 +238,22 @@
     <string name="tts_sleep_mins">%1$dp</string>
     <string name="tts_sleep_ended_toast">⏱ Đã hết giờ hẹn, tạm dừng giọng đọc</string>
     <string name="tts_preparing">Đang kiểm tra văn bản rõ nét...</string>
-
     <string name="bookmarks_tab">Dấu trang (%1$d)</string>
     <string name="bookmark_add">Đánh dấu</string>
     <string name="bookmark_added_toast">★ Đã lưu dấu trang: %1$s</string>
     <string name="bookmark_removed_toast">Đã xóa dấu trang</string>
-    <string name="bookmarks_empty">Chưa có dấu trang nào trong tệp này. Chạm nút Đánh dấu để ghim trang hoặc mục quan trọng.</string>
+    <string name="bookmarks_empty">Chưa có dấu trang. Mở menu đọc và chạm Đánh dấu để lưu vị trí quan trọng.</string>
     <string name="bookmark_default_page">Trang %1$d</string>
     <string name="bookmark_default_slide">Slide %1$d</string>
     <string name="bookmark_default_chapter">Chương %1$d</string>
     <string name="bookmark_default_note">Đánh dấu lúc %1$s</string>
-
     <string name="auto_scroll_title">Tự cuộn</string>
     <string name="auto_scroll_running">Tự cuộn · %1$dx</string>
     <string name="auto_scroll_speed_label">Tốc độ tự cuộn</string>
-    <string name="auto_scroll_end_toast">Đã cuộn tới cuối tài liệu</string>
     <string name="keep_screen_on_label">Giữ sáng màn hình khi đọc</string>
     <string name="keep_screen_tts_scroll">Khi đọc/cuộn</string>
     <string name="keep_screen_always">Luôn sáng</string>
     <string name="keep_screen_off">Tắt</string>
-
     <string name="xray_action">X-Ray</string>
     <string name="xray_sheet_title">X-Ray tài liệu tức thì</string>
     <string name="xray_words">Số từ</string>
@@ -402,12 +268,18 @@
     <string name="xray_mail">Gửi mail</string>
     <string name="selection_speak_btn">Đọc đoạn này</string>
     <string name="selection_share_btn">Chia sẻ trích đoạn</string>
-
     <string name="settings_smart_reading">Con trỏ đọc &amp; Đọc thông minh</string>
     <string name="settings_tts_section">Giọng đọc &amp; Karaoke TTS</string>
-    <string name="enable_multi_bookmarks_label">Bật đánh dấu nhiều vị trí</string>
-    <string name="enable_smart_selection_label">Nút Đọc / Chia sẻ khi bôi đen chữ</string>
-    <string name="enable_xray_label">Bật X-Ray phân tích nhanh tài liệu</string>
+    <string name="enable_multi_bookmarks_label">Đánh dấu nhiều vị trí</string>
+    <string name="enable_smart_selection_label">Nút nhanh khi bôi đen chữ</string>
+    <string name="enable_xray_label">X-Ray phân tích tài liệu</string>
     <string name="tts_select_voice_row">Chọn giọng nói hệ thống</string>
     <string name="tts_voice_auto_summary">Tự động (Ưu tiên Tiếng Việt Offline)</string>
+    <string name="clear_cache_short">Dọn</string>
+    <string name="gesture_5_desc">Giữ tay · Đọc từ đây</string>
+    <string name="gesture_5_title">Con nháy · Thước</string>
+    <string name="gesture_6_desc">Nháy chữ · Hẹn giờ</string>
+    <string name="gesture_6_title">Đọc TTS · Karaoke</string>
+    <string name="outline_and_bookmarks_title">Điều hướng</string>
+    <string name="settings_appearance_fonts">Giao diện &amp; Font chữ</string>
 </resources>

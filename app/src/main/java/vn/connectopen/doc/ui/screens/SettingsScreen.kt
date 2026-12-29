@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FontDownload
@@ -61,8 +60,7 @@ import vn.connectopen.doc.data.SystemVoiceOption
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.ThemeMode
 import vn.connectopen.doc.ui.DocUiState
-import vn.connectopen.doc.ui.components.AuthorAndUpdateCard
-import vn.connectopen.doc.ui.components.CommunityManifestoCard
+import vn.connectopen.doc.ui.components.BrandFooterAndStorageCard
 import vn.connectopen.doc.ui.components.SystemVoicePickerSheet
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
 import java.util.Locale
@@ -115,7 +113,8 @@ fun SettingsScreen(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                SettingsGroupCard(title = stringResource(R.string.settings_appearance)) {
+                // Card 1: Giao diện & Font chữ (Theme, Colors, Typography & Custom Fonts)
+                SettingsGroupCard(title = stringResource(R.string.settings_appearance_fonts)) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -133,7 +132,7 @@ fun SettingsScreen(
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 56.dp)
+                                        .defaultMinSize(minHeight = 54.dp)
                                         .clickable { onThemeModeChange(mode) },
                                     shape = RoundedCornerShape(14.dp),
                                     color = if (selected) palette.brandContainer else palette.tonalButtonBg,
@@ -143,7 +142,7 @@ fun SettingsScreen(
                                     )
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -181,7 +180,7 @@ fun SettingsScreen(
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 44.dp)
+                                        .defaultMinSize(minHeight = 42.dp)
                                         .clickable { onDynamicColorChange(false) },
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (!state.dynamicColorEnabled) palette.brandContainer else palette.tonalButtonBg,
@@ -191,7 +190,7 @@ fun SettingsScreen(
                                     )
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -209,7 +208,7 @@ fun SettingsScreen(
                                                 .background(palette.brandSky)
                                         )
                                         Text(
-                                            text = stringResource(R.string.color_brand_cobalt),
+                                            text = stringResource(R.string.app_name),
                                             color = if (!state.dynamicColorEnabled) palette.brandCobalt else palette.textPrimary,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
@@ -220,7 +219,7 @@ fun SettingsScreen(
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 44.dp)
+                                        .defaultMinSize(minHeight = 42.dp)
                                         .clickable { onDynamicColorChange(true) },
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (state.dynamicColorEnabled) palette.brandContainer else palette.tonalButtonBg,
@@ -230,7 +229,7 @@ fun SettingsScreen(
                                     )
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -239,6 +238,133 @@ fun SettingsScreen(
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = palette.dividerSep)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                ReaderFontPreset.DOCUMENT_DEFAULT to R.string.font_preset_default,
+                                ReaderFontPreset.SYSTEM_ANDROID to R.string.font_preset_system,
+                                ReaderFontPreset.BE_VIETNAM_PRO to R.string.font_preset_bevietnam,
+                                ReaderFontPreset.CLASSIC_SERIF to R.string.font_preset_serif
+                            ).forEach { (preset, labelRes) ->
+                                val selected = state.readerFontPreset == preset
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 42.dp)
+                                        .clickable { onFontPresetChange(preset) },
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (selected) palette.brandContainer else palette.tonalButtonBg,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) palette.brandCobalt else palette.surfaceStroke
+                                    )
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            color = if (selected) palette.brandCobalt else palette.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.custom_fonts_count, state.customFonts.size),
+                                color = palette.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilledTonalButton(
+                                onClick = onImportCustomFonts,
+                                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = palette.brandContainer,
+                                    contentColor = palette.brandCobalt
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FontDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.import_custom_fonts_cta),
+                                    modifier = Modifier.padding(start = 6.dp),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        state.customFonts.forEach { font ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(11.dp),
+                                color = palette.surface
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = font.familyName,
+                                            color = palette.textPrimary,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val styleTag = buildString {
+                                            append(if (font.weight >= 700) "Bold" else "Regular")
+                                            if (font.isItalic) append(" Italic")
+                                            append(" · ")
+                                            append(TextNormalizeUtils.formatFileSize(font.sizeBytes))
+                                        }
+                                        Text(
+                                            text = styleTag,
+                                            color = palette.textSecondary,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteCustomFont(font.fileName) },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = stringResource(R.string.remove_font),
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                 }
@@ -549,11 +675,6 @@ fun SettingsScreen(
                             checked = state.ttsStrictScanCheck,
                             onCheckedChange = onTtsStrictScanChange
                         )
-                        SettingSwitchRow(
-                            label = stringResource(R.string.tts_auto_lang_title),
-                            checked = state.ttsAutoDetectLanguage,
-                            onCheckedChange = onTtsAutoDetectLanguageChange
-                        )
 
                         HorizontalDivider(color = palette.dividerSep)
 
@@ -621,187 +742,18 @@ fun SettingsScreen(
                     }
                 }
 
-                SettingsGroupCard(title = stringResource(R.string.settings_fonts_section)) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                ReaderFontPreset.DOCUMENT_DEFAULT to R.string.font_preset_default,
-                                ReaderFontPreset.SYSTEM_ANDROID to R.string.font_preset_system,
-                                ReaderFontPreset.BE_VIETNAM_PRO to R.string.font_preset_bevietnam,
-                                ReaderFontPreset.CLASSIC_SERIF to R.string.font_preset_serif
-                            ).forEach { (preset, labelRes) ->
-                                val selected = state.readerFontPreset == preset
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 42.dp)
-                                        .clickable { onFontPresetChange(preset) },
-                                    shape = RoundedCornerShape(11.dp),
-                                    color = if (selected) palette.brandContainer else palette.tonalButtonBg,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) palette.brandCobalt else palette.surfaceStroke
-                                    )
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = stringResource(labelRes),
-                                            color = if (selected) palette.brandCobalt else palette.textPrimary,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = palette.dividerSep)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.custom_fonts_count, state.customFonts.size),
-                                color = palette.textPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FilledTonalButton(
-                                onClick = onImportCustomFonts,
-                                modifier = Modifier.defaultMinSize(minHeight = 42.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = palette.brandContainer,
-                                    contentColor = palette.brandCobalt
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.FontDownload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.import_custom_fonts_cta),
-                                    modifier = Modifier.padding(start = 6.dp),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        state.customFonts.forEach { font ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(11.dp),
-                                color = palette.surface
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = font.familyName,
-                                            color = palette.textPrimary,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        val styleTag = buildString {
-                                            append(if (font.weight >= 700) "Bold" else "Regular")
-                                            if (font.isItalic) append(" Italic")
-                                            append(" · ")
-                                            append(TextNormalizeUtils.formatFileSize(font.sizeBytes))
-                                        }
-                                        Text(
-                                            text = styleTag,
-                                            color = palette.textSecondary,
-                                            fontSize = 11.5.sp,
-                                            maxLines = 1
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { onDeleteCustomFont(font.fileName) },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = stringResource(R.string.remove_font),
-                                            tint = palette.textSecondary,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                SettingsGroupCard(title = stringResource(R.string.settings_storage)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.cache_summary_format,
-                                state.cacheFileCount,
-                                TextNormalizeUtils.formatFileSize(state.cacheSizeBytes)
-                            ),
-                            color = palette.textPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilledTonalButton(
-                            onClick = onClearCache,
-                            modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = palette.tonalButtonBg,
-                                contentColor = palette.textPrimary
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CleaningServices,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.clear_cache),
-                                modifier = Modifier.padding(start = 6.dp),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                CommunityManifestoCard()
-
-                AuthorAndUpdateCard(
+                // Card 5: Unified Brand, Commitment, Cache & Updates
+                BrandFooterAndStorageCard(
+                    cacheFileCount = state.cacheFileCount,
+                    cacheSummaryText = stringResource(
+                        R.string.cache_summary_format,
+                        state.cacheFileCount,
+                        TextNormalizeUtils.formatFileSize(state.cacheSizeBytes)
+                    ),
                     latestFoundTag = state.latestFoundUpdate?.tagName,
                     isChecking = state.isCheckingUpdate,
-                    onActionClick = onCheckUpdates
+                    onClearCache = onClearCache,
+                    onCheckUpdates = onCheckUpdates
                 )
             }
         }
@@ -815,12 +767,10 @@ fun SettingsScreen(
             selectedEnVoiceName = state.ttsVoiceNameEn,
             selectedDefaultVoiceName = state.ttsVoiceNameDefault,
             previewingVoiceName = ttsState.previewingVoiceName,
-            speechRate = state.ttsSpeechRate,
             onDismiss = { showVoiceSheet = false },
             onAutoDetectChange = onTtsAutoDetectLanguageChange,
             onSelectVoice = onSelectSystemVoice,
-            onPreviewVoice = { ttsController.previewVoice(it) },
-            onSpeechRateChange = onTtsSpeedChange
+            onPreviewVoice = { ttsController.previewVoice(it) }
         )
     }
 }

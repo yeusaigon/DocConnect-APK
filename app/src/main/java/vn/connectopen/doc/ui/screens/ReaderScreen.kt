@@ -61,7 +61,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.SwipeVertical
 import androidx.compose.material.icons.outlined.TableView
-import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
@@ -731,7 +730,18 @@ fun ReaderScreen(
                     }
                 }
 
-                // 1C Reading Pointer Overlay (Caret 1A or Focus Ruler 1B)
+                val readerBottomClearanceDp = when {
+                    doc is ParsedDocument.EpubDocument && doc.chapters.size > 1 -> 80.dp
+                    doc is ParsedDocument.PdfHandle && doc.pageCount > 0 -> 64.dp
+                    doc is ParsedDocument.PresentationDocument && (
+                        doc.slides.size > 1 ||
+                            doc.slides.getOrNull(currentSlideIndex)?.speakerNotes?.isNotBlank() == true
+                        ) -> 68.dp
+                    doc is ParsedDocument.SpreadsheetDocument && doc.sheets.size > 1 -> 60.dp
+                    else -> 16.dp
+                }
+
+                // 1C Reading Pointer Overlay (only raises pill once touched or Ruler active; clears EPUB/PDF/Slide bottom controls)
                 if (doc != null && doc !is ParsedDocument.ZipArchiveDocument) {
                     ReadingPointerOverlay(
                         style = state.readingPointerStyle,
@@ -741,8 +751,13 @@ fun ReaderScreen(
                         isFingerDown = isPointerFingerDown,
                         rulerNormY = rulerNormY,
                         onRulerNormYChange = { rulerNormY = it },
-                        chromeVisible = showChrome && !ttsState.isDockVisible && !autoScrollEnabled && webSelectedText.isBlank(),
-                        hasStatusBarInset = hasStatusBarInset,
+                        chromeVisible = showChrome &&
+                            !ttsState.isDockVisible &&
+                            !autoScrollEnabled &&
+                            webSelectedText.isBlank() &&
+                            plainSelectReadAction == null &&
+                            (state.readingPointerStyle == ReadingPointerStyle.RULER || caretHasAnchor),
+                        bottomClearanceDp = readerBottomClearanceDp,
                         canSpeakFromPointer = doc !is ParsedDocument.SpreadsheetDocument,
                         onStyleChange = onReadingPointerStyleChange,
                         onSpeakFromPointer = triggerSpeakFromPointer,
@@ -759,7 +774,7 @@ fun ReaderScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(
-                            bottom = if (ttsState.isDockVisible) 160.dp else 18.dp,
+                            bottom = if (ttsState.isDockVisible) 160.dp else readerBottomClearanceDp,
                             start = 12.dp,
                             end = 12.dp
                         )
@@ -875,7 +890,7 @@ fun ReaderScreen(
                     exit = slideOutVertically { it } + fadeOut(),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
+                        .padding(bottom = readerBottomClearanceDp, start = 16.dp, end = 16.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -1001,18 +1016,6 @@ fun ReaderScreen(
                                     )
                                 },
                                 actions = {
-                                    if (state.enableMultiBookmarks && entry != null && doc != null) {
-                                        IconButton(
-                                            onClick = { onAddBookmark(currentPositionLabel, currentPositionIndex) },
-                                            modifier = Modifier.size(40.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isCurrentPositionBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkAdd,
-                                                contentDescription = stringResource(R.string.bookmark_add),
-                                                tint = if (isCurrentPositionBookmarked) Color(0xFFFDE047) else Color.White
-                                            )
-                                        }
-                                    }
                                     if (canShowOutlineButton) {
                                         IconButton(
                                             onClick = {
@@ -1253,6 +1256,7 @@ fun ReaderScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Row 1: Smart Reading Controls (TTS, Auto-Scroll, X-Ray, Voice Picker)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1264,59 +1268,6 @@ fun ReaderScreen(
                         onClick = {
                             showReaderMenuSheet = false
                             onToggleReadAloud(currentPositionIndex)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (entry != null) {
-                        QuickSheetTile(
-                            icon = if (entry.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                            label = stringResource(if (entry.isPinned) R.string.action_unpin else R.string.action_pin),
-                            highlighted = entry.isPinned,
-                            onClick = {
-                                showReaderMenuSheet = false
-                                onTogglePin()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    QuickSheetTile(
-                        icon = Icons.Outlined.Share,
-                        label = stringResource(R.string.share_action),
-                        highlighted = false,
-                        onClick = {
-                            showReaderMenuSheet = false
-                            onShareOriginal()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickSheetTile(
-                        icon = Icons.Outlined.Print,
-                        label = stringResource(R.string.t_print),
-                        highlighted = false,
-                        onClick = {
-                            showReaderMenuSheet = false
-                            onPrintDocument()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 2: Smart Tools (Pointer, Auto-Scroll, X-Ray, Voice Picker)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    QuickSheetTile(
-                        icon = Icons.Outlined.TextFields,
-                        label = stringResource(R.string.pointer_style_label),
-                        highlighted = state.readingPointerStyle != ReadingPointerStyle.OFF,
-                        onClick = {
-                            val next = when (state.readingPointerStyle) {
-                                ReadingPointerStyle.OFF -> ReadingPointerStyle.CARET
-                                ReadingPointerStyle.CARET -> ReadingPointerStyle.RULER
-                                ReadingPointerStyle.RULER -> ReadingPointerStyle.OFF
-                            }
-                            onReadingPointerStyleChange(next)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -1352,6 +1303,57 @@ fun ReaderScreen(
                             showReaderMenuSheet = false
                             ttsController.ensureVoicesLoaded()
                             showVoicePickerSheet = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row 2: Bookmark, Pin, Share, Print/PDF (no duplicate Reading Pointer tile!)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (state.enableMultiBookmarks && entry != null) {
+                        QuickSheetTile(
+                            icon = if (isCurrentPositionBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkAdd,
+                            label = stringResource(R.string.bookmark_add),
+                            highlighted = isCurrentPositionBookmarked,
+                            onClick = {
+                                showReaderMenuSheet = false
+                                onAddBookmark(currentPositionLabel, currentPositionIndex)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (entry != null) {
+                        QuickSheetTile(
+                            icon = if (entry.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                            label = stringResource(if (entry.isPinned) R.string.action_unpin else R.string.action_pin),
+                            highlighted = entry.isPinned,
+                            onClick = {
+                                showReaderMenuSheet = false
+                                onTogglePin()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    QuickSheetTile(
+                        icon = Icons.Outlined.Share,
+                        label = stringResource(R.string.share_action),
+                        highlighted = false,
+                        onClick = {
+                            showReaderMenuSheet = false
+                            onShareOriginal()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickSheetTile(
+                        icon = Icons.Outlined.Print,
+                        label = stringResource(R.string.t_print),
+                        highlighted = false,
+                        onClick = {
+                            showReaderMenuSheet = false
+                            onPrintDocument()
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -1481,45 +1483,6 @@ fun ReaderScreen(
                     Slider(value = state.fontSizeSp, onValueChange = onFontSizeChange, valueRange = 11f..32f)
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.tts_speed_label), color = palette.textPrimary, fontSize = 14.sp)
-                    Text(String.format(Locale.US, "%.2fx", ttsState.speechRate), color = palette.brandCobalt, fontWeight = FontWeight.ExtraBold)
-                }
-                Slider(value = ttsState.speechRate, onValueChange = onTtsSpeedChange, valueRange = 0.75f..1.75f, steps = 3)
-
-                // Sleep Timer Quick Chips inside Menu
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.tts_sleep_timer),
-                        color = palette.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    listOf(0, 15, 30, 60).forEach { mins ->
-                        val active = state.ttsSleepTimerMinutes == mins
-                        Surface(
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 34.dp)
-                                .clickable { onTtsSleepTimerChange(mins) },
-                            shape = RoundedCornerShape(9.dp),
-                            color = if (active) palette.brandCobalt else palette.tonalButtonBg
-                        ) {
-                            Text(
-                                text = if (mins == 0) stringResource(R.string.tts_sleep_off) else stringResource(R.string.tts_sleep_mins, mins),
-                                color = if (active) Color.White else palette.textPrimary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-
                 if (doc is ParsedDocument.PdfHandle) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1584,12 +1547,10 @@ fun ReaderScreen(
             selectedEnVoiceName = state.ttsVoiceNameEn,
             selectedDefaultVoiceName = state.ttsVoiceNameDefault,
             previewingVoiceName = ttsState.previewingVoiceName,
-            speechRate = ttsState.speechRate,
             onDismiss = { showVoicePickerSheet = false },
             onAutoDetectChange = onTtsAutoDetectLanguageChange,
             onSelectVoice = onSelectSystemVoice,
-            onPreviewVoice = { ttsController.previewVoice(it) },
-            onSpeechRateChange = onTtsSpeedChange
+            onPreviewVoice = { ttsController.previewVoice(it) }
         )
     }
 
@@ -1775,7 +1736,11 @@ private fun ReaderOutlinePanel(
                 modifier = Modifier.size(19.dp)
             )
             Text(
-                text = if (showBookmarksTab) stringResource(R.string.bookmarks_tab, bookmarks.size) else stringResource(R.string.outline_toc),
+                text = when {
+                    enableBookmarks && entries.isNotEmpty() -> stringResource(R.string.outline_and_bookmarks_title)
+                    showBookmarksTab -> stringResource(R.string.bookmarks_tab, bookmarks.size)
+                    else -> stringResource(R.string.outline_toc)
+                },
                 color = palette.textPrimary,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,

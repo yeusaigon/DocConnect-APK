@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,7 +72,7 @@ fun ReadingPointerOverlay(
     rulerNormY: Float,
     onRulerNormYChange: (Float) -> Unit,
     chromeVisible: Boolean,
-    hasStatusBarInset: Boolean,
+    bottomClearanceDp: Dp = 16.dp,
     canSpeakFromPointer: Boolean,
     onStyleChange: (ReadingPointerStyle) -> Unit,
     onSpeakFromPointer: () -> Unit,
@@ -208,15 +208,14 @@ fun ReadingPointerOverlay(
             }
         }
 
-        // Compact floating 1C Switcher + "Đọc từ đây ▶" Pill (shown when Chrome is visible)
+        // Compact floating 1C Switcher + "Đọc từ đây ▶" Pill (clears EPUB/PDF/Slide bottom controls)
         AnimatedVisibility(
             visible = chromeVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp, start = 12.dp, end = 12.dp)
-                .then(if (hasStatusBarInset) Modifier else Modifier)
+                .padding(bottom = bottomClearanceDp, start = 12.dp, end = 12.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(999.dp),

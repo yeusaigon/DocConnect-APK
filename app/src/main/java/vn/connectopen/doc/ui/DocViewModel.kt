@@ -21,12 +21,16 @@ import vn.connectopen.doc.data.CustomFontEntry
 import vn.connectopen.doc.data.CustomFontManager
 import vn.connectopen.doc.data.DeleteOutcome
 import vn.connectopen.doc.data.DeviceDocumentScanner
+import vn.connectopen.doc.data.DocBookmark
 import vn.connectopen.doc.data.DocFormat
 import vn.connectopen.doc.data.DocumentExporter
 import vn.connectopen.doc.data.DocumentRepository
+import vn.connectopen.doc.data.DocumentXRayAnalyzer
+import vn.connectopen.doc.data.DocumentXRayReport
 import vn.connectopen.doc.data.FolderScanner
 import vn.connectopen.doc.data.GitHubReleaseInfo
 import vn.connectopen.doc.data.GitHubUpdateChecker
+import vn.connectopen.doc.data.KeepScreenOnMode
 import vn.connectopen.doc.data.LibraryFilter
 import vn.connectopen.doc.data.LibrarySortHelper
 import vn.connectopen.doc.data.LibrarySortOption
@@ -38,10 +42,14 @@ import vn.connectopen.doc.data.PdfToolkit
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.ReaderTtsController
+import vn.connectopen.doc.data.ReadingPointerStyle
 import vn.connectopen.doc.data.RecentDocEntry
 import vn.connectopen.doc.data.StorageDeleteHelper
+import vn.connectopen.doc.data.SystemVoiceOption
 import vn.connectopen.doc.data.TextNormalizeUtils
+import vn.connectopen.doc.data.TextReadabilityAnalyzer
 import vn.connectopen.doc.data.ThemeMode
+import vn.connectopen.doc.data.TtsReadabilityStatus
 import vn.connectopen.doc.data.WebViewPdfExporter
 import java.io.File
 
@@ -132,7 +140,25 @@ data class DocUiState(
     val cacheSizeBytes: Long = 0L,
     val isCheckingUpdate: Boolean = false,
     val latestFoundUpdate: GitHubReleaseInfo? = null,
-    val pendingUpdateDialog: GitHubReleaseInfo? = null
+    val pendingUpdateDialog: GitHubReleaseInfo? = null,
+    val readingPointerStyle: ReadingPointerStyle = ReadingPointerStyle.CARET,
+    val autoScrollSpeedLevel: Int = 2,
+    val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.DURING_TTS_OR_SCROLL,
+    val enableMultiBookmarks: Boolean = true,
+    val enableSmartTextSelection: Boolean = true,
+    val enableDocumentXRay: Boolean = true,
+    val ttsKaraokeHighlight: Boolean = true,
+    val ttsStrictScanCheck: Boolean = true,
+    val ttsAutoDetectLanguage: Boolean = true,
+    val ttsVoiceNameVi: String = "",
+    val ttsVoiceNameEn: String = "",
+    val ttsVoiceNameDefault: String = "",
+    val ttsSpeechRate: Float = 1.0f,
+    val ttsSleepTimerMinutes: Int = 0,
+    val bookmarks: List<DocBookmark> = emptyList(),
+    val pendingTtsUnsupportedNotice: Boolean = false,
+    val activeXRayReport: DocumentXRayReport? = null,
+    val isPreparingTts: Boolean = false
 )
 
 class DocViewModel(application: Application) : AndroidViewModel(application) {
@@ -147,6 +173,10 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     private var inProgressDeleteFolderLabel: String? = null
 
     init {
+        ttsController.setOnSleepTimerElapsedListener {
+            val ctx = getApplication<Application>()
+            _uiState.update { it.copy(readerStatusBanner = ctx.getString(R.string.tts_sleep_ended_toast)) }
+        }
         loadPersistedState()
     }
 
@@ -158,6 +188,14 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
             val installedFonts = withContext(Dispatchers.IO) {
                 CustomFontManager.listInstalledFonts(getApplication())
             }
+            ttsController.applyPreferences(
+                speechRate = saved.ttsSpeechRate,
+                autoDetectLanguage = saved.ttsAutoDetectLanguage,
+                voiceNameVi = saved.ttsVoiceNameVi,
+                voiceNameEn = saved.ttsVoiceNameEn,
+                voiceNameDefault = saved.ttsVoiceNameDefault,
+                sleepTimerMinutes = saved.ttsSleepTimerMinutes
+            )
             _uiState.update {
                 it.copy(
                     isPrefsLoaded = true,
@@ -180,7 +218,22 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                     hiddenDocIds = saved.hiddenDocIds,
                     hiddenFolderKeys = saved.hiddenFolderKeys,
                     cacheFileCount = count,
-                    cacheSizeBytes = bytes
+                    cacheSizeBytes = bytes,
+                    readingPointerStyle = saved.readingPointerStyle,
+                    autoScrollSpeedLevel = saved.autoScrollSpeedLevel,
+                    keepScreenOnMode = saved.keepScreenOnMode,
+                    enableMultiBookmarks = saved.enableMultiBookmarks,
+                    enableSmartTextSelection = saved.enableSmartTextSelection,
+                    enableDocumentXRay = saved.enableDocumentXRay,
+                    ttsKaraokeHighlight = saved.ttsKaraokeHighlight,
+                    ttsStrictScanCheck = saved.ttsStrictScanCheck,
+                    ttsAutoDetectLanguage = saved.ttsAutoDetectLanguage,
+                    ttsVoiceNameVi = saved.ttsVoiceNameVi,
+                    ttsVoiceNameEn = saved.ttsVoiceNameEn,
+                    ttsVoiceNameDefault = saved.ttsVoiceNameDefault,
+                    ttsSpeechRate = saved.ttsSpeechRate,
+                    ttsSleepTimerMinutes = saved.ttsSleepTimerMinutes,
+                    bookmarks = saved.bookmarks
                 )
             }
             if (hasFullAccess || saved.authorizedFolders.isNotEmpty()) {
@@ -316,6 +369,172 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
     fun hideGestureHints() {
         viewModelScope.launch { repo.prefsStore.setGestureHintsHidden(true) }
         _uiState.update { it.copy(gestureHintsHidden = true) }
+    }
+
+    fun setReadingPointerStyle(style: ReadingPointerStyle) {
+        viewModelScope.launch { repo.prefsStore.setReadingPointerStyle(style) }
+        _uiState.update { it.copy(readingPointerStyle = style) }
+    }
+
+    fun setAutoScrollSpeedLevel(level: Int) {
+        val clamped = level.coerceIn(1, 5)
+        viewModelScope.launch { repo.prefsStore.setAutoScrollSpeedLevel(clamped) }
+        _uiState.update { it.copy(autoScrollSpeedLevel = clamped) }
+    }
+
+    fun setKeepScreenOnMode(mode: KeepScreenOnMode) {
+        viewModelScope.launch { repo.prefsStore.setKeepScreenOnMode(mode) }
+        _uiState.update { it.copy(keepScreenOnMode = mode) }
+    }
+
+    fun setEnableMultiBookmarks(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setEnableMultiBookmarks(enabled) }
+        _uiState.update { it.copy(enableMultiBookmarks = enabled) }
+    }
+
+    fun setEnableSmartTextSelection(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setEnableSmartTextSelection(enabled) }
+        _uiState.update { it.copy(enableSmartTextSelection = enabled) }
+    }
+
+    fun setEnableDocumentXRay(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setEnableDocumentXRay(enabled) }
+        _uiState.update { it.copy(enableDocumentXRay = enabled) }
+    }
+
+    fun setTtsKaraokeHighlight(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setTtsKaraokeHighlight(enabled) }
+        _uiState.update { it.copy(ttsKaraokeHighlight = enabled) }
+    }
+
+    fun setTtsStrictScanCheck(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setTtsStrictScanCheck(enabled) }
+        _uiState.update { it.copy(ttsStrictScanCheck = enabled) }
+    }
+
+    fun setTtsAutoDetectLanguage(enabled: Boolean) {
+        viewModelScope.launch { repo.prefsStore.setTtsAutoDetectLanguage(enabled) }
+        _uiState.update { it.copy(ttsAutoDetectLanguage = enabled) }
+        syncTtsControllerPrefs()
+    }
+
+    fun selectSystemVoice(option: SystemVoiceOption) {
+        val s = _uiState.value
+        if (s.ttsAutoDetectLanguage) {
+            when {
+                option.isVietnamese -> {
+                    viewModelScope.launch { repo.prefsStore.setTtsVoiceNameVi(option.name) }
+                    _uiState.update { it.copy(ttsVoiceNameVi = option.name) }
+                }
+                option.isEnglish -> {
+                    viewModelScope.launch { repo.prefsStore.setTtsVoiceNameEn(option.name) }
+                    _uiState.update { it.copy(ttsVoiceNameEn = option.name) }
+                }
+                else -> {
+                    viewModelScope.launch { repo.prefsStore.setTtsVoiceNameDefault(option.name) }
+                    _uiState.update { it.copy(ttsVoiceNameDefault = option.name) }
+                }
+            }
+        } else {
+            viewModelScope.launch { repo.prefsStore.setTtsVoiceNameDefault(option.name) }
+            _uiState.update { it.copy(ttsVoiceNameDefault = option.name) }
+        }
+        syncTtsControllerPrefs()
+        if (ttsController.ttsState.value.isSpeaking) {
+            ttsController.resume()
+        }
+    }
+
+    fun setTtsSpeechRate(rate: Float) {
+        val clamped = rate.coerceIn(0.75f, 1.75f)
+        viewModelScope.launch { repo.prefsStore.setTtsSpeechRate(clamped) }
+        _uiState.update { it.copy(ttsSpeechRate = clamped) }
+        ttsController.setSpeechRate(clamped)
+    }
+
+    fun setTtsSleepTimerMinutes(minutes: Int) {
+        val safe = minutes.coerceAtLeast(0)
+        viewModelScope.launch { repo.prefsStore.setTtsSleepTimerMinutes(safe) }
+        _uiState.update { it.copy(ttsSleepTimerMinutes = safe) }
+        ttsController.setSleepTimerMinutes(safe)
+    }
+
+    private fun syncTtsControllerPrefs() {
+        val s = _uiState.value
+        ttsController.applyPreferences(
+            speechRate = s.ttsSpeechRate,
+            autoDetectLanguage = s.ttsAutoDetectLanguage,
+            voiceNameVi = s.ttsVoiceNameVi,
+            voiceNameEn = s.ttsVoiceNameEn,
+            voiceNameDefault = s.ttsVoiceNameDefault,
+            sleepTimerMinutes = s.ttsSleepTimerMinutes
+        )
+    }
+
+    fun addOrToggleBookmark(label: String, targetIndex: Int, scrollFraction: Float = 0f) {
+        val entry = _uiState.value.activeEntry ?: return
+        val ctx = getApplication<Application>()
+        val existing = _uiState.value.bookmarks
+        val duplicate = existing.firstOrNull { it.docId == entry.id && it.targetIndex == targetIndex && targetIndex >= 0 }
+        if (duplicate != null) {
+            removeBookmark(duplicate.id)
+            return
+        }
+        val item = DocBookmark(
+            id = "bm_${System.currentTimeMillis()}_${targetIndex}",
+            docId = entry.id,
+            label = label,
+            targetIndex = targetIndex,
+            scrollFraction = scrollFraction,
+            createdAtMillis = System.currentTimeMillis()
+        )
+        val updated = listOf(item) + existing
+        viewModelScope.launch { repo.prefsStore.saveBookmarks(updated) }
+        _uiState.update {
+            it.copy(
+                bookmarks = updated,
+                readerStatusBanner = ctx.getString(R.string.bookmark_added_toast, label)
+            )
+        }
+    }
+
+    fun removeBookmark(bookmarkId: String) {
+        val ctx = getApplication<Application>()
+        val updated = _uiState.value.bookmarks.filterNot { it.id == bookmarkId }
+        viewModelScope.launch { repo.prefsStore.saveBookmarks(updated) }
+        _uiState.update {
+            it.copy(
+                bookmarks = updated,
+                readerStatusBanner = ctx.getString(R.string.bookmark_removed_toast)
+            )
+        }
+    }
+
+    fun openActiveDocumentXRay() {
+        val doc = _uiState.value.activeDocument ?: return
+        val ctx = getApplication<Application>()
+        _uiState.update { it.copy(isProcessingTool = true) }
+        viewModelScope.launch {
+            val extractedPdf = if (doc is ParsedDocument.PdfHandle) {
+                runCatching { PdfToolkit.extractAllText(ctx, File(doc.renderFilePath)) }.getOrNull()
+            } else null
+            val report = withContext(Dispatchers.Default) {
+                DocumentXRayAnalyzer.analyze(
+                    doc = doc,
+                    extractedTextOverride = extractedPdf,
+                    speechRate = _uiState.value.ttsSpeechRate
+                )
+            }
+            _uiState.update { it.copy(isProcessingTool = false, activeXRayReport = report) }
+        }
+    }
+
+    fun dismissXRaySheet() {
+        _uiState.update { it.copy(activeXRayReport = null) }
+    }
+
+    fun dismissTtsUnsupportedNotice() {
+        _uiState.update { it.copy(pendingTtsUnsupportedNotice = false) }
     }
 
     fun addAuthorizedFolder(treeUri: Uri) {
@@ -587,7 +806,10 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
                 parentZipEntry = null,
                 isReaderFullscreen = false,
                 pdfSearchHits = emptyList(),
-                readerStatusBanner = null
+                readerStatusBanner = null,
+                activeXRayReport = null,
+                pendingTtsUnsupportedNotice = false,
+                isPreparingTts = false
             )
         }
     }
@@ -1321,21 +1543,110 @@ class DocViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleReadAloud() {
-        if (ttsController.isSpeaking.value) {
+    fun toggleReadAloud(currentPageOrSlide: Int = 0) {
+        if (ttsController.ttsState.value.isDockVisible) {
             ttsController.stop()
             return
         }
+        startReadAloudInternal(currentPageOrSlide = currentPageOrSlide, startFromText = null)
+    }
+
+    fun speakFromCaretText(extractedText: String, currentPageOrSlide: Int = 0) {
+        if (extractedText.isBlank()) {
+            startReadAloudInternal(currentPageOrSlide = currentPageOrSlide, startFromText = null)
+            return
+        }
+        startReadAloudInternal(currentPageOrSlide = currentPageOrSlide, startFromText = extractedText)
+    }
+
+    fun speakSelectedSnippet(selectedText: String) {
+        val cleaned = selectedText.trim()
+        if (cleaned.isEmpty()) return
+        syncTtsControllerPrefs()
+        ttsController.speakText(cleaned)
+    }
+
+    fun shareSelectedSnippet(selectedText: String) {
+        val cleaned = selectedText.trim()
+        if (cleaned.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val docTitle = _uiState.value.activeDocument?.title ?: _uiState.value.activeEntry?.displayName.orEmpty()
+        val body = if (docTitle.isNotBlank()) "[$docTitle]\n\n$cleaned" else cleaned
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, docTitle)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        val chooser = Intent.createChooser(sendIntent, ctx.getString(R.string.selection_share_btn)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { ctx.startActivity(chooser) }
+    }
+
+    private fun startReadAloudInternal(currentPageOrSlide: Int, startFromText: String?) {
         val doc = _uiState.value.activeDocument ?: return
         val ctx = getApplication<Application>()
+        val strictScan = _uiState.value.ttsStrictScanCheck
+        syncTtsControllerPrefs()
+
+        _uiState.update { it.copy(isPreparingTts = true) }
         viewModelScope.launch {
-            val text = if (doc is ParsedDocument.PdfHandle) {
-                runCatching { PdfToolkit.extractAllText(ctx, File(doc.renderFilePath)) }.getOrDefault("")
-            } else {
-                DocumentExporter.extractPlainText(doc)
-            }
-            if (text.isNotBlank()) {
-                ttsController.speakText(text)
+            when (doc) {
+                is ParsedDocument.PdfHandle -> {
+                    val pages = runCatching { PdfToolkit.extractPagesText(ctx, File(doc.renderFilePath)) }.getOrDefault(emptyList())
+                    val result = withContext(Dispatchers.Default) {
+                        TextReadabilityAnalyzer.evaluatePdfPages(pages, enforceStrictCheck = strictScan)
+                    }
+                    _uiState.update { it.copy(isPreparingTts = false) }
+                    if (result.status == TtsReadabilityStatus.UNSUPPORTED_SCAN_OR_BLURRY || result.segments.isEmpty()) {
+                        _uiState.update { it.copy(pendingTtsUnsupportedNotice = true) }
+                        return@launch
+                    }
+                    val startSegIdx = if (currentPageOrSlide > 0) {
+                        result.segments.indexOfFirst { it.pageOrSlideIndex >= currentPageOrSlide }.takeIf { it >= 0 } ?: 0
+                    } else 0
+                    ttsController.speakSegments(result.segments, startIndex = startSegIdx)
+                }
+                is ParsedDocument.PresentationDocument -> {
+                    val result = withContext(Dispatchers.Default) {
+                        TextReadabilityAnalyzer.evaluatePresentationSlides(doc, enforceStrictCheck = strictScan)
+                    }
+                    _uiState.update { it.copy(isPreparingTts = false) }
+                    if (result.status == TtsReadabilityStatus.UNSUPPORTED_SCAN_OR_BLURRY || result.segments.isEmpty()) {
+                        _uiState.update { it.copy(pendingTtsUnsupportedNotice = true) }
+                        return@launch
+                    }
+                    val startSegIdx = if (currentPageOrSlide > 0) {
+                        result.segments.indexOfFirst { it.pageOrSlideIndex >= currentPageOrSlide }.takeIf { it >= 0 } ?: 0
+                    } else 0
+                    ttsController.speakSegments(result.segments, startIndex = startSegIdx)
+                }
+                is ParsedDocument.LegacyOfficeDocument -> {
+                    val raw = doc.extractedLines.joinToString("\n")
+                    val readable = !strictScan || TextReadabilityAnalyzer.isTextReadableForTts(raw, minAlphaNum = 6)
+                    _uiState.update { it.copy(isPreparingTts = false) }
+                    if (!readable) {
+                        _uiState.update { it.copy(pendingTtsUnsupportedNotice = true) }
+                        return@launch
+                    }
+                    val segs = TextReadabilityAnalyzer.buildSegmentsFromDocument(doc, startFromText, currentPageOrSlide)
+                    if (segs.isNotEmpty()) ttsController.speakSegments(segs)
+                }
+                else -> {
+                    val segs = withContext(Dispatchers.Default) {
+                        TextReadabilityAnalyzer.buildSegmentsFromDocument(
+                            doc = doc,
+                            startFromText = startFromText,
+                            startPageOrSlide = currentPageOrSlide
+                        )
+                    }
+                    _uiState.update { it.copy(isPreparingTts = false) }
+                    if (segs.isNotEmpty()) {
+                        ttsController.speakSegments(segs)
+                    } else {
+                        _uiState.update { it.copy(pendingTtsUnsupportedNotice = true) }
+                    }
+                }
             }
         }
     }

@@ -51,10 +51,12 @@ fun PresentationReaderPane(
     doc: ParsedDocument.PresentationDocument,
     initialSlideIndex: Int,
     jumpToSlideRequest: Int? = null,
+    ttsActiveSlide: Int? = null,
     onSlideJumpHandled: () -> Unit = {},
     surface: ReaderSurfaceColors,
     isTabletopPosture: Boolean,
     chromeVisible: Boolean,
+    onPointerTouch: (Float, Float, Int, Int) -> Unit = { _, _, _, _ -> },
     onToggleChrome: () -> Unit,
     onToggleReadAloud: () -> Unit,
     onSlideChanged: (Int) -> Unit,
@@ -89,6 +91,12 @@ fun PresentationReaderPane(
         }
     }
 
+    LaunchedEffect(ttsActiveSlide) {
+        if (ttsActiveSlide != null && ttsActiveSlide in doc.slides.indices && ttsActiveSlide != pagerState.currentPage) {
+            pagerState.animateScrollToPage(ttsActiveSlide)
+        }
+    }
+
     // Foldable Tabletop Mode: Top half = crisp 16:9 slide, Bottom half = speaker notes + quick controls!
     if (isTabletopPosture) {
         Column(modifier = modifier.fillMaxSize().background(Color(0xFF090D16))) {
@@ -99,6 +107,7 @@ fun PresentationReaderPane(
                 htmlContent = html,
                 mediaBytes = doc.media,
                 enableJsBridge = true,
+                onPointerTouch = onPointerTouch,
                 onSingleTap = onToggleChrome,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
@@ -181,6 +190,7 @@ fun PresentationReaderPane(
                     htmlContent = html,
                     mediaBytes = doc.media,
                     enableJsBridge = true,
+                    onPointerTouch = onPointerTouch,
                     onSingleTap = onToggleChrome,
                     modifier = Modifier.fillMaxSize()
                 )

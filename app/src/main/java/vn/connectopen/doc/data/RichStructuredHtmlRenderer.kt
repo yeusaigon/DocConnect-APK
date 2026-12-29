@@ -97,6 +97,7 @@ object RichStructuredHtmlRenderer {
               body.theme-dark .tok-num { color: #C084FC; }
               mark.dc-hit { background: #FDE047; color: #111827; padding: 0 2px; border-radius: 2px; font-weight: 700; }
               mark.dc-hit.active { background: #FB923C; color: #FFFFFF; outline: 2px solid #EA580C; }
+              ${WebEngineBridgeJs.TTS_AND_POINTER_CSS}
               .hidden { display: none; }
               @media print {
                 @page { size: A4 portrait; margin: 14mm; }
@@ -226,6 +227,7 @@ object RichStructuredHtmlRenderer {
               pre, code { white-space: pre-wrap; word-break: break-word; }
               mark.dc-hit { background: #FDE047; color: #111827; padding: 0 2px; border-radius: 2px; font-weight: 700; }
               mark.dc-hit.active { background: #FB923C; color: #FFFFFF; }
+              ${WebEngineBridgeJs.TTS_AND_POINTER_CSS}
               @media print { @page { size: A4 portrait; margin: 14mm; } html, body { background: #FFFFFF !important; color: #0F172A !important; } .wrap { padding: 0 !important; } }
             </style>
             ${commonDocBridgeScript(printMode)}
@@ -279,6 +281,7 @@ object RichStructuredHtmlRenderer {
               img { max-width: 100%; height: auto; display: block; margin: 14px auto; border-radius: 6px; }
               mark.dc-hit { background: #FDE047; color: #111827; padding: 0 2px; border-radius: 2px; font-weight: 700; }
               mark.dc-hit.active { background: #FB923C; color: #FFFFFF; }
+              ${WebEngineBridgeJs.TTS_AND_POINTER_CSS}
               @media print { @page { size: A4 portrait; margin: 16mm 18mm; } html, body { background: #FFFFFF !important; color: #0F172A !important; } .reader { padding: 0 !important; } }
             </style>
             ${commonDocBridgeScript(printMode)}
@@ -360,6 +363,7 @@ object RichStructuredHtmlRenderer {
             }
           });
         </script>
+        ${if (!printMode) "<script>${WebEngineBridgeJs.buildScript("document.getElementById('htmlRoot') || document.querySelector('.reader') || document.querySelector('.wrap')")}</script>" else ""}
         """.trimIndent()
 
     private fun syntaxHighlightLine(line: String, format: DocFormat): String {

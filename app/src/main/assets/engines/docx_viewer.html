@@ -191,6 +191,28 @@
       color: #FFFFFF !important;
       outline: 2px solid #EA580C;
     }
+    mark.dc-tts-sent {
+      background: rgba(1, 114, 252, 0.14) !important;
+      color: inherit !important;
+      border-radius: 3px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    body.theme-dark mark.dc-tts-sent {
+      background: rgba(56, 189, 248, 0.22) !important;
+    }
+    mark.dc-tts-word {
+      background: #0172FC !important;
+      color: #FFFFFF !important;
+      font-weight: 700 !important;
+      border-radius: 4px;
+      padding: 0 2px;
+      box-shadow: 0 0 0 2px rgba(6, 172, 255, 0.42);
+    }
+    body.theme-dark mark.dc-tts-word {
+      background: #38BDF8 !important;
+      color: #0B111E !important;
+    }
     #loading {
       box-sizing: border-box;
       padding: 40px 20px;
@@ -947,6 +969,226 @@
           }
         }
       };
+
+      (function installSmartTtsAndSelectionBridge() {
+        let ttsState = { lastSegIdx: -1, lastSearchPos: 0, activeSentMarks: [], lastScrollAt: 0 };
+        let autoScrollRaf = 0, autoScrollLastTs = 0, autoScrollPxPerSec = 0, autoScrollRem = 0;
+        let selTimer = 0;
+
+        function getRoot() {
+          return document.querySelector('#container .docx-wrapper') || document.getElementById('container');
+        }
+        function unwrapMarks(sel, scope) {
+          const root = scope || document;
+          Array.prototype.slice.call(root.querySelectorAll(sel)).forEach(m => {
+            const p = m.parentNode;
+            if (!p) return;
+            while (m.firstChild) p.insertBefore(m.firstChild, m);
+            p.removeChild(m);
+            p.normalize();
+          });
+        }
+        window.clearTtsHighlight = function() {
+          unwrapMarks('mark.dc-tts-sent, mark.dc-tts-word', document);
+          ttsState.lastSegIdx = -1;
+          ttsState.lastSearchPos = 0;
+          ttsState.activeSentMarks = [];
+        };
+        function isVisible(n) {
+          const el = n.parentElement;
+          if (!el) return false;
+          if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return false;
+          return !el.closest('.hidden, [hidden]');
+        }
+        function collectMap(root) {
+          const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+          const chars = [], nodes = [], offsets = [];
+          let prevWs = true, n;
+          while ((n = w.nextNode())) {
+            if (!isVisible(n)) continue;
+            const val = n.nodeValue || '';
+            for (let i = 0; i < val.length; i++) {
+              const ch = val.charAt(i);
+              if (/\s/.test(ch)) {
+                if (!prevWs) { chars.push(' '); nodes.push(n); offsets.push(i); prevWs = true; }
+              } else {
+                chars.push(ch); nodes.push(n); offsets.push(i); prevWs = false;
+              }
+            }
+            if (!prevWs) {
+              const pEl = n.parentElement;
+              if (pEl && /^(P|DIV|H1|H2|H3|H4|H5|H6|LI|TD|TH|TR|SECTION)$/i.test(pEl.tagName) && n === pEl.lastChild) {
+                chars.push(' '); nodes.push(n); offsets.push(val.length); prevWs = true;
+              }
+            }
+          }
+          return { text: chars.join(''), nodes, offsets };
+        }
+        function wrapSlices(nodes, offsets, start, end, cls) {
+          const slices = [];
+          let i = start;
+          while (i < end && i < nodes.length) {
+            const cn = nodes[i], sOff = offsets[i];
+            let eOff = sOff;
+            while (i < end && i < nodes.length && nodes[i] === cn) {
+              if (offsets[i] >= eOff) eOff = Math.min((cn.nodeValue || '').length, offsets[i] + 1);
+              i++;
+            }
+            if (cn && cn.parentNode && eOff > sOff) slices.push({ node: cn, start: sOff, end: eOff });
+          }
+          const created = [];
+          for (let s = slices.length - 1; s >= 0; s--) {
+            const sl = slices[s], txt = sl.node.nodeValue || '';
+            const mid = txt.slice(sl.start, sl.end);
+            if (!mid) continue;
+            const frag = document.createDocumentFragment();
+            if (sl.start > 0) frag.appendChild(document.createTextNode(txt.slice(0, sl.start)));
+            const mark = document.createElement('mark');
+            mark.className = cls;
+            mark.textContent = mid;
+            frag.appendChild(mark);
+            if (sl.end < txt.length) frag.appendChild(document.createTextNode(txt.slice(sl.end)));
+            sl.node.parentNode.replaceChild(frag, sl.node);
+            created.unshift(mark);
+          }
+          return created;
+        }
+        function maybeScroll(el) {
+          if (!el || !el.getBoundingClientRect) return;
+          const now = Date.now();
+          if (now - ttsState.lastScrollAt < 260) return;
+          const r = el.getBoundingClientRect(), h = window.innerHeight || 640;
+          if (r.top < h * 0.16 || r.bottom > h * 0.80) {
+            ttsState.lastScrollAt = now;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+          }
+        }
+        window.highlightTtsPosition = function(segIdx, sentenceText, wordStart, wordEnd) {
+          try {
+            const q = (sentenceText || '').replace(/\s+/g, ' ').trim();
+            if (!q) return;
+            if (ttsState.lastSegIdx !== segIdx || !ttsState.activeSentMarks.length) {
+              unwrapMarks('mark.dc-tts-sent, mark.dc-tts-word', document);
+              ttsState.activeSentMarks = [];
+              ttsState.lastSegIdx = segIdx;
+              const root = getRoot();
+              if (!root) return;
+              const map = collectMap(root);
+              const lowMap = map.text.toLowerCase(), lowQ = q.toLowerCase();
+              const from = Math.max(0, ttsState.lastSearchPos - 16);
+              let idx = lowMap.indexOf(lowQ, from), matchLen = lowQ.length;
+              if (idx < 0 && lowQ.length > 28) {
+                idx = lowMap.indexOf(lowQ.slice(0, 28), from);
+                if (idx >= 0) matchLen = Math.min(lowQ.length, map.text.length - idx);
+              }
+              if (idx < 0) { idx = lowMap.indexOf(lowQ, 0); matchLen = lowQ.length; }
+              if (idx >= 0) {
+                ttsState.lastSearchPos = idx + matchLen;
+                ttsState.activeSentMarks = wrapSlices(map.nodes, map.offsets, idx, idx + matchLen, 'dc-tts-sent');
+                if (ttsState.activeSentMarks.length) maybeScroll(ttsState.activeSentMarks[0]);
+              }
+            }
+            if (wordEnd > wordStart && ttsState.activeSentMarks.length) {
+              ttsState.activeSentMarks.forEach(m => { if (m && m.parentNode) unwrapMarks('mark.dc-tts-word', m); });
+              const nodes = [], offsets = [];
+              ttsState.activeSentMarks.forEach(sm => {
+                if (!sm || !sm.isConnected) return;
+                const w = document.createTreeWalker(sm, NodeFilter.SHOW_TEXT, null);
+                let tn;
+                while ((tn = w.nextNode())) {
+                  const v = tn.nodeValue || '';
+                  for (let k = 0; k < v.length; k++) { nodes.push(tn); offsets.push(k); }
+                }
+              });
+              if (nodes.length) {
+                const s = Math.max(0, Math.min(wordStart, nodes.length - 1));
+                const e = Math.max(s + 1, Math.min(wordEnd, nodes.length));
+                const wMarks = wrapSlices(nodes, offsets, s, e, 'dc-tts-word');
+                if (wMarks.length) maybeScroll(wMarks[0]);
+              }
+            }
+          } catch (e) {}
+        };
+        window.extractTextFromViewportPoint = function(normX, normY) {
+          try {
+            const root = getRoot();
+            if (!root) return;
+            const vx = Math.max(8, Math.min((window.innerWidth || 360) - 8, normX * (window.innerWidth || 360)));
+            const vy = Math.max(8, Math.min((window.innerHeight || 640) - 8, normY * (window.innerHeight || 640)));
+            let range = null;
+            if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(vx, vy);
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+            const parts = [];
+            let capturing = false, budget = 0, n;
+            while ((n = walker.nextNode())) {
+              if (!isVisible(n)) continue;
+              const val = n.nodeValue || '';
+              if (!val.trim()) continue;
+              if (!capturing) {
+                if (range && n === range.startContainer) {
+                  capturing = true;
+                  let off = Math.max(0, Math.min(range.startOffset || 0, val.length));
+                  while (off > 0 && !/\s/.test(val.charAt(off - 1))) off--;
+                  const s = val.slice(off).trim();
+                  if (s) { parts.push(s); budget += s.length; }
+                } else {
+                  const rr = document.createRange();
+                  rr.selectNodeContents(n);
+                  const rects = rr.getClientRects();
+                  for (let r = 0; r < rects.length; r++) {
+                    if (rects[r].bottom >= vy - 8) {
+                      capturing = true; parts.push(val.trim()); budget += val.length; break;
+                    }
+                  }
+                }
+              } else {
+                parts.push(val.trim()); budget += val.length;
+                if (budget > 18000) break;
+              }
+            }
+            let out = parts.join(' ').replace(/\s+/g, ' ').trim();
+            if (!out) out = (root.innerText || root.textContent || '').trim();
+            if (window.DocBridge && window.DocBridge.onCaretSpeakText) window.DocBridge.onCaretSpeakText(out);
+          } catch (e) {}
+        };
+        function stepAuto(ts) {
+          if (!autoScrollRaf) return;
+          if (!autoScrollLastTs) autoScrollLastTs = ts;
+          const dt = Math.min(0.08, Math.max(0, (ts - autoScrollLastTs) / 1000));
+          autoScrollLastTs = ts;
+          autoScrollRem += autoScrollPxPerSec * dt;
+          const step = Math.floor(autoScrollRem);
+          if (step >= 1) {
+            autoScrollRem -= step;
+            const maxY = Math.max(0, (document.documentElement.scrollHeight || document.body.scrollHeight) - (window.innerHeight || 0));
+            const curY = window.scrollY || document.documentElement.scrollTop || 0;
+            if (curY >= maxY - 2 && maxY > 10) {
+              window.setAutoScroll(false, 0);
+              if (window.DocBridge && window.DocBridge.onAutoScrollEnded) window.DocBridge.onAutoScrollEnded();
+              return;
+            }
+            window.scrollBy(0, step);
+          }
+          autoScrollRaf = requestAnimationFrame(stepAuto);
+        }
+        window.setAutoScroll = function(enabled, pxPerSec) {
+          if (autoScrollRaf) { cancelAnimationFrame(autoScrollRaf); autoScrollRaf = 0; }
+          autoScrollLastTs = 0; autoScrollRem = 0;
+          if (enabled) {
+            autoScrollPxPerSec = Math.max(10, Number(pxPerSec) || 34);
+            autoScrollRaf = requestAnimationFrame(stepAuto);
+          }
+        };
+        document.addEventListener('selectionchange', function() {
+          if (selTimer) clearTimeout(selTimer);
+          selTimer = setTimeout(function() {
+            const sel = window.getSelection ? (window.getSelection().toString() || '').trim() : '';
+            if (window.DocBridge && window.DocBridge.onTextSelected) {
+              window.DocBridge.onTextSelected(sel.length >= 2 ? sel.slice(0, 4000) : '');
+            }
+          }, 220);
+        });
+      })();
     })();
   </script>
 </body>

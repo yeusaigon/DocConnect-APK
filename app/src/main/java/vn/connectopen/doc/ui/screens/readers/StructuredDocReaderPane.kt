@@ -32,10 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.RichStructuredHtmlRenderer
+import vn.connectopen.doc.data.TtsUiState
 import vn.connectopen.doc.ui.components.OfflineRichWebView
 import vn.connectopen.doc.ui.components.OfflineWebViewController
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
@@ -50,6 +52,14 @@ fun StructuredDocReaderPane(
     fontSizeSp: Float,
     searchQuery: String,
     webController: OfflineWebViewController,
+    ttsState: TtsUiState,
+    ttsKaraokeHighlight: Boolean,
+    autoScrollEnabled: Boolean,
+    autoScrollSpeedLevel: Int,
+    onAutoScrollEnded: () -> Unit,
+    onTextSelected: (String) -> Unit,
+    onCaretSpeakText: (String) -> Unit,
+    onPointerTouch: (Float, Float, Int, Int) -> Unit,
     onSearchMatches: (Int, Int) -> Unit,
     hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
@@ -78,6 +88,35 @@ fun StructuredDocReaderPane(
                 "window.setFontScale && window.setFontScale($scaleStr);" +
                 "window.setViewMode && window.setViewMode('$viewMode');"
         )
+    }
+
+    LaunchedEffect(
+        ttsState.isDockVisible,
+        ttsState.utteranceSeq,
+        ttsState.currentSegmentIndex,
+        ttsState.wordStart,
+        ttsState.wordEnd,
+        ttsKaraokeHighlight
+    ) {
+        val seg = ttsState.activeSegment
+        if (ttsState.isDockVisible && ttsKaraokeHighlight && seg != null) {
+            webController.evaluateJs(
+                "window.highlightTtsPosition && window.highlightTtsPosition(${ttsState.currentSegmentIndex}, ${JSONObject.quote(seg.text)}, ${ttsState.wordStart}, ${ttsState.wordEnd});"
+            )
+        } else {
+            webController.evaluateJs("window.clearTtsHighlight && window.clearTtsHighlight();")
+        }
+    }
+
+    LaunchedEffect(autoScrollEnabled, autoScrollSpeedLevel) {
+        val pxPerSec = when (autoScrollSpeedLevel.coerceIn(1, 5)) {
+            1 -> 22
+            2 -> 36
+            3 -> 54
+            4 -> 78
+            else -> 112
+        }
+        webController.evaluateJs("window.setAutoScroll && window.setAutoScroll($autoScrollEnabled, $pxPerSec);")
     }
 
     val html = remember(doc, searchQuery) {
@@ -112,6 +151,10 @@ fun StructuredDocReaderPane(
                 enableJsBridge = true,
                 controller = webController,
                 onSearchMatches = onSearchMatches,
+                onTextSelected = onTextSelected,
+                onCaretSpeakText = onCaretSpeakText,
+                onAutoScrollEnded = onAutoScrollEnded,
+                onPointerTouch = onPointerTouch,
                 onSingleTap = onToggleChrome,
                 onScrollDirection = onScrollDirection,
                 modifier = Modifier.fillMaxSize()

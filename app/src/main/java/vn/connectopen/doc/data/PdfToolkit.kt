@@ -84,6 +84,20 @@ object PdfToolkit {
         }
     }
 
+    suspend fun extractPagesText(context: Context, pdfFile: File): List<String> = withContext(Dispatchers.IO) {
+        ensureInit(context)
+        val pages = ArrayList<String>()
+        PDDocument.load(pdfFile).use { doc ->
+            val stripper = PDFTextStripper().apply { sortByPosition = true }
+            for (page1 in 1..doc.numberOfPages) {
+                stripper.startPage = page1
+                stripper.endPage = page1
+                pages.add(stripper.getText(doc))
+            }
+        }
+        pages
+    }
+
     suspend fun searchTextInPdf(
         context: Context,
         pdfFile: File,

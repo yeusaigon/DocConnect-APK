@@ -54,7 +54,10 @@ internal class OfflineCellJsBridge(
     private val onSearchMatches: ((Int, Int) -> Unit)?,
     private val onSheetNames: ((String) -> Unit)?,
     private val onRenderReady: (() -> Unit)?,
-    private val onRenderError: ((String) -> Unit)?
+    private val onRenderError: ((String) -> Unit)?,
+    private val onTextSelected: ((String) -> Unit)?,
+    private val onCaretSpeakText: ((String) -> Unit)?,
+    private val onAutoScrollEnded: (() -> Unit)?
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -93,6 +96,21 @@ internal class OfflineCellJsBridge(
     fun onRenderError(errorMessage: String) {
         mainHandler.post { onRenderError?.invoke(errorMessage) }
     }
+
+    @JavascriptInterface
+    fun onTextSelected(text: String) {
+        mainHandler.post { onTextSelected?.invoke(text) }
+    }
+
+    @JavascriptInterface
+    fun onCaretSpeakText(text: String) {
+        mainHandler.post { onCaretSpeakText?.invoke(text) }
+    }
+
+    @JavascriptInterface
+    fun onAutoScrollEnded() {
+        mainHandler.post { onAutoScrollEnded?.invoke() }
+    }
 }
 
 /**
@@ -119,6 +137,10 @@ fun OfflineRichWebView(
     onSheetNames: ((String) -> Unit)? = null,
     onRenderReady: (() -> Unit)? = null,
     onRenderError: ((String) -> Unit)? = null,
+    onTextSelected: ((String) -> Unit)? = null,
+    onCaretSpeakText: ((String) -> Unit)? = null,
+    onAutoScrollEnded: (() -> Unit)? = null,
+    onPointerTouch: ((xPx: Float, yPx: Float, actionMasked: Int, pointerCount: Int) -> Unit)? = null,
     onSingleTap: (() -> Unit)? = null,
     onScrollDirection: ((scrollingDown: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -129,6 +151,10 @@ fun OfflineRichWebView(
     val latestOnSheets by rememberUpdatedState(onSheetNames)
     val latestOnReady by rememberUpdatedState(onRenderReady)
     val latestOnError by rememberUpdatedState(onRenderError)
+    val latestOnTextSelected by rememberUpdatedState(onTextSelected)
+    val latestOnCaretSpeakText by rememberUpdatedState(onCaretSpeakText)
+    val latestOnAutoScrollEnded by rememberUpdatedState(onAutoScrollEnded)
+    val latestOnPointerTouch by rememberUpdatedState(onPointerTouch)
     val latestOnTap by rememberUpdatedState(onSingleTap)
     val latestOnScroll by rememberUpdatedState(onScrollDirection)
     val latestDocPath by rememberUpdatedState(streamedDocPath)
@@ -188,7 +214,10 @@ fun OfflineRichWebView(
                         onSearchMatches = { cur, tot -> latestOnSearch?.invoke(cur, tot) },
                         onSheetNames = { json -> latestOnSheets?.invoke(json) },
                         onRenderReady = { latestOnReady?.invoke() },
-                        onRenderError = { err -> latestOnError?.invoke(err) }
+                        onRenderError = { err -> latestOnError?.invoke(err) },
+                        onTextSelected = { txt -> latestOnTextSelected?.invoke(txt) },
+                        onCaretSpeakText = { txt -> latestOnCaretSpeakText?.invoke(txt) },
+                        onAutoScrollEnded = { latestOnAutoScrollEnded?.invoke() }
                     )
                     addJavascriptInterface(jsBridge, "DocBridge")
                 }
@@ -319,6 +348,7 @@ fun OfflineRichWebView(
                 )
                 setOnTouchListener { _, event ->
                     tapDetector.onTouchEvent(event)
+                    latestOnPointerTouch?.invoke(event.x, event.y, event.actionMasked, event.pointerCount)
                     false
                 }
 

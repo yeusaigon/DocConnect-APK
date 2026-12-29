@@ -329,4 +329,83 @@
     <string name="zip_empty">No files inside this ZIP archive.</string>
     <string name="zip_unsupported_entry">Name only</string>
     <string name="zip_entry_open_error">Unable to extract or open this item from ZIP.</string>
+
+    <!-- v5.9 Reading Pointer, TTS Karaoke, System Voice Picker, Bookmarks, Auto-Scroll, X-Ray -->
+    <string name="pointer_style_label">Reading pointer</string>
+    <string name="pointer_off">Off</string>
+    <string name="pointer_caret">Caret |</string>
+    <string name="pointer_ruler">Ruler</string>
+    <string name="pointer_speak_from_here">Read from here</string>
+    <string name="pointer_drag_ruler_hint">Drag ruler to follow lines</string>
+
+    <string name="tts_karaoke_banner">Line %1$d/%2$d</string>
+    <string name="tts_prev_sentence">Previous sentence</string>
+    <string name="tts_next_sentence">Next sentence</string>
+    <string name="tts_pause">Pause</string>
+    <string name="tts_resume">Resume</string>
+    <string name="tts_voice_choose">Voice</string>
+    <string name="tts_voice_sheet_title">System TTS Voices</string>
+    <string name="tts_auto_lang_title">Auto-match document language</string>
+    <string name="tts_auto_lang_sub">Vietnamese docs use VN voice, English docs use EN voice</string>
+    <string name="tts_voices_vi_header">Vietnamese · Priority</string>
+    <string name="tts_voices_en_header">English</string>
+    <string name="tts_voices_other_header">Other device voices</string>
+    <string name="tts_badge_offline">Offline</string>
+    <string name="tts_badge_network">Online</string>
+    <string name="tts_voice_preview">Try ▶</string>
+    <string name="tts_voice_previewing">Playing</string>
+    <string name="tts_no_voices_found">No voices reported yet. Tap below to inspect Android Text-to-Speech voices.</string>
+    <string name="tts_open_android_settings">Open Android TTS Settings ↗</string>
+    <string name="tts_default_rate">Default speech speed</string>
+    <string name="tts_unsupported_title">Voice reading unsupported</string>
+    <string name="tts_unsupported_scan_msg">This PDF or Presentation appears to be scanned images or blurry text, so Doc Connect skipped reading to avoid inaccurate speech.</string>
+    <string name="tts_karaoke_label">Highlight spoken words (Karaoke)</string>
+    <string name="tts_strict_scan_label">Block blurry/scanned PDF &amp; Slides from TTS</string>
+    <string name="tts_sleep_timer">TTS sleep timer</string>
+    <string name="tts_sleep_off">Off</string>
+    <string name="tts_sleep_mins">%1$dm</string>
+    <string name="tts_sleep_ended_toast">⏱ Sleep timer ended, reading stopped</string>
+    <string name="tts_preparing">Checking text clarity...</string>
+
+    <string name="bookmarks_tab">Bookmarks (%1$d)</string>
+    <string name="bookmark_add">Bookmark</string>
+    <string name="bookmark_added_toast">★ Saved bookmark: %1$s</string>
+    <string name="bookmark_removed_toast">Bookmark removed</string>
+    <string name="bookmarks_empty">No bookmarks in this file yet. Tap Bookmark to save important pages or sections.</string>
+    <string name="bookmark_default_page">Page %1$d</string>
+    <string name="bookmark_default_slide">Slide %1$d</string>
+    <string name="bookmark_default_chapter">Chapter %1$d</string>
+    <string name="bookmark_default_note">Saved at %1$s</string>
+
+    <string name="auto_scroll_title">Auto-scroll</string>
+    <string name="auto_scroll_running">Auto-scroll · %1$dx</string>
+    <string name="auto_scroll_speed_label">Auto-scroll speed</string>
+    <string name="auto_scroll_end_toast">Reached end of document</string>
+    <string name="keep_screen_on_label">Keep screen on while reading</string>
+    <string name="keep_screen_tts_scroll">TTS / Scroll</string>
+    <string name="keep_screen_always">Always on</string>
+    <string name="keep_screen_off">Off</string>
+
+    <string name="xray_action">X-Ray</string>
+    <string name="xray_sheet_title">Instant Document X-Ray</string>
+    <string name="xray_words">Words</string>
+    <string name="xray_read_time">Read time</string>
+    <string name="xray_listen_time">Listen time</string>
+    <string name="xray_minutes_fmt">~%1$d min</string>
+    <string name="xray_phones">Phone numbers (%1$d)</string>
+    <string name="xray_emails">Emails (%1$d)</string>
+    <string name="xray_links">Links (%1$d)</string>
+    <string name="xray_empty_contacts">No phone numbers, emails, or web links detected in this document.</string>
+    <string name="xray_dial">Call</string>
+    <string name="xray_mail">Email</string>
+    <string name="selection_speak_btn">Read aloud</string>
+    <string name="selection_share_btn">Share excerpt</string>
+
+    <string name="settings_smart_reading">Pointer &amp; Smart Reading</string>
+    <string name="settings_tts_section">Voice &amp; TTS Karaoke</string>
+    <string name="enable_multi_bookmarks_label">Enable multi-position bookmarks</string>
+    <string name="enable_smart_selection_label">Quick Read / Share bar on text selection</string>
+    <string name="enable_xray_label">Enable instant Document X-Ray</string>
+    <string name="tts_select_voice_row">Choose system voice</string>
+    <string name="tts_voice_auto_summary">Auto (Offline Vietnamese priority)</string>
 </resources>

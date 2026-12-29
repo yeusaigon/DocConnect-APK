@@ -2,6 +2,7 @@ package vn.connectopen.doc.ui.screens.readers
 
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import vn.connectopen.doc.R
 import vn.connectopen.doc.data.ParsedDocument
@@ -88,6 +92,11 @@ fun PdfReaderPane(
     fitWidthLocked: Boolean,
     hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
+    autoScrollEnabled: Boolean = false,
+    autoScrollSpeedLevel: Int = 2,
+    ttsActivePage: Int? = null,
+    onAutoScrollEnded: () -> Unit = {},
+    onPointerTouch: (Float, Float, Int, Int) -> Unit = { _, _, _, _ -> },
     onToggleChrome: () -> Unit,
     onScrollDirection: (Boolean) -> Unit,
     onRequestJumpDialog: () -> Unit,
@@ -97,6 +106,9 @@ fun PdfReaderPane(
 ) {
     val palette = LocalBrandPalette.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val latestPointerTouch by rememberUpdatedState(onPointerTouch)
+    val latestAutoScrollEnded by rememberUpdatedState(onAutoScrollEnded)
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialPage.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
     )
@@ -115,6 +127,32 @@ fun PdfReaderPane(
         if (jumpToPageRequest != null && jumpToPageRequest in 0 until doc.pageCount) {
             listState.animateScrollToItem(jumpToPageRequest)
             onJumpHandled()
+        }
+    }
+
+    LaunchedEffect(ttsActivePage) {
+        if (ttsActivePage != null && ttsActivePage in 0 until doc.pageCount && ttsActivePage != listState.firstVisibleItemIndex) {
+            listState.animateScrollToItem(ttsActivePage)
+        }
+    }
+
+    LaunchedEffect(autoScrollEnabled, autoScrollSpeedLevel) {
+        if (!autoScrollEnabled) return@LaunchedEffect
+        val dpPerSec = when (autoScrollSpeedLevel.coerceIn(1, 5)) {
+            1 -> 22f
+            2 -> 36f
+            3 -> 54f
+            4 -> 78f
+            else -> 112f
+        }
+        val framePx = with(density) { dpPerSec.dp.toPx() } / 60f
+        while (isActive && autoScrollEnabled) {
+            delay(16L)
+            if (!listState.canScrollForward) {
+                latestAutoScrollEnded()
+                break
+            }
+            listState.dispatchRawDelta(framePx)
         }
     }
 
@@ -175,6 +213,26 @@ fun PdfReaderPane(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Passive initial-pass pointer observer for Reading Pointer (never consumes scroll/zoom!)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            latestPointerTouch(first.position.x, first.position.y, MotionEvent.ACTION_DOWN, 1)
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) {
+                                    val last = event.changes.firstOrNull()
+                                    if (last != null) {
+                                        latestPointerTouch(last.position.x, last.position.y, MotionEvent.ACTION_UP, 1)
+                                    }
+                                    break
+                                }
+                                val c = pressed.first()
+                                latestPointerTouch(c.position.x, c.position.y, MotionEvent.ACTION_MOVE, pressed.size)
+                            }
+                        }
+                    }
                     // Tap toggles immersive chrome; double-tap zooms 1x <-> 2.4x RIGHT AT FINGER POINT
                     .pointerInput(viewportW, viewportH, fitWidthLocked) {
                         detectTapGestures(

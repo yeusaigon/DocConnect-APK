@@ -55,6 +55,67 @@ enum class ReaderFontPreset(val jsKey: String) {
     CLASSIC_SERIF("serif")
 }
 
+enum class ReadingPointerStyle {
+    OFF,
+    CARET,
+    RULER
+}
+
+enum class KeepScreenOnMode {
+    DURING_TTS_OR_SCROLL,
+    ALWAYS_WHEN_READING,
+    OFF
+}
+
+data class DocBookmark(
+    val id: String,
+    val docId: String,
+    val label: String,
+    val targetIndex: Int,
+    val scrollFraction: Float = 0f,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+data class SystemVoiceOption(
+    val name: String,
+    val localeTag: String,
+    val languageLabel: String,
+    val displayName: String,
+    val isNetworkRequired: Boolean,
+    val qualityScore: Int,
+    val isVietnamese: Boolean,
+    val isEnglish: Boolean
+)
+
+data class TtsSegment(
+    val index: Int,
+    val text: String,
+    val pageOrSlideIndex: Int = -1
+)
+
+enum class TtsReadabilityStatus {
+    SUPPORTED,
+    UNSUPPORTED_SCAN_OR_BLURRY
+}
+
+data class TtsReadabilityResult(
+    val status: TtsReadabilityStatus,
+    val segments: List<TtsSegment>,
+    val readablePages: Int = 0,
+    val totalPages: Int = 0
+)
+
+data class DocumentXRayReport(
+    val wordCount: Int,
+    val charCount: Int,
+    val sectionCount: Int,
+    val estimatedReadMinutes: Int,
+    val estimatedListenMinutes: Int,
+    val phoneNumbers: List<String>,
+    val emails: List<String>,
+    val links: List<String>
+)
+
 data class CustomFontEntry(
     val fileName: String,
     val familyName: String,

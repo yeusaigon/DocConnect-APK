@@ -141,6 +141,7 @@ object RichOfficeHtmlRenderer {
               img { max-width: 100%; height: auto; display: block; margin: 10px auto; border-radius: 3px; }
               mark.dc-hit { background: #FDE047; color: #111827; padding: 0 2px; border-radius: 2px; font-weight: 700; }
               mark.dc-hit.active { background: #FB923C; color: #FFFFFF; outline: 2px solid #EA580C; }
+              ${WebEngineBridgeJs.TTS_AND_POINTER_CSS}
               @media print {
                 @page { size: A4 portrait; margin: 16mm 18mm; }
                 html, body { background: #FFFFFF !important; }
@@ -205,6 +206,7 @@ object RichOfficeHtmlRenderer {
                 }
               });
             </script>
+            ${if (!printMode) "<script>${WebEngineBridgeJs.buildScript("document.querySelector('.paper')")}</script>" else ""}
             </head><body><div class="desk"><div class="paper">
             """.trimIndent()
         )

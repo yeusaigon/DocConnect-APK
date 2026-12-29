@@ -331,4 +331,83 @@
     <string name="zip_empty">Gói ZIP không có tệp nào.</string>
     <string name="zip_unsupported_entry">Chỉ xem tên</string>
     <string name="zip_entry_open_error">Không thể trích xuất hoặc mở tệp này từ gói ZIP.</string>
+
+    <!-- v5.9 Reading Pointer, TTS Karaoke, System Voice Picker, Bookmarks, Auto-Scroll, X-Ray -->
+    <string name="pointer_style_label">Con trỏ dẫn đọc</string>
+    <string name="pointer_off">Tắt</string>
+    <string name="pointer_caret">Con nháy |</string>
+    <string name="pointer_ruler">Thước ngang</string>
+    <string name="pointer_speak_from_here">Đọc từ đây</string>
+    <string name="pointer_drag_ruler_hint">Kéo thước để theo dòng</string>
+
+    <string name="tts_karaoke_banner">Câu %1$d/%2$d</string>
+    <string name="tts_prev_sentence">Câu trước</string>
+    <string name="tts_next_sentence">Câu sau</string>
+    <string name="tts_pause">Tạm dừng</string>
+    <string name="tts_resume">Đọc tiếp</string>
+    <string name="tts_voice_choose">Chọn giọng</string>
+    <string name="tts_voice_sheet_title">Giọng đọc hệ thống</string>
+    <string name="tts_auto_lang_title">Tự động theo ngôn ngữ tài liệu</string>
+    <string name="tts_auto_lang_sub">Tài liệu Việt dùng giọng Việt, Anh dùng giọng Anh</string>
+    <string name="tts_voices_vi_header">Tiếng Việt · Ưu tiên</string>
+    <string name="tts_voices_en_header">Tiếng Anh</string>
+    <string name="tts_voices_other_header">Ngôn ngữ khác trên máy</string>
+    <string name="tts_badge_offline">Offline</string>
+    <string name="tts_badge_network">Cần mạng</string>
+    <string name="tts_voice_preview">Thử ▶</string>
+    <string name="tts_voice_previewing">Đang thử</string>
+    <string name="tts_no_voices_found">Máy chưa trả về danh sách giọng nói. Chạm nút bên dưới để kiểm tra gói giọng nói Android.</string>
+    <string name="tts_open_android_settings">Mở Cài đặt Giọng nói Android ↗</string>
+    <string name="tts_default_rate">Tốc độ đọc mặc định</string>
+    <string name="tts_unsupported_title">Không hỗ trợ đọc giọng nói</string>
+    <string name="tts_unsupported_scan_msg">Tài liệu PDF/Slide này chủ yếu là ảnh scan hoặc chữ mờ/lỗi font nên Doc Connect ngừng đọc để tránh đọc sai nội dung.</string>
+    <string name="tts_karaoke_label">Nháy chữ từng từ khi đọc (Karaoke)</string>
+    <string name="tts_strict_scan_label">Chặn đọc file PDF/Slide scan chữ mờ</string>
+    <string name="tts_sleep_timer">Hẹn giờ tắt giọng đọc</string>
+    <string name="tts_sleep_off">Tắt</string>
+    <string name="tts_sleep_mins">%1$dp</string>
+    <string name="tts_sleep_ended_toast">⏱ Đã hết giờ hẹn, tạm dừng giọng đọc</string>
+    <string name="tts_preparing">Đang kiểm tra văn bản rõ nét...</string>
+
+    <string name="bookmarks_tab">Dấu trang (%1$d)</string>
+    <string name="bookmark_add">Đánh dấu</string>
+    <string name="bookmark_added_toast">★ Đã lưu dấu trang: %1$s</string>
+    <string name="bookmark_removed_toast">Đã xóa dấu trang</string>
+    <string name="bookmarks_empty">Chưa có dấu trang nào trong tệp này. Chạm nút Đánh dấu để ghim trang hoặc mục quan trọng.</string>
+    <string name="bookmark_default_page">Trang %1$d</string>
+    <string name="bookmark_default_slide">Slide %1$d</string>
+    <string name="bookmark_default_chapter">Chương %1$d</string>
+    <string name="bookmark_default_note">Đánh dấu lúc %1$s</string>
+
+    <string name="auto_scroll_title">Tự cuộn</string>
+    <string name="auto_scroll_running">Tự cuộn · %1$dx</string>
+    <string name="auto_scroll_speed_label">Tốc độ tự cuộn</string>
+    <string name="auto_scroll_end_toast">Đã cuộn tới cuối tài liệu</string>
+    <string name="keep_screen_on_label">Giữ sáng màn hình khi đọc</string>
+    <string name="keep_screen_tts_scroll">Khi đọc/cuộn</string>
+    <string name="keep_screen_always">Luôn sáng</string>
+    <string name="keep_screen_off">Tắt</string>
+
+    <string name="xray_action">X-Ray</string>
+    <string name="xray_sheet_title">X-Ray tài liệu tức thì</string>
+    <string name="xray_words">Số từ</string>
+    <string name="xray_read_time">Thời gian đọc</string>
+    <string name="xray_listen_time">Thời gian nghe</string>
+    <string name="xray_minutes_fmt">~%1$d phút</string>
+    <string name="xray_phones">Số điện thoại (%1$d)</string>
+    <string name="xray_emails">Email (%1$d)</string>
+    <string name="xray_links">Liên kết (%1$d)</string>
+    <string name="xray_empty_contacts">Không tìm thấy SĐT, Email hay đường link nào trong tài liệu.</string>
+    <string name="xray_dial">Gọi</string>
+    <string name="xray_mail">Gửi mail</string>
+    <string name="selection_speak_btn">Đọc đoạn này</string>
+    <string name="selection_share_btn">Chia sẻ trích đoạn</string>
+
+    <string name="settings_smart_reading">Con trỏ đọc &amp; Đọc thông minh</string>
+    <string name="settings_tts_section">Giọng đọc &amp; Karaoke TTS</string>
+    <string name="enable_multi_bookmarks_label">Bật đánh dấu nhiều vị trí</string>
+    <string name="enable_smart_selection_label">Nút Đọc / Chia sẻ khi bôi đen chữ</string>
+    <string name="enable_xray_label">Bật X-Ray phân tích nhanh tài liệu</string>
+    <string name="tts_select_voice_row">Chọn giọng nói hệ thống</string>
+    <string name="tts_voice_auto_summary">Tự động (Ưu tiên Tiếng Việt Offline)</string>
 </resources>

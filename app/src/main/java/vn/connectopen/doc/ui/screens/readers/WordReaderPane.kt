@@ -46,6 +46,7 @@ import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderFontPreset
 import vn.connectopen.doc.data.RichOfficeHtmlRenderer
+import vn.connectopen.doc.data.TtsUiState
 import vn.connectopen.doc.ui.components.OfflineRichWebView
 import vn.connectopen.doc.ui.components.OfflineWebViewController
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
@@ -62,6 +63,14 @@ fun WordReaderPane(
     fontSizeSp: Float,
     searchQuery: String,
     webController: OfflineWebViewController,
+    ttsState: TtsUiState,
+    ttsKaraokeHighlight: Boolean,
+    autoScrollEnabled: Boolean,
+    autoScrollSpeedLevel: Int,
+    onAutoScrollEnded: () -> Unit,
+    onTextSelected: (String) -> Unit,
+    onCaretSpeakText: (String) -> Unit,
+    onPointerTouch: (Float, Float, Int, Int) -> Unit,
     onSearchMatches: (Int, Int) -> Unit,
     hasStatusBarInset: Boolean,
     chromeVisible: Boolean,
@@ -104,6 +113,41 @@ fun WordReaderPane(
         }
     }
 
+    LaunchedEffect(
+        canUseProDocxEngine,
+        engineReady,
+        ttsState.isDockVisible,
+        ttsState.utteranceSeq,
+        ttsState.currentSegmentIndex,
+        ttsState.wordStart,
+        ttsState.wordEnd,
+        ttsKaraokeHighlight
+    ) {
+        val webReady = !canUseProDocxEngine || engineReady
+        if (!webReady) return@LaunchedEffect
+        val seg = ttsState.activeSegment
+        if (ttsState.isDockVisible && ttsKaraokeHighlight && seg != null) {
+            webController.evaluateJs(
+                "window.highlightTtsPosition && window.highlightTtsPosition(${ttsState.currentSegmentIndex}, ${JSONObject.quote(seg.text)}, ${ttsState.wordStart}, ${ttsState.wordEnd});"
+            )
+        } else {
+            webController.evaluateJs("window.clearTtsHighlight && window.clearTtsHighlight();")
+        }
+    }
+
+    LaunchedEffect(canUseProDocxEngine, engineReady, autoScrollEnabled, autoScrollSpeedLevel) {
+        val webReady = !canUseProDocxEngine || engineReady
+        if (!webReady) return@LaunchedEffect
+        val pxPerSec = when (autoScrollSpeedLevel.coerceIn(1, 5)) {
+            1 -> 22
+            2 -> 36
+            3 -> 54
+            4 -> 78
+            else -> 112
+        }
+        webController.evaluateJs("window.setAutoScroll && window.setAutoScroll($autoScrollEnabled, $pxPerSec);")
+    }
+
     Row(modifier = modifier.fillMaxSize().background(surface.background)) {
         // Fixed-size Box container: WebView NEVER resizes when chrome/outline toggles (zero scroll jitter!)
         val subBarTopMod = if (hasStatusBarInset) {
@@ -132,6 +176,10 @@ fun WordReaderPane(
                     onSearchMatches = onSearchMatches,
                     onRenderReady = { engineReady = true },
                     onRenderError = { engineFallback = true },
+                    onTextSelected = onTextSelected,
+                    onCaretSpeakText = onCaretSpeakText,
+                    onAutoScrollEnded = onAutoScrollEnded,
+                    onPointerTouch = onPointerTouch,
                     onSingleTap = onToggleChrome,
                     onScrollDirection = onScrollDirection,
                     modifier = Modifier.fillMaxSize()
@@ -162,6 +210,10 @@ fun WordReaderPane(
                     enableJsBridge = true,
                     controller = webController,
                     onSearchMatches = onSearchMatches,
+                    onTextSelected = onTextSelected,
+                    onCaretSpeakText = onCaretSpeakText,
+                    onAutoScrollEnded = onAutoScrollEnded,
+                    onPointerTouch = onPointerTouch,
                     onSingleTap = onToggleChrome,
                     onScrollDirection = onScrollDirection,
                     modifier = Modifier.fillMaxSize()

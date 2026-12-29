@@ -20,11 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +38,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,19 +52,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.connectopen.doc.R
+import vn.connectopen.doc.data.KeepScreenOnMode
 import vn.connectopen.doc.data.ReaderCanvasTheme
 import vn.connectopen.doc.data.ReaderFontPreset
+import vn.connectopen.doc.data.ReaderTtsController
+import vn.connectopen.doc.data.ReadingPointerStyle
+import vn.connectopen.doc.data.SystemVoiceOption
 import vn.connectopen.doc.data.TextNormalizeUtils
 import vn.connectopen.doc.data.ThemeMode
 import vn.connectopen.doc.ui.DocUiState
 import vn.connectopen.doc.ui.components.AuthorAndUpdateCard
 import vn.connectopen.doc.ui.components.CommunityManifestoCard
+import vn.connectopen.doc.ui.components.SystemVoicePickerSheet
 import vn.connectopen.doc.ui.theme.LocalBrandPalette
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     state: DocUiState,
+    ttsController: ReaderTtsController,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onCanvasThemeChange: (ReaderCanvasTheme) -> Unit,
@@ -68,11 +82,25 @@ fun SettingsScreen(
     onPdfNightInvertChange: (Boolean) -> Unit,
     onFreezeHeaderChange: (Boolean) -> Unit,
     onFitWidthDefaultChange: (Boolean) -> Unit,
+    onReadingPointerStyleChange: (ReadingPointerStyle) -> Unit,
+    onAutoScrollSpeedChange: (Int) -> Unit,
+    onKeepScreenOnModeChange: (KeepScreenOnMode) -> Unit,
+    onEnableMultiBookmarksChange: (Boolean) -> Unit,
+    onEnableSmartTextSelectionChange: (Boolean) -> Unit,
+    onEnableDocumentXRayChange: (Boolean) -> Unit,
+    onTtsKaraokeChange: (Boolean) -> Unit,
+    onTtsStrictScanChange: (Boolean) -> Unit,
+    onTtsAutoDetectLanguageChange: (Boolean) -> Unit,
+    onSelectSystemVoice: (SystemVoiceOption) -> Unit,
+    onTtsSpeedChange: (Float) -> Unit,
+    onTtsSleepTimerChange: (Int) -> Unit,
     onClearCache: () -> Unit,
     onCheckUpdates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBrandPalette.current
+    val ttsState by ttsController.ttsState.collectAsState()
+    var showVoiceSheet by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -321,6 +349,278 @@ fun SettingsScreen(
                     }
                 }
 
+                SettingsGroupCard(title = stringResource(R.string.settings_smart_reading)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.pointer_style_label),
+                            color = palette.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                ReadingPointerStyle.OFF to R.string.pointer_off,
+                                ReadingPointerStyle.CARET to R.string.pointer_caret,
+                                ReadingPointerStyle.RULER to R.string.pointer_ruler
+                            ).forEach { (styleOpt, labelRes) ->
+                                val selected = state.readingPointerStyle == styleOpt
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 42.dp)
+                                        .clickable { onReadingPointerStyleChange(styleOpt) },
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (selected) palette.brandContainer else palette.tonalButtonBg,
+                                    border = BorderStroke(1.dp, if (selected) palette.brandCobalt else palette.surfaceStroke)
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            color = if (selected) palette.brandCobalt else palette.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = palette.dividerSep)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.auto_scroll_speed_label),
+                                color = palette.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "${state.autoScrollSpeedLevel}x",
+                                color = palette.brandCobalt,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Slider(
+                            value = state.autoScrollSpeedLevel.toFloat(),
+                            onValueChange = { onAutoScrollSpeedChange(it.roundToInt()) },
+                            valueRange = 1f..5f,
+                            steps = 3,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.brandCobalt,
+                                activeTrackColor = palette.brandCobalt
+                            )
+                        )
+
+                        Text(
+                            text = stringResource(R.string.keep_screen_on_label),
+                            color = palette.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                KeepScreenOnMode.DURING_TTS_OR_SCROLL to R.string.keep_screen_tts_scroll,
+                                KeepScreenOnMode.ALWAYS_WHEN_READING to R.string.keep_screen_always,
+                                KeepScreenOnMode.OFF to R.string.keep_screen_off
+                            ).forEach { (modeOpt, labelRes) ->
+                                val selected = state.keepScreenOnMode == modeOpt
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 42.dp)
+                                        .clickable { onKeepScreenOnModeChange(modeOpt) },
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (selected) palette.brandContainer else palette.tonalButtonBg,
+                                    border = BorderStroke(1.dp, if (selected) palette.brandCobalt else palette.surfaceStroke)
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            color = if (selected) palette.brandCobalt else palette.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = palette.dividerSep)
+
+                        SettingSwitchRow(
+                            label = stringResource(R.string.enable_multi_bookmarks_label),
+                            checked = state.enableMultiBookmarks,
+                            onCheckedChange = onEnableMultiBookmarksChange
+                        )
+                        SettingSwitchRow(
+                            label = stringResource(R.string.enable_smart_selection_label),
+                            checked = state.enableSmartTextSelection,
+                            onCheckedChange = onEnableSmartTextSelectionChange
+                        )
+                        SettingSwitchRow(
+                            label = stringResource(R.string.enable_xray_label),
+                            checked = state.enableDocumentXRay,
+                            onCheckedChange = onEnableDocumentXRayChange
+                        )
+                    }
+                }
+
+                SettingsGroupCard(title = stringResource(R.string.settings_tts_section)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val activeVoiceSummary = ttsState.activeVoiceLabel.ifBlank {
+                            stringResource(R.string.tts_voice_auto_summary)
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    ttsController.ensureVoicesLoaded()
+                                    showVoiceSheet = true
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.brandContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, palette.brandCobalt.copy(alpha = 0.28f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.RecordVoiceOver,
+                                    contentDescription = null,
+                                    tint = palette.brandCobalt,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.tts_select_voice_row),
+                                        color = palette.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = activeVoiceSummary,
+                                        color = palette.brandCobalt,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.ChevronRight,
+                                    contentDescription = null,
+                                    tint = palette.textSecondary
+                                )
+                            }
+                        }
+
+                        SettingSwitchRow(
+                            label = stringResource(R.string.tts_karaoke_label),
+                            checked = state.ttsKaraokeHighlight,
+                            onCheckedChange = onTtsKaraokeChange
+                        )
+                        SettingSwitchRow(
+                            label = stringResource(R.string.tts_strict_scan_label),
+                            checked = state.ttsStrictScanCheck,
+                            onCheckedChange = onTtsStrictScanChange
+                        )
+                        SettingSwitchRow(
+                            label = stringResource(R.string.tts_auto_lang_title),
+                            checked = state.ttsAutoDetectLanguage,
+                            onCheckedChange = onTtsAutoDetectLanguageChange
+                        )
+
+                        HorizontalDivider(color = palette.dividerSep)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tts_default_rate),
+                                color = palette.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = String.format(Locale.US, "%.2fx", state.ttsSpeechRate),
+                                color = palette.brandCobalt,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Slider(
+                            value = state.ttsSpeechRate,
+                            onValueChange = onTtsSpeedChange,
+                            valueRange = 0.75f..1.75f,
+                            steps = 3,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.brandCobalt,
+                                activeTrackColor = palette.brandCobalt
+                            )
+                        )
+
+                        Text(
+                            text = stringResource(R.string.tts_sleep_timer),
+                            color = palette.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(0, 15, 30, 60).forEach { mins ->
+                                val selected = state.ttsSleepTimerMinutes == mins
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .clickable { onTtsSleepTimerChange(mins) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) palette.brandContainer else palette.tonalButtonBg,
+                                    border = BorderStroke(1.dp, if (selected) palette.brandCobalt else palette.surfaceStroke)
+                                ) {
+                                    Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = if (mins == 0) stringResource(R.string.tts_sleep_off) else stringResource(R.string.tts_sleep_mins, mins),
+                                            color = if (selected) palette.brandCobalt else palette.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 SettingsGroupCard(title = stringResource(R.string.settings_fonts_section)) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -505,6 +805,23 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showVoiceSheet) {
+        SystemVoicePickerSheet(
+            voices = ttsState.availableVoices,
+            autoDetectLanguage = state.ttsAutoDetectLanguage,
+            selectedViVoiceName = state.ttsVoiceNameVi,
+            selectedEnVoiceName = state.ttsVoiceNameEn,
+            selectedDefaultVoiceName = state.ttsVoiceNameDefault,
+            previewingVoiceName = ttsState.previewingVoiceName,
+            speechRate = state.ttsSpeechRate,
+            onDismiss = { showVoiceSheet = false },
+            onAutoDetectChange = onTtsAutoDetectLanguageChange,
+            onSelectVoice = onSelectSystemVoice,
+            onPreviewVoice = { ttsController.previewVoice(it) },
+            onSpeechRateChange = onTtsSpeedChange
+        )
     }
 }
 

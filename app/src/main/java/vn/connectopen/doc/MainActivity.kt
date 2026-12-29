@@ -455,8 +455,8 @@ private fun DocConnectAppShell(
         if (uri != null) viewModel.printUriDirectly(uri, context)
     }
 
-    LaunchedEffect(state.errorMessage, state.statusMessage) {
-        val msg = state.errorMessage ?: state.statusMessage
+    LaunchedEffect(state.errorMessage, state.statusMessage, state.readerStatusBanner) {
+        val msg = state.errorMessage ?: state.statusMessage ?: state.readerStatusBanner
         if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearTransientMessages()
@@ -511,6 +511,9 @@ private fun DocConnectAppShell(
                 },
                 onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
                 onToggleReadAloud = viewModel::toggleReadAloud,
+                onSpeakFromCaret = viewModel::speakFromCaretText,
+                onSpeakSelectedSnippet = viewModel::speakSelectedSnippet,
+                onShareSelectedSnippet = viewModel::shareSelectedSnippet,
                 onSearchPdf = viewModel::searchActivePdf,
                 onJumpPdfPage = viewModel::requestJumpToPdfPage,
                 onPdfJumpHandled = viewModel::clearPdfJumpRequest,
@@ -525,6 +528,17 @@ private fun DocConnectAppShell(
                 onPdfNightInvertChange = viewModel::setPdfNightInvert,
                 onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
                 onFitWidthChange = viewModel::setFitWidthLocked,
+                onReadingPointerStyleChange = viewModel::setReadingPointerStyle,
+                onAutoScrollSpeedChange = viewModel::setAutoScrollSpeedLevel,
+                onSelectSystemVoice = viewModel::selectSystemVoice,
+                onTtsAutoDetectLanguageChange = viewModel::setTtsAutoDetectLanguage,
+                onTtsSpeedChange = viewModel::setTtsSpeechRate,
+                onTtsSleepTimerChange = viewModel::setTtsSleepTimerMinutes,
+                onAddBookmark = viewModel::addOrToggleBookmark,
+                onRemoveBookmark = viewModel::removeBookmark,
+                onOpenXRay = viewModel::openActiveDocumentXRay,
+                onDismissXRay = viewModel::dismissXRaySheet,
+                onDismissTtsUnsupported = viewModel::dismissTtsUnsupportedNotice,
                 onRenderPdfPage = viewModel::renderPdfPage,
                 onProgressChange = viewModel::updateReadingProgress,
                 onOpenZipEntry = viewModel::openZipNestedEntry,
@@ -698,6 +712,9 @@ private fun DocConnectAppShell(
                                         onBack = {},
                                         onTogglePin = { state.activeEntry?.let(viewModel::togglePin) },
                                         onToggleReadAloud = viewModel::toggleReadAloud,
+                                        onSpeakFromCaret = viewModel::speakFromCaretText,
+                                        onSpeakSelectedSnippet = viewModel::speakSelectedSnippet,
+                                        onShareSelectedSnippet = viewModel::shareSelectedSnippet,
                                         onSearchPdf = viewModel::searchActivePdf,
                                         onJumpPdfPage = viewModel::requestJumpToPdfPage,
                                         onPdfJumpHandled = viewModel::clearPdfJumpRequest,
@@ -712,6 +729,17 @@ private fun DocConnectAppShell(
                                         onPdfNightInvertChange = viewModel::setPdfNightInvert,
                                         onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
                                         onFitWidthChange = viewModel::setFitWidthLocked,
+                                        onReadingPointerStyleChange = viewModel::setReadingPointerStyle,
+                                        onAutoScrollSpeedChange = viewModel::setAutoScrollSpeedLevel,
+                                        onSelectSystemVoice = viewModel::selectSystemVoice,
+                                        onTtsAutoDetectLanguageChange = viewModel::setTtsAutoDetectLanguage,
+                                        onTtsSpeedChange = viewModel::setTtsSpeechRate,
+                                        onTtsSleepTimerChange = viewModel::setTtsSleepTimerMinutes,
+                                        onAddBookmark = viewModel::addOrToggleBookmark,
+                                        onRemoveBookmark = viewModel::removeBookmark,
+                                        onOpenXRay = viewModel::openActiveDocumentXRay,
+                                        onDismissXRay = viewModel::dismissXRaySheet,
+                                        onDismissTtsUnsupported = viewModel::dismissTtsUnsupportedNotice,
                                         onRenderPdfPage = viewModel::renderPdfPage,
                                         onProgressChange = viewModel::updateReadingProgress,
                                         onOpenZipEntry = viewModel::openZipNestedEntry
@@ -806,6 +834,7 @@ private fun DocConnectAppShell(
                     MainTab.SETTINGS -> {
                         SettingsScreen(
                             state = state,
+                            ttsController = viewModel.ttsController,
                             onThemeModeChange = viewModel::setThemeMode,
                             onDynamicColorChange = viewModel::setDynamicColorEnabled,
                             onCanvasThemeChange = viewModel::setReaderCanvasTheme,
@@ -816,6 +845,18 @@ private fun DocConnectAppShell(
                             onPdfNightInvertChange = viewModel::setPdfNightInvert,
                             onFreezeHeaderChange = viewModel::setFreezeHeaderRow,
                             onFitWidthDefaultChange = viewModel::setFitWidthLocked,
+                            onReadingPointerStyleChange = viewModel::setReadingPointerStyle,
+                            onAutoScrollSpeedChange = viewModel::setAutoScrollSpeedLevel,
+                            onKeepScreenOnModeChange = viewModel::setKeepScreenOnMode,
+                            onEnableMultiBookmarksChange = viewModel::setEnableMultiBookmarks,
+                            onEnableSmartTextSelectionChange = viewModel::setEnableSmartTextSelection,
+                            onEnableDocumentXRayChange = viewModel::setEnableDocumentXRay,
+                            onTtsKaraokeChange = viewModel::setTtsKaraokeHighlight,
+                            onTtsStrictScanChange = viewModel::setTtsStrictScanCheck,
+                            onTtsAutoDetectLanguageChange = viewModel::setTtsAutoDetectLanguage,
+                            onSelectSystemVoice = viewModel::selectSystemVoice,
+                            onTtsSpeedChange = viewModel::setTtsSpeechRate,
+                            onTtsSleepTimerChange = viewModel::setTtsSleepTimerMinutes,
                             onClearCache = viewModel::clearUnpinnedCache,
                             onCheckUpdates = { viewModel.checkUpdates(manual = true) },
                             modifier = contentMod

@@ -1176,20 +1176,25 @@ private fun DocDrawerContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 DocConnectLogoImage(size = 46.dp, cornerRadius = 12.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.app_name), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Surface(shape = RoundedCornerShape(6.dp), color = Color.White.copy(alpha = 0.22f)) {
-                            Text(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    Text(sourceBadge, color = Color.White.copy(alpha = 0.9f), fontSize = 11.5.sp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = sourceBadge,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

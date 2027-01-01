@@ -221,7 +221,8 @@ object RichStructuredHtmlRenderer {
               body.theme-sepia { background: #FBF6EC; color: #2B2118; }
               body.theme-dark { background: #0B111E; color: #E2E8F0; }
               .wrap { max-width: 860px; margin: 0 auto; padding: ${if (printMode) "10px 0" else "78px 16px 40px 16px"}; }
-              img { max-width: 100%; height: auto; border-radius: 6px; }
+              img { max-width: 100% !important; height: auto !important; border-radius: 6px; }
+              svg { max-width: 100% !important; height: auto !important; }
               table { border-collapse: collapse; width: 100%; overflow-x: auto; display: block; }
               td, th { border: 1px solid $borderCol; padding: 6px 8px; }
               pre, code { white-space: pre-wrap; word-break: break-word; }
@@ -278,7 +279,8 @@ object RichStructuredHtmlRenderer {
               .ch-meta { font-family: -apple-system, sans-serif; font-size: 0.72em; color: $mutedCol; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
               .ch-title { font-family: -apple-system, sans-serif; font-size: 1.35em; font-weight: 800; margin: 0 0 18px 0; line-height: 1.3; }
               p { margin: 0 0 12px 0; text-align: justify; }
-              img { max-width: 100%; height: auto; display: block; margin: 14px auto; border-radius: 6px; }
+              img { max-width: 100% !important; height: auto !important; display: block; margin: 14px auto; border-radius: 6px; }
+              svg { max-width: 100% !important; height: auto !important; }
               mark.dc-hit { background: #FDE047; color: #111827; padding: 0 2px; border-radius: 2px; font-weight: 700; }
               mark.dc-hit.active { background: #FB923C; color: #FFFFFF; }
               ${WebEngineBridgeJs.TTS_AND_POINTER_CSS}

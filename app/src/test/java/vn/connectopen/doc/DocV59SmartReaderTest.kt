@@ -12,10 +12,12 @@ import vn.connectopen.doc.data.ParsedDocument
 import vn.connectopen.doc.data.PresentationParagraph
 import vn.connectopen.doc.data.PresentationSlide
 import vn.connectopen.doc.data.ReadingPointerStyle
+import vn.connectopen.doc.data.RichStructuredHtmlRenderer
 import vn.connectopen.doc.data.TextReadabilityAnalyzer
 import vn.connectopen.doc.data.TtsReadabilityStatus
 import vn.connectopen.doc.data.WordBlock
 import vn.connectopen.doc.data.WordRun
+import java.io.File
 
 class DocV59SmartReaderTest {
 
@@ -157,5 +159,28 @@ class DocV59SmartReaderTest {
         assertEquals(3, KeepScreenOnMode.entries.size)
         val bm = DocBookmark(id = "1", docId = "doc1", label = "Trang 4", targetIndex = 3)
         assertEquals(3, bm.targetIndex)
+    }
+
+    @Test
+    fun mobileModeMediaScaling_guardsDrawingWrappersTablesAndImages() {
+        val viewerFile = File("src/main/assets/engines/docx_viewer.html")
+        assertTrue(viewerFile.exists())
+        val html = viewerFile.readText(Charsets.UTF_8)
+        assertTrue(html.contains(".dc-drawing-wrap"))
+        assertTrue(html.contains(".dc-table-scroll"))
+        assertTrue(html.contains("syncMobileMediaBounds"))
+        assertTrue(html.contains("restoreOrigStyles"))
+
+        val webHtml = RichStructuredHtmlRenderer.renderWebHtml(
+            doc = ParsedDocument.WebHtmlDocument(
+                title = "news.html",
+                format = DocFormat.HTML,
+                sizeBytes = 64L,
+                htmlBody = "<img src=\"x.jpg\" style=\"width:900px;height:600px\"/>"
+            ),
+            darkCanvas = false,
+            sepiaCanvas = false
+        )
+        assertTrue(webHtml.contains("max-width: 100% !important; height: auto !important;"))
     }
 }
